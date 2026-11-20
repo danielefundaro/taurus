@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 import { ButtonModule } from 'primeng/button';
 import { FileUploadModule } from 'primeng/fileupload';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { KeycloakService, TracksService } from '../../service';
 import { PdfAnnotations } from '../../module/pdf-annotations.module';
@@ -12,7 +13,7 @@ import { DialogShellComponent } from '../../components/dialog-shell/dialog-shell
 @Component({
     selector: 'app-add-files-dialog',
     standalone: true,
-    imports: [ButtonModule, FileUploadModule, DialogShellComponent],
+    imports: [ButtonModule, FileUploadModule, ProgressBarModule, DialogShellComponent],
     providers: [TracksService, KeycloakService, DialogService],
     templateUrl: './add-files-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -22,6 +23,8 @@ export class AddFilesDialogComponent {
     protected selectedFile: File | null = null;
     protected annotations: PdfAnnotations | null = null;
     protected uploading = false;
+    /** Percentage of the file sent: at 100 the server is still saving it. */
+    protected progress = 0;
 
     constructor(
         private readonly dialogRef: DynamicDialogRef,
@@ -68,13 +71,17 @@ export class AddFilesDialogComponent {
         if (!file) return;
 
         this.uploading = true;
+        this.progress = 0;
         const formData = new FormData();
         formData.append('file', file);
         if (this.hasAnnotations) {
             formData.append('annotations', JSON.stringify(this.annotations));
         }
 
-        this.tracksService.uploadPdf(formData).subscribe({
+        const progress = (percent: number): void => {
+            this.progress = percent;
+        };
+        this.tracksService.uploadPdf(formData, undefined, undefined, progress).subscribe({
             next: (job) => {
                 this.uploading = false;
                 this.dialogRef.close(job);

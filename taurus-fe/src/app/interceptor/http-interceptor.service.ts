@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpEvent, HttpHandler, HttpInterceptor, HttpRequest
 import { Injectable, Injector } from '@angular/core';
 import { BehaviorSubject, finalize, Observable, of, switchMap, throwError } from 'rxjs';
 import { catchError, filter, take } from 'rxjs/operators';
-import { ApiErrorService, KeycloakService, LoadingService, PUBLIC_LEGAL_API, PUBLIC_SIGNATURE_API, ResolvedApiError, SILENT_ERRORS, TenantFeatureService, TenantStatusService, ToastService } from '../service';
+import { ApiErrorService, KeycloakService, LoadingService, PUBLIC_LEGAL_API, PUBLIC_SIGNATURE_API, ResolvedApiError, SILENT_ERRORS, TenantFeatureService, TenantStatusService, ToastService, WITHOUT_LOADING } from '../service';
 import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { publicPage, tenantFeatureOfError } from '../constants';
 
@@ -70,7 +70,8 @@ export class HttpInterceptorService implements HttpInterceptor {
             );
         }
 
-        if (!this.excludedRoutes.some((route) => req.url.includes(route))) {
+        const showsLoading = this.showsLoading(req);
+        if (showsLoading) {
             this.loadingService.loading = true;
             this.httpRequestStack.push(req);
         }
@@ -80,7 +81,7 @@ export class HttpInterceptorService implements HttpInterceptor {
 
         return next.handle(authReq).pipe(
             finalize(() => {
-                if (!this.excludedRoutes.some((route) => authReq.url.includes(route))) {
+                if (showsLoading) {
                     this.httpRequestStack.pop();
                 }
 
@@ -178,6 +179,11 @@ export class HttpInterceptorService implements HttpInterceptor {
         this.endingSession = true;
         this.notify(resolved);
         this.keycloakService.logout();
+    }
+
+    /** Whether the request covers the application with the loading indicator while it runs. */
+    private showsLoading(request: HttpRequest<any>): boolean {
+        return !request.context.get(WITHOUT_LOADING) && !this.excludedRoutes.some((route) => request.url.includes(route));
     }
 
     private _isFreeRoute(url: string): boolean {

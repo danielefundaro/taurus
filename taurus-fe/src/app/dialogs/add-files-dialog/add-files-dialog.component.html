@@ -15,6 +15,14 @@
             </ng-template>
         </p-fileupload>
 
+        @if (uploading) {
+        <div class="flex flex-col gap-2" aria-live="polite">
+            <span class="text-sm text-muted-color">{{ progress < 100 ? 'Invio del file: ' + progress + '%' : 'Salvataggio del file sul server…' }}</span>
+            <p-progressbar [value]="progress" [mode]="progress < 100 ? 'determinate' : 'indeterminate'" [showValue]="false"
+                ariaLabel="Avanzamento dell’invio del PDF" />
+        </div>
+        }
+
         @if (selectedFile) {
         <div class="flex align-items-center gap-3">
             <p-button label="Analizza PDF" icon="pi pi-sliders-h" severity="secondary" [outlined]="true" size="small"

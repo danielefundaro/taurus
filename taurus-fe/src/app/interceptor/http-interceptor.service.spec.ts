@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { KeycloakService, LoadingService, NoticesService, TenantFeatureService, ToastService, withHandledErrors } from '../service';
+import { KeycloakService, LoadingService, NoticesService, TenantFeatureService, ToastService, withHandledErrors, withoutLoading } from '../service';
 import { of } from 'rxjs';
 import { TenantFeature } from '../module';
 import { HttpInterceptorService } from './http-interceptor.service';
@@ -102,6 +102,16 @@ describe('HttpInterceptorService on the public legal documents', () => {
         request.flush({ message: 'error.legal.document.notFound' }, { status: 404, statusText: 'Not Found' });
         expect(toast.error).not.toHaveBeenCalled();
         expect(keycloak.logout).not.toHaveBeenCalled();
+    });
+
+    it('keeps the loading indicator off for a request that shows its own progress', () => {
+        configure(true);
+        const upload = `${environment.baseUrl}/tracks/stream`;
+        http.post(upload, {}, { context: withoutLoading() }).subscribe();
+
+        expect(loading.loading).toBeFalse();
+        controller.expectOne(upload).flush({});
+        expect(loading.loading).toBeFalse();
     });
 
     it('keeps the loading indicator off while the preview follows the typing', () => {

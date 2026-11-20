@@ -244,6 +244,23 @@ describe('Track DetailComponent', () => {
         expect(toastService.success).toHaveBeenCalled();
     });
 
+    it('shows how much of the PDF has been sent', () => {
+        const tracksService = jasmine.createSpyObj('TracksService', ['uploadPdf']);
+        const component = new DetailComponent(tracksService, null!, null!, null!, jasmine.createSpyObj('ToastService', ['success']), null!, null!, null!, null!, tenantFeatures, telemetry());
+        let seen = -1;
+        tracksService.uploadPdf.and.callFake((_form: FormData, _id: number, _context: unknown, progress: (percent: number) => void) => {
+            progress(40);
+            seen = component['uploadProgress'];
+            return of({ id: 12, name: 'partitura.pdf', trackId: 8, status: 'TO_PROCESS' });
+        });
+        component['track'] = { id: 8 } as Tracks;
+
+        component['handleUpload']({ files: [new File([new Uint8Array([1])], 'partitura.pdf', { type: 'application/pdf' })] });
+
+        expect(seen).toBe(40);
+        expect(component['uploading']).toBeFalse();
+    });
+
     it('puts a failed job back in the queue when the user retries it', () => {
         const tracksService = jasmine.createSpyObj('TracksService', ['retryUploadJob']);
         const toastService = jasmine.createSpyObj('ToastService', ['success']);

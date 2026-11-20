@@ -1,10 +1,11 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpEventType, HttpResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { filter, map, Observable, tap } from 'rxjs';
 import { RoleEnums } from '../constants';
 import { ImageTransformRecipe, InstrumentSuggestionApplyRequest, InstrumentSuggestions, TrackPageAnalysis, TrackPageEditResult, TrackUploadJob, Tracks, TracksCriteria } from '../module';
 import { CommonOpenSearchService } from './common-open-search.service';
 import { KeycloakService } from './keycloak.service';
+import { withoutLoading } from './loading.service';
 
 @Injectable({
     providedIn: 'root'
@@ -35,8 +36,18 @@ export class TracksService extends CommonOpenSearchService<Tracks, TracksCriteri
         return `${this.baseUrl}/${this.resourceName()}/stream`;
     }
 
-    public uploadPdf(formData: FormData, id?: number, context?: HttpContext): Observable<TrackUploadJob> {
-        return this.http.post<TrackUploadJob>(this.stream(id), formData, { context });
+    /**
+     * Sends a PDF without covering the application with the loading indicator: the caller shows the progress, as a
+     * percentage of the bytes sent, and the job that the server returns follows the processing.
+     */
+    public uploadPdf(formData: FormData, id?: number, context?: HttpContext, progress?: (percent: number) => void): Observable<TrackUploadJob> {
+        return this.http.post<TrackUploadJob>(this.stream(id), formData, { context: withoutLoading(context), reportProgress: true, observe: 'events' }).pipe(
+            tap((event) => {
+                if (event.type === HttpEventType.UploadProgress && event.total) progress?.(Math.round((100 * event.loaded) / event.total));
+            }),
+            filter((event): event is HttpResponse<TrackUploadJob> => event.type === HttpEventType.Response),
+            map((response) => response.body as TrackUploadJob)
+        );
     }
 
     public getUploadJobs(id: number): Observable<TrackUploadJob[]> {
