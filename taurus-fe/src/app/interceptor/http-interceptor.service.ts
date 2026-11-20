@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpEvent, HttpHandler, HttpInterceptor, HttpRequest
 import { Injectable, Injector } from '@angular/core';
 import { BehaviorSubject, finalize, Observable, of, switchMap, throwError } from 'rxjs';
 import { catchError, filter, take } from 'rxjs/operators';
-import { ApiErrorService, KeycloakService, LoadingService, PUBLIC_LEGAL_API, PUBLIC_SIGNATURE_API, ResolvedApiError, TenantFeatureService, TenantStatusService, ToastService } from '../service';
+import { ApiErrorService, KeycloakService, LoadingService, PUBLIC_LEGAL_API, PUBLIC_SIGNATURE_API, ResolvedApiError, SILENT_ERRORS, TenantFeatureService, TenantStatusService, ToastService } from '../service';
 import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { publicPage, tenantFeatureOfError } from '../constants';
 
@@ -104,8 +104,10 @@ export class HttpInterceptorService implements HttpInterceptor {
      */
     private handleError(error: HttpErrorResponse, request: HttpRequest<any>, next: HttpHandler, canRenewSession: boolean): Observable<HttpEvent<any>> {
         const resolved = this.apiErrorService.resolve(error, request);
+        // A read in the background neither shows a toast nor leaves the page; the end of the session is still shown.
+        const shown = request.context.get(SILENT_ERRORS) ? { ...resolved, handled: true } : resolved;
 
-        switch (resolved.behavior) {
+        switch (shown.behavior) {
             case 'renewSession':
                 if (canRenewSession && !this.isRefresh(request)) {
                     return this.handle401Error(error, resolved, request, next);
@@ -116,8 +118,8 @@ export class HttpInterceptorService implements HttpInterceptor {
                 this.endSession(resolved);
                 break;
             case 'forbiddenPage':
-                this.notify(resolved);
-                if (!resolved.handled) this.router.navigate(['forbidden']);
+                this.notify(shown);
+                if (!shown.handled) this.router.navigate(['forbidden']);
                 break;
             case 'tenantSetup':
                 // The tenant of the session has no schema (any more): the guard leads to the initial setup.
@@ -125,25 +127,25 @@ export class HttpInterceptorService implements HttpInterceptor {
                 this.router.navigate(['/']);
                 break;
             case 'tenantFeatureDisabled':
-                this.notify(resolved);
+                this.notify(shown);
                 this.injector
                     .get(TenantFeatureService)
                     .refresh(true)
                     .subscribe({ error: () => undefined });
                 // Una funzionalità incorporata in una pagina condivisa fa sparire la sola sezione: la pagina
                 // la nasconde da sé quando i flag si aggiornano, quindi si esce solo dalla sua pagina dedicata.
-                if (this.onPageOf(resolved.key)) this.router.navigate(['/']);
+                if (this.onPageOf(shown.key)) this.router.navigate(['/']);
                 break;
             case 'notFoundPage':
-                if (request.method === 'GET' && !resolved.handled) {
+                if (request.method === 'GET' && !shown.handled) {
                     this.router.navigate(['notfound']);
                 } else {
-                    this.notify(resolved);
+                    this.notify(shown);
                 }
                 break;
             default:
                 // Version conflicts included: ApiErrorService already titles them «Dati modificati».
-                this.notify(resolved);
+                this.notify(shown);
         }
 
         return throwError(() => error);

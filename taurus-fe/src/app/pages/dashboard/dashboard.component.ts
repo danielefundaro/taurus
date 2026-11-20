@@ -395,8 +395,10 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         this.noticesService
             .countUnread()
             .pipe(first())
-            .subscribe((count) => {
-                this.layoutService.notificationNumber.set(count);
+            .subscribe({
+                next: (count) => this.layoutService.notificationNumber.set(count),
+                // The badge keeps its last value.
+                error: () => undefined
             });
     }
 

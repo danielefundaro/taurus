@@ -7,7 +7,7 @@ import { first, switchMap } from 'rxjs';
 import { LoadingSpinnerComponent } from './app/components/loading-spinner/loading-spinner.component';
 import { publicPage } from './app/constants';
 import { Page, Preferences, PreferencesCriteria } from './app/module';
-import { AppUpdateService, LayoutService, ListLayoutService, LocalStorageService, NoticesService, PreferencesService, PushNotificationService, TenantStatusService } from './app/service';
+import { AppUpdateService, LayoutService, ListLayoutService, LocalStorageService, PreferencesService, PushNotificationService, TenantStatusService } from './app/service';
 
 @Component({
     selector: 'app-root',
@@ -23,7 +23,6 @@ export class AppComponent implements OnInit {
     constructor(
         private readonly localStorageService: LocalStorageService,
         private readonly preferencesService: PreferencesService,
-        private readonly noticesService: NoticesService,
         private readonly layoutService: LayoutService,
         private readonly pushNotificationService: PushNotificationService,
         private readonly listLayoutService: ListLayoutService,
@@ -46,16 +45,8 @@ export class AppComponent implements OnInit {
     }
 
     private loadTenantData(): void {
+        // The count of the unread notices is kept by NotificationCenterService, started by the layout.
         this.pushNotificationService.init();
-
-        setInterval(() => {
-            this.noticesService
-                .countUnread()
-                .pipe(first())
-                .subscribe((count) => {
-                    this.layoutService.notificationNumber.set(count);
-                });
-        }, 300000); // 5 minutes
 
         this.preferencesService
             .count()

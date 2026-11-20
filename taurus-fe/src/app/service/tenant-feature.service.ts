@@ -4,6 +4,7 @@ import { finalize, interval, Observable, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { publicPage } from '../constants/public-pages';
 import { TenantFeature, TenantFeatureCapabilities, TenantFeatures } from '../module';
+import { withSilentErrors } from './api-error-context';
 import { TenantStatusService } from './tenant-status.service';
 
 @Injectable({ providedIn: 'root' })
@@ -58,7 +59,8 @@ export class TenantFeatureService {
         if (!force && cached && Date.now() - this.lastLoadedAt < TenantFeatureService.maxAgeMs) return of(cached);
         if (this.inFlight) return this.inFlight;
 
-        this.inFlight = this.http.get<TenantFeatures>(`${environment.baseUrl}/tenant-features/current`).pipe(
+        // Lettura in background: un errore non mostra toast, la fine della sessione sì.
+        this.inFlight = this.http.get<TenantFeatures>(`${environment.baseUrl}/tenant-features/current`, { context: withSilentErrors() }).pipe(
             tap((features) => {
                 this.features.set(features);
                 this.lastLoadedAt = Date.now();
