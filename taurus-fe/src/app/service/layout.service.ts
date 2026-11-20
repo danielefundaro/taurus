@@ -1,9 +1,8 @@
 import { computed, effect, Injectable, signal } from '@angular/core';
-import { first, of, Subject, switchMap } from 'rxjs';
-import { Preferences, PreferencesCriteria } from '../module';
+import { first, Subject } from 'rxjs';
+import { Preferences } from '../module';
 import { LocalStorageService } from './local-storage.service';
 import { PreferencesService } from './preferences.service';
-import { TenantStatusService } from './tenant-status.service';
 
 export interface LayoutConfig {
     preset?: string;
@@ -28,6 +27,28 @@ interface MenuChangeEvent {
 
 /** Il valore come si salva fra le preferenze: `null` e la stringa vuota sono la stessa scelta. */
 const storedValue = (value: unknown): string => (value == null ? '' : String(value));
+
+const CONFIG_KEYS: readonly (keyof LayoutConfig)[] = ['preset', 'primary', 'surface', 'darkTheme', 'menuMode'];
+
+const STATE_KEYS: readonly (keyof LayoutState)[] = ['staticMenuDesktopInactive', 'overlayMenuActive', 'configSidebarVisible', 'staticMenuMobileActive', 'menuHoverActive'];
+
+/** Il valore salvato riletto con il tipo della sua chiave; `undefined` lascia quello in uso. */
+const readValue = (key: string, value: string): unknown => {
+    if (key === 'surface') return value || null;
+    if (key === 'darkTheme' || (STATE_KEYS as readonly string[]).includes(key)) return value.toLowerCase().includes('true');
+    return value || undefined;
+};
+
+/** Le scelte salvate, lette da `valueOf`, applicate sopra a quelle in uso. */
+const restore = <T extends object>(current: T, keys: readonly (keyof T & string)[], valueOf: (key: string) => string | undefined): T => {
+    const restored = { ...current };
+    for (const key of keys) {
+        const stored = valueOf(key);
+        const value = stored === undefined ? undefined : readValue(key, stored);
+        if (value !== undefined) restored[key] = value as T[typeof key];
+    }
+    return restored;
+};
 
 /** Due configurazioni sono uguali quando lo sono i valori che se ne salvano. */
 const sameLayoutConfig = (a: LayoutConfig, b: LayoutConfig): boolean => {
@@ -98,40 +119,70 @@ export class LayoutService {
 
     private initialized = false;
 
+    /** Whether the preferences of the server are read: until then the changes stay in the local copy. */
+    private hydrated = false;
+
+    /** The preferences of the user on the server, by key, as last sent or received. */
+    private readonly saved = new Map<string, Preferences>();
+
+    /** The keys whose preference the server is creating. */
+    private readonly creating = new Set<string>();
+
     notificationNumber = signal<number>(0);
 
     constructor(
         private readonly preferencesService: PreferencesService,
-        private readonly localStorageService: LocalStorageService,
-        private readonly tenantStatus: TenantStatusService
+        private readonly localStorageService: LocalStorageService
     ) {
+        // The first screen already has the layout of the user, from the local copy; the server may correct it later.
+        const local = (key: string) => this.localStorageService.getItem(key)?.value;
+        this.layoutConfig.set(restore(this._config, CONFIG_KEYS, local));
+        this.layoutState.set(restore(this._state, STATE_KEYS, local));
+
         effect(() => {
             const config = this.layoutConfig();
-
-            if (config) {
-                this.onConfigUpdate();
-                this.saveConfig(config);
-            }
+            this.onConfigUpdate();
+            this.saveConfig(config);
         });
 
-        effect(() => {
-            const state = this.layoutState();
-
-            if (state) {
-                this.saveConfig(state);
-            }
-        })
+        effect(() => this.saveConfig(this.layoutState()));
 
         effect(() => {
             const config = this.layoutConfig();
 
-            if (!this.initialized || !config) {
+            if (!this.initialized) {
+                // The theme of the local copy is applied at once, without the transition of a change.
                 this.initialized = true;
+                this.toggleDarkMode(config);
                 return;
             }
 
             this.handleDarkModeTransition(config);
         });
+    }
+
+    /**
+     * Applies the preferences of the user read from the server, which win over the local copy and replace it. From
+     * now on every change is saved on the server too; the keys the server has not got yet get the values in use.
+     */
+    hydrate(preferences: Preferences[]): void {
+        const server = new Map(preferences.filter((preference) => preference.id).map((preference) => [preference.key, preference]));
+        [...CONFIG_KEYS, ...STATE_KEYS].forEach((key) => {
+            const preference = server.get(key);
+            if (!preference) return;
+            this.saved.set(key, preference);
+            this.localStorageService.setItem(key, preference);
+        });
+
+        const valueOf = (key: string) => server.get(key)?.value;
+        this.layoutConfig.update((config) => restore(config, CONFIG_KEYS, valueOf));
+        this.layoutState.update((state) => restore(state, STATE_KEYS, valueOf));
+        this.hydrated = true;
+
+        const config = this.layoutConfig();
+        const state = this.layoutState();
+        CONFIG_KEYS.filter((key) => !server.has(key)).forEach((key) => this.persist(key, storedValue(config[key])));
+        STATE_KEYS.filter((key) => !server.has(key)).forEach((key) => this.persist(key, storedValue(state[key])));
     }
 
     private handleDarkModeTransition(config: LayoutConfig): void {
@@ -210,49 +261,58 @@ export class LayoutService {
         this.configUpdate.next(this.layoutConfig());
     }
 
-    private saveConfig(config: any) {
-        for (let key of Object.keys(config)) {
-            let preference = this.localStorageService.getItem(key);
-            const value = config[key];
-            const strValue: string = value == null ? '' : String(value);
-
-            if (!preference) {
-                preference = new Preferences();
-                preference.key = key;
-                preference.value = strValue;
-                this.localStorageService.setItem(key, preference);
-
-                // In modalità bootstrap e nelle pagine pubbliche la preferenza resta solo locale.
-                this.tenantStatus.whenProvisioned().pipe(switchMap(() => this.preferencesService.count().pipe(first())), switchMap(count => {
-                    const criteria = new PreferencesCriteria();
-                    criteria.size = count;
-                    criteria.page = 0;
-
-                    return this.preferencesService.getAll(criteria).pipe(first());
-                }), switchMap(result => {
-                    if (!result.content.some(p => p.key === key)) {
-                        return this.preferencesService.create(preference!);
-                    }
-
-                    return of(undefined);
-                })).subscribe({
-                    next: (result?: Preferences) => {
-                        if (result) {
-                            this.localStorageService.setItem(key, result);
-                        }
-                    }
-                });
-            } else if (preference.value !== strValue) {
-                preference.value = strValue;
-                this.localStorageService.setItem(key, preference);
-                const current = preference;
-                if (current.id) {
-                    this.tenantStatus.whenProvisioned().pipe(switchMap(() => this.preferencesService.update(current.id!, current).pipe(first()))).subscribe(result => {
-                        this.localStorageService.setItem(key, result);
-                    });
-                }
+    /**
+     * Keeps the values in the local copy and, once the preferences of the server are read, on the server: before, the
+     * defaults of the start would overwrite the choices of the user. In bootstrap mode and on the public pages the
+     * preferences are never read, so they stay local.
+     */
+    private saveConfig(values: LayoutConfig | LayoutState): void {
+        for (const [key, value] of Object.entries(values)) {
+            const stored = storedValue(value);
+            const local = this.localStorageService.getItem(key);
+            if (local?.value !== stored) {
+                this.localStorageService.setItem(key, Object.assign(new Preferences(), local, { key, value: stored }));
             }
+            if (this.hydrated) this.persist(key, stored);
         }
+    }
+
+    /** Saves a value on the server: it updates the preference of the user, or creates it the first time. */
+    private persist(key: string, value: string): void {
+        const saved = this.saved.get(key);
+        if (saved?.value === value || this.creating.has(key)) return;
+
+        if (saved?.id) {
+            const changed = Object.assign(new Preferences(), saved, { value });
+            this.saved.set(key, changed);
+            this.preferencesService
+                .update(saved.id, changed)
+                .pipe(first())
+                .subscribe({ next: (result) => this.keep(result), error: () => undefined });
+            return;
+        }
+
+        this.creating.add(key);
+        this.preferencesService
+            .create(Object.assign(new Preferences(), { key, value }))
+            .pipe(first())
+            .subscribe({
+                next: (result) => {
+                    this.creating.delete(key);
+                    this.keep(result);
+                },
+                error: () => this.creating.delete(key)
+            });
+    }
+
+    /** Records the preference the server answered with, and sends again a value the user changed in the meantime. */
+    private keep(result: Preferences): void {
+        const { key } = result;
+        const values: Record<string, unknown> = { ...this.layoutState(), ...this.layoutConfig() };
+        const current = storedValue(values[key]);
+        this.saved.set(key, result);
+        this.localStorageService.setItem(key, Object.assign(new Preferences(), result, { value: current }));
+        if (result.value !== current) this.persist(key, current);
     }
 
     onMenuStateChange(event: MenuChangeEvent) {

@@ -1,5 +1,5 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, computed, inject, PLATFORM_ID, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, effect, inject, PLATFORM_ID, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { $t, updatePreset, updateSurfacePalette } from '@primeuix/themes';
@@ -19,6 +19,8 @@ const presets = {
 } as const;
 
 declare type KeyOfType<T> = keyof T extends infer U ? U : never;
+
+declare type AppliedTheme = { preset?: string; primary?: string; surface?: string | null };
 
 declare type SurfacesType = {
     name?: string;
@@ -69,10 +71,15 @@ export class ConfiguratorComponent {
         { label: 'Overlay', value: 'overlay' }
     ];
 
-    ngOnInit() {
-        if (isPlatformBrowser(this.platformId)) {
-            this.onPresetChange(this.layoutService.layoutConfig().preset);
-        }
+    /** The theme last applied, so that a change applies only what it changes. */
+    private applied?: AppliedTheme;
+
+    constructor() {
+        // The theme follows the configuration, also when the preferences of the server arrive after the configurator.
+        effect(() => {
+            const { preset, primary, surface } = this.layoutService.layoutConfig();
+            if (isPlatformBrowser(this.platformId)) untracked(() => this.applyTheme({ preset, primary, surface }));
+        });
     }
 
     surfaces: SurfacesType[] = [
@@ -372,26 +379,30 @@ export class ConfiguratorComponent {
         } else if (type === 'surface') {
             this.layoutService.layoutConfig.update((state) => ({ ...state, surface: color.name }));
         }
-        this.applyTheme(type, color);
 
         event.stopPropagation();
     }
 
-    applyTheme(type: string, color: any) {
-        if (type === 'primary') {
-            updatePreset(this.getPresetExt());
-        } else if (type === 'surface') {
-            updateSurfacePalette(color.palette);
-        }
-    }
-
     onPresetChange(event: any) {
         this.layoutService.layoutConfig.update((state) => ({ ...state, preset: event }));
-        const preset = presets[event as KeyOfType<typeof presets>];
-        const surfacePalette = this.surfaces.find((s) => s.name === this.selectedSurfaceColor())?.palette;
-        const theme = $t().preset(preset).preset(this.getPresetExt());
-        // Dalla 3 di @primeuix/themes la palette non può mancare: senza una superficie scelta resta quella del preset.
-        (surfacePalette ? theme.surfacePalette(surfacePalette) : theme).use({ useDefaultOptions: true });
+    }
+
+    /** Applies the theme of the configuration: the whole preset the first time and when it changes, otherwise the colors. */
+    private applyTheme(theme: AppliedTheme): void {
+        const previous = this.applied;
+        this.applied = theme;
+        const surfacePalette = this.surfaces.find((s) => s.name === theme.surface)?.palette;
+
+        if (!previous || previous.preset !== theme.preset) {
+            const preset = presets[theme.preset as KeyOfType<typeof presets>];
+            const tokens = $t().preset(preset).preset(this.getPresetExt());
+            // Dalla 3 di @primeuix/themes la palette non può mancare: senza una superficie scelta resta quella del preset.
+            (surfacePalette ? tokens.surfacePalette(surfacePalette) : tokens).use({ useDefaultOptions: true });
+            return;
+        }
+
+        if (previous.primary !== theme.primary) updatePreset(this.getPresetExt());
+        if (previous.surface !== theme.surface && surfacePalette) updateSurfacePalette(surfacePalette);
     }
 
     onMenuModeChange(event: string) {

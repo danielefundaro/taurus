@@ -26,7 +26,7 @@ Fatti del codice che condizionano la progettazione:
 | La sessione ha un solo ruolo effettivo | `KeycloakService.currentUserRole` | nessuna unione di ruoli nella stessa sessione |
 | Menu, rotte e widget dipendono da ruolo e flag del tenant | `MenuComponent`, `app.routes.ts`, `tenantFeatureGuard` | ogni tappa dichiara ruoli e funzionalità richieste |
 | Non esiste un indicatore di primo accesso | nessuna colonna `first_login` o simile | lo stato della guida è un dato nuovo |
-| `localStorage` viene svuotato alla chiusura della finestra e le chiavi non includono utente o tenant | `AppComponent.unloadHandler`, `LocalStorageService` | lo stato non può vivere nel browser |
+| `localStorage` è una copia del singolo browser, che il server sostituisce a ogni avvio. Fino al 2026-12-11 veniva anche svuotato alla chiusura della finestra e le chiavi non includevano utente o tenant | `LocalStorageService`, `LayoutService.hydrate` | lo stato non può vivere nel browser |
 | Le preferenze personali sono per utente e per schema tenant | `preferences`, `notification_profile` | la guida segue lo stesso perimetro, in tabelle tipizzate come le specifiche recenti |
 | Su schermi fino a 991 px il menu laterale è a scomparsa e le azioni della topbar sono raccolte nel pulsante a tre punti | `LayoutService.isDesktop`, `topbar.component.html` | le evidenziazioni devono avere un'alternativa su mobile |
 | PrimeNG 19.0.10 offre `p-popover` ancorabile a un elemento, `p-stepper` e la direttiva `pFocusTrap`, ma non un componente tour | `node_modules/primeng` | la guida si costruisce con componenti esistenti, senza nuove dipendenze |
@@ -1083,7 +1083,7 @@ Descritta in [Guide di pagina](#guide-di-pagina):
 | Ruolo scelto all'accesso | una persona con più ruoli vedrebbe guide sbagliate o ripetute | stato per persona e ruolo, ruolo letto dal token |
 | Persona in più tenant | con lo stato per tenant la guida si ripete in ogni organizzazione, Super amministratore incluso | scelta accettata per l'isolamento tra tenant: **Salta la guida** e l'interruttore la chiudono con un clic, e il ripasso mostra le funzionalità proprie di quell'organizzazione |
 | Nessun indicatore di primo accesso | al rilascio tutti gli utenti esistenti riceverebbero la guida automatica | profilo con invito creato dalla migrazione |
-| Stato nel browser non affidabile | `localStorage` svuotato alla chiusura e senza separazione per utente | backend come fonte; `sessionStorage` solo per il rinvio di sessione |
+| Stato nel browser non affidabile | `localStorage` è solo una copia del singolo browser, sostituita dal server a ogni avvio | backend come fonte; `sessionStorage` solo per il rinvio di sessione |
 | Ancore fragili | rotte lazy, menu per ruolo e flag, contenuti asincroni e layout mobile | identificativi stabili, candidate multiple, attesa limitata, scheda centrata, script di controllo |
 | Testi che invecchiano | una pagina cambia e la guida descrive un'interfaccia che non esiste più | catalogo accanto al codice, script delle ancore, voce nel template di pull request |
 | Tesoriere senza Economia | il ruolo non ha quasi nulla da usare e la guida sarebbe vuota | la guida mostra solo le sezioni attive: restano le tappe comuni |
