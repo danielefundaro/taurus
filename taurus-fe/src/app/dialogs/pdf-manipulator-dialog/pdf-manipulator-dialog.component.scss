@@ -171,7 +171,8 @@
         align-items: center;
         justify-content: center;
         overflow: auto;
-        background: #111;
+        // The same surface as the image editor: light grey in the light theme, dark grey in the dark one.
+        background: var(--p-content-hover-background);
         padding: 1.25rem;
         min-height: 0;
     }
