@@ -39,6 +39,24 @@
       "notes": "Bozza del 2026-10-10, riscritta e implementata il 2026-10-11. Il backend restituisce solo stato, chiave, parametri strutturati ed errorId, anche per i 401 e 403 della catena di sicurezza; descrizioni, nomi delle entità e messaggi di Keycloak restano nel log. Il frontend costruisce ogni messaggio dal catalogo per chiave. Rinominate e scomposte le chiavi della tabella di corrispondenza; le risorse di altri soci rispondono 404. La verifica automatica del catalogo gira nella CI."
     },
     {
+      "id": "attendance-statistics",
+      "title": "Statistiche delle presenze",
+      "kind": "feature",
+      "designStatus": "draft",
+      "deliveryStatus": "not-planned",
+      "spec": "docs/attendance-statistics-spec.md",
+      "relatedDocs": ["docs/event-convocations-spec.md", "docs/event-preparation-spec.md", "docs/tenant-feature-flags-spec.md"],
+      "modules": ["taurus-be", "taurus-fe"],
+      "evidence": {
+        "implementation": [],
+        "migrations": [],
+        "tests": []
+      },
+      "release": null,
+      "lastVerifiedOn": "2026-12-11",
+      "notes": "Bozza del 2026-12-11 dalla voce 7 del report docs/reports/nuove-funzionalita-proposte.md. Gli eventi non hanno un tipo: si usa il profilo della preparazione. La regola dei partecipanti attesi, oggi ripetuta in CalendarOperationProvider, PreparationSnapshot e nel frontend del calendario, viene raccolta in EventAudienceResolver, condiviso con le convocazioni nominali."
+    },
+    {
       "id": "board-role",
       "title": "Ruolo direttivo",
       "kind": "feature",
@@ -162,6 +180,24 @@
       "release": null,
       "lastVerifiedOn": "2026-11-03",
       "notes": "Bozza del 2026-11-02, approvata e implementata il 2026-11-03: un layout per modulo (Thymeleaf nel backend, macro emailLayout nel tema Keycloak) con la stessa struttura e gli stessi colori, logo PNG di Taurus (allegato in linea nel backend, dalle risorse del tema in Keycloak, senza toccare l'invio SMTP di Keycloak), parte solo testo in ogni e-mail, italiano come unica lingua del realm. EmailDeliveryIT verifica su Keycloak reale oggetto, mittente e logo servito. Nessuna migrazione; nei realm esistenti la lingua si imposta a mano."
+    },
+    {
+      "id": "event-convocations",
+      "title": "Convocazioni nominali e organico per parte",
+      "kind": "feature",
+      "designStatus": "draft",
+      "deliveryStatus": "not-planned",
+      "spec": "docs/event-convocations-spec.md",
+      "relatedDocs": ["docs/event-preparation-spec.md", "docs/operational-dashboard-spec.md", "docs/recurring-calendar-events-spec.md", "docs/attendance-statistics-spec.md"],
+      "modules": ["taurus-be", "taurus-fe"],
+      "evidence": {
+        "implementation": [],
+        "migrations": [],
+        "tests": []
+      },
+      "release": null,
+      "lastVerifiedOn": "2026-12-11",
+      "notes": "Bozza del 2026-12-11 dalla voce 13 del report docs/reports/nuove-funzionalita-proposte.md. Rilascio in tre passi: EventAudienceResolver, convocazioni, organico. Il feed resta invariato perché il filtro per utente richiede tombstone per utente. Tre comportamenti del calendario confermati e corretti il 2026-12-11: utenti e archivista ricevono i nomi degli altri partecipanti senza identificativi, note, compenso e costi, gli esterni solo la propria risposta e presenza; per chi non gestisce il tenant il filtro presentUserId vale solo per sé; GET /api/users/me/calendar-events passa dai servizi per soci ed esterni. Verificati da OwnCalendarEventsIT."
     },
     {
       "id": "event-payout-shares",
@@ -290,6 +326,24 @@
       "notes": "Il 2026-10-28 sono stati chiusi i diciotto requisiti aperti della specifica. Le criticità hanno dettaglio per riga, relatedId, severità INFO, al più 20 criticità e 20 dettagli con i totali, e un'azione scelta per ruolo: un'ancora della pagina o il percorso di traccia, oggetto o movimenti non riconciliati. Le aree a decisione esplicita non hanno più un valore proposto e il backend rifiuta un requisito assente (eventPreparation.requirement.required); un'area il cui modulo è disattivato esce dai requisiti ed è elencata in excludedAreas, invece di produrre UNKNOWN (criterio 27). Aggiunti l'avviso SCORE_ALTERNATIVE_IN_REVIEW, la stima INSTRUMENT_NOT_COVERED, il blocco immediato dei materiali senza assegnazione, non utilizzabili o con guasto UNSAFE, la chiusura economica da SETTLED della gestione economica con motivo facoltativo per nessun movimento. Gli hash sono SHA-256 di JSON canonico con schema 2 e valuta: le conferme date prima del rilascio vanno ripetute. Programma e materiali hanno versione e 409, limite di 100 righe, bis e nome salvato della traccia (migration 20261027100000); il programma porta gli spartiti con i file pronti, filtrati per strumento nelle viste personali. La dashboard valuta gli eventi con al più 8 query fisse, a parte dalle 12 delle altre righe; la vista amministrativa di un evento con 100 brani, 1.000 utenti e 100 materiali misura p95 81 ms. Aggiunti metriche taurus.event_preparation.*, log strutturati con actorHash, la notifica MATERIAL_CONFIRMATION_INVALIDATED e i materiali nominati nelle notifiche. Vista amministrativa, configurazione e vista catalogo hanno regole HTTP proprie, allineate alle annotazioni @PreAuthorize applicate dalla method security. Il dettaglio Angular è diviso in componenti con ancore, Mostra criticità, focus, live region, trascinamento con alternativa da tastiera e guardia per unità; il tesoriere non vede più le sezioni di disponibilità e presenze. Aggiunti test backend, specifiche Angular e la suite e2e event-preparation.spec.ts, che richiede un'istanza completa e non è stata eseguita. Verificati ./mvnw verify -Dtaurus.test.requireDocker=true, npm run test:coverage e la build di produzione; soglie di copertura alzate a 0,73 linee e 0,57 branch per il backend e 61/51/63 per il frontend. Il 2026-11-15, con l'impaginazione per l'evento dell'editor di scrittura musicale, il programma segna «Da impaginare» le parti con una versione e senza pagine e ha Stampa la scaletta, per strumento e nel formato marcia; il dettaglio di SCORE_NOT_READY conta le parti da impaginare, e le parti del programma riportano instrumentIds e unengraved.",
       "release": null,
       "lastVerifiedOn": "2026-11-15"
+    },
+    {
+      "id": "event-preparation-reuse",
+      "title": "Copia della preparazione e modelli riutilizzabili",
+      "kind": "feature",
+      "designStatus": "draft",
+      "deliveryStatus": "not-planned",
+      "spec": "docs/event-preparation-reuse-spec.md",
+      "relatedDocs": ["docs/event-preparation-spec.md", "docs/recurring-calendar-events-spec.md"],
+      "modules": ["taurus-be", "taurus-fe"],
+      "evidence": {
+        "implementation": [],
+        "migrations": [],
+        "tests": []
+      },
+      "release": null,
+      "lastVerifiedOn": "2026-12-10",
+      "notes": "Bozza del 2026-12-10 dalla voce 6 del report docs/reports/nuove-funzionalita-proposte.md. Restano aperti i limiti di 100 eventi per copia e 50 modelli per tenant e la copia del programma da parte dell'archivista."
     },
     {
       "id": "external-calendar-feed",
@@ -739,6 +793,24 @@
       "release": null,
       "lastVerifiedOn": "2026-10-23",
       "notes": "La migration è verificata dal plugin Liquibase e il test del servizio copre il flusso di compatibilità dei media. Il 2026-10-10 la tabella inventory_report_export del proforma rimosso è stata eliminata e i suoi media marcati come eliminati, verificato da InventoryLoanSheetMigrationIT. Il 2026-10-15 la lettura tramite /api/media per i ruoli senza privilegi è stata allineata alla visibilità delle tracce (stato e strumenti), verificato da MediaServiceImplIT."
+    },
+    {
+      "id": "membership-fees",
+      "title": "Quote associative annuali",
+      "kind": "feature",
+      "designStatus": "draft",
+      "deliveryStatus": "not-planned",
+      "spec": "docs/membership-fees-spec.md",
+      "relatedDocs": ["docs/financial-management-spec.md", "docs/event-payout-shares-spec.md", "docs/tenant-feature-flags-spec.md"],
+      "modules": ["taurus-be", "taurus-fe"],
+      "evidence": {
+        "implementation": [],
+        "migrations": [],
+        "tests": []
+      },
+      "release": null,
+      "lastVerifiedOn": "2026-12-11",
+      "notes": "Bozza del 2026-12-11 dalla voce 10 del report docs/reports/nuove-funzionalita-proposte.md. Il collegamento fra movimento e socio segue il modello delle liquidazioni dei compensi (event_payout_settlement): importo e direzione bloccati finché il collegamento esiste. Oggi financial_movement non ha un riferimento al socio e la cancellazione GDPR non tocca la controparte dei movimenti."
     },
     {
       "id": "music-writing-editor",
@@ -1192,6 +1264,24 @@
       "notes": "Il 2026-10-22 i guasti inventario UNSAFE e LIMITING sono ammessi tra i collegamenti della dashboard. Il 2026-10-27 sono stati chiusi i sei requisiti aperti della specifica. I collegamenti event-preparation ed event-follow-up filtrano l'elenco del calendario con gli eventi contati dal server, letti da GET /api/dashboard/operations/calendar-events e paginati con id.in; la stessa selezione decide la deduplicazione con le risposte mancanti, che conservano l'evento fra sette e quattordici giorni con il solo avviso sulle disponibilità. La soglia inventory-warning-days, già validata all'avvio, ha il suo test. La dashboard dimentica lo snapshot quando il tenant del token cambia e scarta le risposte arrivate dopo il cambio. Aggiunti i test dei provider Economia, Legale e Notifiche, i test di sicurezza e di configurazione e OperationalDashboardIT su PostgreSQL, con due tenant omonimi, il risultato parziale e un dataset realistico che misura p95, query per richiesta, dimensione della risposta e piani generici; la suite e2e operational-dashboard.spec.ts esiste ma, come il resto della suite, richiede un'istanza completa e non è stata eseguita. Verificati ./mvnw verify, npm run test:coverage e la build di produzione. Il 2026-10-28, con la chiusura della preparazione evento, le righe di preparazione valutano tutti gli eventi candidati con al più 8 query fisse, un bilancio a parte da sommare alle 12 delle altre righe: la richiesta completa di un amministratore passa da 11 a 19 query. Il 2026-10-31 la prima esecuzione della suite end to end ha confermato voci per ruolo, Aggiorna da tastiera e accessibilità della sezione su desktop e mobile, e ha trovato uno scorrimento orizzontale di 16 pixel a 320 pixel: la griglia della pagina era la sola dell'applicazione con gap-8, i cui undici spazi chiedono da soli 308 pixel, e ora usa gap-4 fino al breakpoint md come le altre. La suite passa su entrambi i profili."
     },
     {
+      "id": "operational-dashboard-extensions",
+      "title": "Nuove voci della dashboard operativa",
+      "kind": "feature",
+      "designStatus": "draft",
+      "deliveryStatus": "not-planned",
+      "spec": "docs/operational-dashboard-extensions-spec.md",
+      "relatedDocs": ["docs/operational-dashboard-spec.md"],
+      "modules": ["taurus-be", "taurus-fe"],
+      "evidence": {
+        "implementation": [],
+        "migrations": [],
+        "tests": []
+      },
+      "release": null,
+      "lastVerifiedOn": "2026-12-10",
+      "notes": "Bozza del 2026-12-10 dalla voce 1 del report docs/reports/nuove-funzionalita-proposte.md. La voce sui media in errore è esclusa perché FAILED non viene mai assegnato e MIGRATION_PENDING si risolve alla prima lettura; i caricamenti bloccati sono contati come job in ERROR, dove li porta già UploadJobRecovery."
+    },
+    {
       "id": "operational-runbook",
       "title": "Runbook operativo dell'applicativo Taurus",
       "kind": "standard",
@@ -1451,6 +1541,24 @@
       "notes": "Audit FE completato il 2026-09-07. Allineati protezione delle modifiche non salvate e validazione nei dialoghi, ripristino dello stato delle liste, skeleton di caricamento, messaggi e toast, accessibilità dei pulsanti a sola icona, taglie dei dialoghi e adozione del dialog-shell. Il 2026-09-12 l'ingresso title dei cinque componenti condivisi è diventato heading, e titleId di detail-section è diventato headingId: il nome collideva con l'attributo HTML omonimo e faceva comparire il tooltip nativo del browser sui titoli. Test Angular e build di produzione verificati. Il 2026-10-09 la persistenza delle preferenze attende lo stato del tenant, resta locale in modalità bootstrap e aggiorna una riga solo se la preferenza ha già un id; i testi interni di PrimeNG sono in italiano tramite una traduzione globale. Gli scostamenti rilevati il 2026-10-23 (avviso del budget degli stili a 7 kB, dialoghi a piena finestra senza dialog-shell, p-message usati direttamente) sono elencati nella sezione Scostamenti noti della specifica. Il 2026-10-24 dialog-shell ha l'ingresso dismissOnly per i dialoghi senza conferma, con la sola chiusura nel piede e la richiesta di conferma solo se il dialogo è dirty, e selection-bar ha l'ingresso alwaysVisible per le liste con una modalità di selezione esplicita. Test Angular e build verificati. Il 2026-10-31 la prima esecuzione della suite end to end ha fatto correggere tre punti del guscio: il menu principale sta dentro un landmark di navigazione con nome «Menu principale», i pulsanti Calendario, Notifiche e Profilo della topbar hanno un aria-label perché il foglio di stile nasconde la loro etichetta, e app-page-header proietta le azioni solo da [pageActions]. Lo stesso giorno è stato chiuso il contrasto del tema, che lasciava 14 elementi sotto 4,5:1 sulle pagine principali: gli scostamenti stanno nel livello dei design token, in ACCESSIBLE_LIGHT_SCHEME e ACCESSIBLE_BUTTON di app/constants, applicati al preset di partenza in app.config.ts e ripetuti nei rami del configuratore, perché il cambio di preset ricostruisce il tema dal preset grezzo. Il colore primario passa dalla tinta 500 alla 700 della tavolozza scelta (5,5:1 sul bianco e con il bianco sopra, almeno 4,9:1 per tutte le tavolozze offerte), il testo attenuato da surface.500 a surface.600 e le etichette dei pulsanti outlined e text alla tinta 700; le 77 classi text-surface-500 dei modelli sono diventate text-muted-color, l'idioma già prevalente, così il colore segue lo schema. Tre difetti di accessibilità delle liste sono stati corretti: aria-label stava sull'ospite <p-checkbox>, che non ha ruolo, invece dell'ingresso ariaLabel che la porta sulla casella vera; i due pulsanti della vista elenco/griglia non avevano nome, perché il modello dell'elemento sostituisce l'etichetta con la sola icona, e ora portano un testo sr-only; ariaLabel su p-selectbutton non è un ingresso del componente e finiva nel DOM come attributo inerte. Restano aperti, fra i gap del runbook di test, i pulsanti pieni delle severità success, info, warn, help e danger, che Aura dà con il fondo alla tinta 500 e l'etichetta bianca. Il 2026-11-07 banner e toast hanno raggiunto 4,5:1 in entrambe le modalità: Aura e Lara scrivono il testo delle severità con la tinta 600 in chiaro, con warn a 2,84:1, success a 3,16:1 ed error a 4,45:1, e con la 500 in scuro, con info ed error sotto 4:1 sulle card. ACCESSIBLE_MESSAGE e ACCESSIBLE_TOAST lo portano alla tinta 700, 800 per warn, e alla 400; Nora, che ha messaggi a fondo pieno con il testo chiaro, tiene i propri colori, e accessible-theme.spec.ts misura i rapporti sui token del preset installato. Lo stesso giorno il preset accessibile, definito in app.config.ts il 2026-10-31, è arrivato a providePrimeNG, che usava ancora Aura senza scostamenti: le pagine pubbliche, senza configuratore, non ne ricevevano nessuno. Test Angular e build di produzione verificati. Il 2026-11-17 il tema accessibile porta alla tinta 700 il fondo chiaro dei badge pieni e dei pulsanti pieni delle severità success, info, warn, help e danger, con 800 e 900 per puntatore e pressione: l'etichetta bianca arriva almeno a 5:1 in Aura, Lara e Nora, misurata da accessible-theme.spec.ts, e la modalità scura resta quella del preset. Il contatore delle notifiche non lampeggia più fino all'opacità zero, che axe misurava a 1,02:1: si annuncia con due impulsi di un anello, nessuno con il movimento ridotto. Lo stesso giorno layoutConfig confronta i valori nella forma in cui si salvano: le preferenze lette all'avvio e il preset riapplicato dal configuratore non avviano più a ogni pagina la View Transition del tema, che per circa mezzo secondo intercettava i clic e rendeva instabile la prova e2e del trascinamento delle pagine; layout.service.spec.ts lo verifica."
     },
     {
+      "id": "tenant-data-export",
+      "title": "Esportazione dei dati del tenant",
+      "kind": "feature",
+      "designStatus": "draft",
+      "deliveryStatus": "not-planned",
+      "spec": "docs/tenant-data-export-spec.md",
+      "relatedDocs": ["docs/tenant-onboarding-import-spec.md", "docs/tenant-onboarding-movements-assignments-spec.md"],
+      "modules": ["taurus-be", "taurus-fe"],
+      "evidence": {
+        "implementation": [],
+        "migrations": [],
+        "tests": []
+      },
+      "release": null,
+      "lastVerifiedOn": "2026-12-11",
+      "notes": "Bozza del 2026-12-11 dalla voce 9 del report docs/reports/nuove-funzionalita-proposte.md. Solo XLSX: nel CSV la neutralizzazione delle formule cambierebbe i dati reimportati. Oggi non esiste un job generico di esportazione con scadenza; i modelli più vicini sono OnboardingWorker e l'incisione delle partiture."
+    },
+    {
       "id": "tenant-feature-flags",
       "title": "Funzionalità configurabili per tenant",
       "kind": "feature",
@@ -1565,6 +1673,24 @@
       "release": null,
       "lastVerifiedOn": "2026-11-17",
       "notes": "Implementazione verificata con test unitari, PostgreSQL/Testcontainers e Keycloak 26.5.2 reale in container. Il worker usa transazioni autonome per validazione, applicazione e cambi di stato; la ricognizione riprende i job interrotti in validazione, applicazione e compensazione nel contesto del tenant, selezionandoli con FOR UPDATE SKIP LOCKED e soltanto dopo il tempo minimo di inattività registrato in resume_claimed_at. Il journal registra l'esito delle e-mail per consentire retry selettivi senza reinvii duplicati. Il 2026-10-29 sono stati chiusi i requisiti aperti della specifica: preflight completo dell'applicazione con verifica dell'impronta del file (SOURCE_INTEGRITY_FAILURE) e nuova validazione che intercetta i conflitti nati dopo la prima (PREFLIGHT_CONFLICT), advisory lock PostgreSQL a coordinare l'applicazione, lettura XLSX in streaming SAX con limiti su celle e lunghezza delle celle, formato riconosciuto dal contenuto con rifiuto di macro, formule, collegamenti esterni, DDE e oggetti incorporati, limite dei problemi conservati con TOO_MANY_ISSUES, limite di tre importazioni in attesa per utente, OPENING_BALANCE_NOT_ALLOWED e KEYCLOAK_IDENTITY_WILL_BE_LINKED in validazione, VALUE_INVALID_ENUM con colonna per tutti gli enum di dominio, identità Keycloak preparate con concorrenza configurabile leggendo una sola volta le utenze esistenti, notifica unica di riepilogo con i soli conteggi, metriche taurus.onboarding.*, annullamento delle importazioni abbandonate dopo sette giorni, template con istruzioni, legenda ed esempi fuori dai fogli dati, ETag con 304 e polling adattivo sospeso a pagina nascosta, riuso della stessa Idempotency-Key dopo un errore di rete, esito del passo 5 con conteggi per sezione e identità, elenco problemi paginato con aria-describedby e vista compatta sotto 768 pixel, invito a cambiare istanza nel dettaglio tenant e Ultima importazione nel riepilogo. Coperto da OnboardingImportIT (preflight, concorrenza, limiti, sicurezza per ruolo, riavvio in ogni fase della saga e importazione da 5.000 righe), OnboardingFileInspectionServiceTest (file ostili, formato reale, limiti e 5.000 righe XLSX e CSV), dalle specifiche frontend e dalla suite end to end onboarding-import.spec.ts. Restano aperti soltanto gli alert lato monitoraggio, gli scenari end to end che importerebbero dati nell'ambiente e la misura dei percentili in staging. Il 2026-10-31 la suite end to end ha trovato che la procedura proiettava le proprie azioni in actions invece che in pageActions, quindi il pulsante Modello XLSX non veniva mai reso: corretto. Lo scorrimento orizzontale di 212 pixel attribuito ai passi dello stepper non esisteva: era la transizione di 0,2 secondi del margine del layout, misurata a metà subito dopo il cambio di viewport, e la prova ora ripete la lettura finché si assesta. L'audit axe della pagina esclude aria-required-children, perché p-stepper di PrimeNG 19 si dichiara tablist e ci annida dentro i propri pannelli tabpanel: è il markup del componente, annotato fra i gap del runbook di test. Il 2026-11-17, con l'importazione iniziale accesa nel primo tenant di prova, la suite end to end passa sul desktop e sul mobile; senza la funzionalità le prove si saltano, perché la guardia del router riporta alla dashboard senza chiamare il server."
+    },
+    {
+      "id": "tenant-onboarding-movements-assignments",
+      "title": "Importazione di movimenti economici e assegnazioni dell'inventario",
+      "kind": "feature",
+      "designStatus": "draft",
+      "deliveryStatus": "not-planned",
+      "spec": "docs/tenant-onboarding-movements-assignments-spec.md",
+      "relatedDocs": ["docs/tenant-onboarding-import-spec.md", "docs/financial-management-spec.md", "docs/inventory-management-spec.md", "docs/inventory-loan-sheet-spec.md"],
+      "modules": ["taurus-be", "taurus-fe"],
+      "evidence": {
+        "implementation": [],
+        "migrations": [],
+        "tests": []
+      },
+      "release": null,
+      "lastVerifiedOn": "2026-12-11",
+      "notes": "Bozza del 2026-12-11 dalla voce 12 del report docs/reports/nuove-funzionalita-proposte.md. Rilevato nel codice: l'importazione dei saldi iniziali non ricalcola le aperture degli esercizi successivi, e ogni InventoryAssignmentRevisionRepository.save pubblica la notifica di presa visione anche senza utente autenticato."
     },
     {
       "id": "test-runbook",

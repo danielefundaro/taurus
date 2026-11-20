@@ -461,7 +461,7 @@ Regole:
 - una modifica del template di serie non sovrascrive il piano dell'occorrenza;
 - la cancellazione di un'occorrenza elimina logicamente o rende non accessibili i relativi dati di preparazione secondo le normali regole di audit;
 - le nuove occorrenze non ereditano automaticamente il piano nella prima versione;
-- copia verso occorrenze future e template di preparazione sono evoluzioni rinviate.
+- copia verso occorrenze future e template di preparazione sono evoluzioni rinviate, progettate in [Copia della preparazione e modelli riutilizzabili](event-preparation-reuse-spec.md).
 
 ## Ruoli e autorizzazioni
 
@@ -1117,9 +1117,8 @@ Il rollback non modifica eventi, tracce, spartiti, assegnazioni, presenze o movi
 
 ## Decisioni rinviate
 
-- convocazioni nominali e organico per parte;
-- copia del piano verso occorrenze future;
-- template riutilizzabili di programma e preparazione;
+- convocazioni nominali e organico per parte, progettati in [Convocazioni nominali e organico per parte](event-convocations-spec.md);
+- copia del piano verso occorrenze future e template riutilizzabili di programma e preparazione, progettati in [Copia della preparazione e modelli riutilizzabili](event-preparation-reuse-spec.md);
 - prenotazioni esclusive di stock libero;
 - pacchetto ZIP/PDF dell'evento;
 - logistica di trasporto, palco, divise e pernottamenti;

@@ -269,7 +269,7 @@ Categorie iniziali e relativa direzione:
 | Altro incasso | `INCOME` | Entrate occasionali non classificabili diversamente |
 | Altra spesa | `EXPENSE` | Uscite occasionali non classificabili diversamente |
 
-Nessuna categoria iniziale usa `BOTH`. Admin, Tesoriere e Super Admin possono comunque creare categorie bidirezionali quando la stessa causale genera realmente sia entrate sia uscite, per esempio cauzioni o anticipi. Per i rimborsi si mantengono due categorie distinte per rendere più chiari filtri e rendiconti.
+Nessuna categoria iniziale usa `BOTH`. Admin, Tesoriere e Super Admin possono comunque creare categorie bidirezionali quando la stessa causale genera realmente sia entrate sia uscite, per esempio cauzioni o anticipi. Per i rimborsi si mantengono due categorie distinte per rendere più chiari filtri e rendiconti. Le quote dovute dai soci e il collegamento dei pagamenti alle loro posizioni sono progettati in [Quote associative annuali](membership-fees-spec.md).
 
 Le categorie usate non vengono eliminate fisicamente ma archiviate. Il nome può essere modificato; lo storico delle modifiche rimane nei campi di audit. Il nome è univoco tra le categorie attive, senza distinzione tra maiuscole e minuscole: un duplicato risponde `409` con `finance.category.nameExists`.
 
