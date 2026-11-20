@@ -1278,8 +1278,8 @@
         "tests": []
       },
       "release": null,
-      "lastVerifiedOn": "2026-12-10",
-      "notes": "Bozza del 2026-12-10 dalla voce 1 del report docs/reports/nuove-funzionalita-proposte.md. La voce sui media in errore è esclusa perché FAILED non viene mai assegnato e MIGRATION_PENDING si risolve alla prima lettura; i caricamenti bloccati sono contati come job in ERROR, dove li porta già UploadJobRecovery."
+      "lastVerifiedOn": "2026-12-12",
+      "notes": "Bozza del 2026-12-10 dalla voce 1 del report docs/reports/nuove-funzionalita-proposte.md. La voce sui media in errore è esclusa perché FAILED non viene mai assegnato e MIGRATION_PENDING si risolve alla prima lettura; i caricamenti bloccati sono contati come job in ERROR, dove li porta già UploadJobRecovery. Decisioni del 2026-12-12: soglia delle cancellazioni a 21 giorni, finestra mobile di 365 giorni per gli eventi da saldare, eventi cancellati esclusi dalle posizioni aperte di riepilogo, riepilogo annuale e rendiconto annuale della gestione economica. Il rendiconto per evento esclude solo gli eventi cancellati senza movimenti collegati."
     },
     {
       "id": "operational-runbook",

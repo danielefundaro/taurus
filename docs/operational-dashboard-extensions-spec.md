@@ -33,6 +33,8 @@ Aggiungere tre voci, ciascuna derivata dal dominio autorevole e senza stato pers
 
 Ogni voce porta a una pagina già filtrata, dove l'elenco coincide con il conteggio.
 
+La specifica allinea anche le posizioni aperte della gestione economica, che oggi contano gli eventi cancellati: vedi [Posizioni aperte della gestione economica](#posizioni-aperte-della-gestione-economica).
+
 ## Fuori ambito
 
 - Media in errore o in attesa di migrazione.
@@ -56,7 +58,11 @@ Regola:
 
 I residui seguono la regola di `FinanceService.economicStatus`: compenso nullo vale zero, incassi e spese sono i movimenti `INCOME` ed `EXPENSE` collegati all'evento. Un residuo negativo non compensa l'altro: si sommano solo i residui positivi, come nel riepilogo della gestione economica.
 
-Il riepilogo «Posizioni aperte degli eventi» della gestione economica legge invece tutti gli eventi con `eventRepository.findAll()`. `CalendarEvents` non ha una restrizione sulle righe cancellate, quindi il riepilogo comprende anche eventi cancellati o esclusi da una serie. La voce li esclude: i suoi totali possono quindi essere inferiori a quelli del riepilogo.
+Le posizioni aperte della gestione economica oggi comprendono anche gli eventi cancellati. Questa specifica le allinea alla voce: vedi [Posizioni aperte della gestione economica](#posizioni-aperte-della-gestione-economica).
+
+Il riquadro «Posizioni aperte degli eventi» usa il periodo scelto nella pagina, che parte dal 1° gennaio dell'anno in corso, e conta gli eventi che cadono nel periodo o hanno movimenti nel periodo. La voce usa invece una finestra mobile di `finance-event-look-back-days`. Nei primi mesi dell'anno la voce può quindi contare eventi dell'anno precedente che il riquadro mostra solo cambiando periodo.
+
+La finestra predefinita di 365 giorni è voluta. Un residuo più vecchio esce dalla dashboard, dove altrimenti resterebbe per sempre se non venisse mai saldato, ma rimane consultabile nella scheda Eventi della gestione economica, che non ha un periodo predefinito. Una finestra mobile evita anche che la voce si svuoti il 1° gennaio, come farebbe un limite sull'anno solare.
 
 Conteggio principale: eventi coinvolti.
 
@@ -95,10 +101,14 @@ Descrizione: soltanto la data della richiesta più vecchia, per esempio «La ric
 
 Severità:
 
-- `DANGER` se la richiesta più vecchia supera `inventory-erasure-warning-days`, predefinito 30;
+- `DANGER` se la richiesta più vecchia supera `inventory-erasure-warning-days`, predefinito 21;
 - `WARNING` negli altri casi.
 
-La soglia predefinita richiama il termine di un mese, prorogabile, che il GDPR (art. 12, par. 3) dà per rispondere a una richiesta dell'interessato. Va confermata con chi segue la privacy del tenant: è un promemoria operativo, non una valutazione di conformità.
+La soglia predefinita di 21 giorni anticipa il termine di un mese, prorogabile, che il GDPR (art. 12, par. 3) dà per rispondere a una richiesta dell'interessato. La voce diventa `DANGER` almeno una settimana prima della scadenza, così resta il tempo per completare la richiesta o comunicare la proroga. È un promemoria operativo, non una valutazione di conformità.
+
+- La richiesta non si chiude da sola: dopo la riconsegna del materiale un amministratore la completa dal riquadro dell'inventario (`InventoryErasureService.complete`).
+- Il termine di un mese si può prorogare di due mesi se necessario, informando l'interessato della proroga e dei motivi entro il primo mese. Se l'attesa della riconsegna giustifichi la proroga, e cosa comunicare alla persona, lo valuta chi segue la privacy del tenant.
+- `inventory-erasure-warning-days` è una proprietà dell'installazione: vale per tutti i tenant e non si sceglie tenant per tenant.
 
 `dueAt`: istante della richiesta più vecchia.
 
@@ -191,6 +201,22 @@ POST /api/tracks/{id}/upload-jobs/{jobId}/dismiss
 - Su un job non in `ERROR` risponde `409 track.upload.notDismissible`, messaggio «Si archivia soltanto un'elaborazione non riuscita».
 - Se lo stato cambia durante il comando risponde `409 track.upload.versionConflict`.
 
+## Posizioni aperte della gestione economica
+
+Oggi le posizioni aperte si calcolano in `FinanceService.eventLines`, che legge tutti gli eventi con `eventRepository.findAll()`. `CalendarEvents` non ha una restrizione sulle righe cancellate, quindi il calcolo comprende anche gli eventi cancellati; un evento escluso da una serie è sempre anche cancellato. Un evento annullato con un compenso previsto e nessun incasso resta così «da incassare», mentre la scheda Eventi (`FinanceService.findEvents`) lo esclude.
+
+Le posizioni aperte escludono gli eventi cancellati in:
+
+- riquadro «Posizioni aperte degli eventi» del riepilogo della sezione Economia (`GET /api/finance/dashboard`);
+- posizioni evento del riepilogo annuale (`GET /api/finance/years/{year}/summary`, scheda Esercizi);
+- rendiconto annuale (`GET /api/finance/reports/annual`), che deriva dal riepilogo annuale.
+
+Riquadro, riepilogo annuale, scheda Eventi e voce della dashboard contano così gli stessi eventi.
+
+Cambiano solo i residui previsti. I movimenti collegati a un evento cancellato restano registrati e continuano a contare in entrate, uscite, saldi e libro cassa.
+
+Il rendiconto per evento (`GET /api/finance/reports/events`) elenca le righe economiche di tutti gli eventi del periodo, non le sole posizioni aperte. Esclude gli eventi cancellati senza movimenti collegati, che non hanno nulla da rendicontare. Un evento cancellato con almeno un movimento collegato e non cancellato resta invece nel rendiconto, perché quei movimenti sono stati registrati davvero. La sua riga somma, come oggi, tutti i movimenti collegati all'evento, di qualsiasi data.
+
 ## Configurazione
 
 ```yaml
@@ -198,7 +224,7 @@ application:
   dashboard:
     finance-event-look-back-days: 365
     finance-event-warning-days: 30
-    inventory-erasure-warning-days: 30
+    inventory-erasure-warning-days: 21
     upload-failure-look-back-days: 30
 ```
 
@@ -274,6 +300,7 @@ Il comando **Archivia** scrive un log strutturato con brano, job, esito e autore
 - `DashboardPropertiesValidationTest`: nuovi valori predefiniti e rifiuti.
 - `DashboardSecurityConfigurationTest`: `GET /api/dashboard/operations/tracks` per i soli gestori del catalogo.
 - Test del servizio dei brani: **Archivia** su job in `ERROR`, rifiuto sugli altri stati, conflitto, job di un altro brano.
+- `FinanceServiceTest`: un evento cancellato con compenso previsto e un movimento collegato non compare nelle posizioni aperte del riepilogo e del riepilogo annuale; il movimento resta nelle entrate e nei saldi; il rendiconto per evento comprende l'evento cancellato con il movimento ed esclude quello senza movimenti.
 - `OperationalDashboardIT`: bilancio di 15 query, coerenza dei residui con `FinanceService.economicStatus`, elenchi uguali ai conteggi, due tenant isolati, piani generici aggiornati.
 
 ### Frontend
@@ -297,7 +324,8 @@ Il comando **Archivia** scrive un log strutturato con brano, job, esito e autore
 8. Il nuovo dominio partecipa al risultato parziale e all'ordinamento.
 9. La richiesta completa resta entro 15 query con la preparazione spenta e rispetta gli obiettivi di prestazione.
 10. Le soglie sono validate all'avvio.
-11. I test unitari, di integrazione, di sicurezza e del frontend sono verdi.
+11. Le posizioni aperte del riepilogo, del riepilogo annuale e del rendiconto annuale escludono gli eventi cancellati, e il rendiconto per evento quelli senza movimenti collegati, senza cambiare movimenti e saldi.
+12. I test unitari, di integrazione, di sicurezza e del frontend sono verdi.
 
 ## Adozione e compatibilità
 
@@ -305,7 +333,8 @@ Il comando **Archivia** scrive un log strutturato con brano, job, esito e autore
 - Le voci sono governate dal flag esistente `application.dashboard.enabled`.
 - Al primo avvio con la dashboard attiva compaiono anche i caricamenti non riusciti degli ultimi 30 giorni e tutte le richieste di cancellazione già in attesa. Prima dell'attivazione conviene contarli in staging.
 - I client che non conoscono il dominio `CATALOGUE` lo ricevono solo dopo l'aggiornamento del frontend, che va rilasciato insieme al backend.
-- Alla consegna, la specifica di base collega questa nelle evoluzioni compatibili e aggiorna il proprio bilancio di query.
+- Nei tenant con eventi cancellati i totali «da incassare» e «da pagare» del riepilogo e del riepilogo annuale possono diminuire, anche per gli esercizi passati, e il rendiconto per evento perde gli eventi cancellati senza movimenti. I rendiconti esportati prima del rilascio non coincidono più con quelli generati dopo: conviene avvisare i tesorieri.
+- Alla consegna, la specifica di base collega questa nelle evoluzioni compatibili e aggiorna il proprio bilancio di query. La [specifica della gestione economica](financial-management-spec.md) indica che le posizioni evento escludono gli eventi cancellati e che il rendiconto per evento esclude quelli senza movimenti collegati.
 
 ## Voce esclusa: media in errore
 
@@ -317,8 +346,17 @@ La voce sui media non è inclusa perché oggi non indicherebbe lavoro reale:
 
 Una voce `MEDIA_INVALID` potrà essere progettata quando esisterà una pagina di destinazione, per esempio limitata agli spartiti e aperta ai gestori del catalogo.
 
+## Decisioni
+
+Prese il 2026-12-12.
+
+| Aspetto | Decisione |
+| --- | --- |
+| Soglia delle cancellazioni | 21 giorni: la voce diventa `DANGER` almeno una settimana prima della scadenza del mese (vedi [Inventario](#inventario-inventory_erasures_pending)) |
+| Finestra degli eventi da saldare | 365 giorni, mobile; i residui più vecchi restano nella scheda Eventi (vedi [Economia degli eventi](#economia-degli-eventi-finance_events_open)) |
+| Eventi cancellati nella gestione economica | Esclusi dalle posizioni aperte di riepilogo, riepilogo annuale e rendiconto annuale (vedi [Posizioni aperte della gestione economica](#posizioni-aperte-della-gestione-economica)) |
+| Eventi cancellati nel rendiconto per evento | Esclusi solo quelli senza movimenti collegati; restano quelli con movimenti, che hanno un valore di rendicontazione |
+
 ## Requisiti aperti
 
-- Confermare la soglia di 30 giorni per le cancellazioni con chi segue la privacy dei tenant.
-- Confermare la finestra di un anno per gli eventi da saldare: gli importi più vecchi restano visibili nella gestione economica, ma non nella dashboard.
-- Decidere se anche il riepilogo «Posizioni aperte degli eventi» debba escludere eventi cancellati ed esclusi. È un comportamento esistente, fuori da questa specifica, ma oggi rende diversi i due totali.
+Nessuno.

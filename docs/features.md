@@ -31,7 +31,7 @@ Fonte: [`docs/features.json`](features.json). Rigenerare con `node scripts/docs/
 | `omr-text-recognition` | [Lettura del testo nel servizio OMR](omr-text-recognition-spec.md) | platform | approved | implemented | BE, OMR, Repository | 0 | [4](#omr-text-recognition-evidenze) | non rilasciata | 2026-11-01 |
 | `opensearch-postgresql-migration` | [Migrazione strutturale da OpenSearch a PostgreSQL](migrazione-opensearch-postgresql.md) | migration | approved | implemented | BE | [1](#opensearch-postgresql-migration-evidenze) | [1](#opensearch-postgresql-migration-evidenze) | non rilasciata | 2026-10-23 |
 | `operational-dashboard` | [Dashboard operativa trasversale](operational-dashboard-spec.md) | feature | approved | implemented | BE, FE | 0 | [14](#operational-dashboard-evidenze) | non rilasciata | 2026-10-31 |
-| `operational-dashboard-extensions` | [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md) | feature | draft | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-12-10 |
+| `operational-dashboard-extensions` | [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md) | feature | draft | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-12-12 |
 | `operational-runbook` | [Runbook operativo dell'applicativo Taurus](runbook-operativo.md) | standard | approved | in-progress | BE, FE, Repository | 0 | [2](#operational-runbook-evidenze) | non rilasciata | 2026-11-10 |
 | `platform-upgrade` | [Aggiornamento di librerie, framework e servizi](platform-upgrade-spec.md) | platform | approved | implemented | Keycloak, Repository, BE, FE, Info, OMR | 0 | [4](#platform-upgrade-evidenze) | non rilasciata | 2026-11-18 |
 | `postgres-tenant-schemas` | [PostgreSQL schema per tenant](postgres-tenant-schemas.md) | platform | approved | implemented | BE, FE | [1](#postgres-tenant-schemas-evidenze) | [8](#postgres-tenant-schemas-evidenze) | non rilasciata | 2026-10-23 |
@@ -266,7 +266,7 @@ Fonte: [`docs/features.json`](features.json). Rigenerare con `node scripts/docs/
 - Implementazione: nessuna
 - Migrazioni: nessuna
 - Test: nessuna
-- Note: Bozza del 2026-12-10 dalla voce 1 del report docs/reports/nuove-funzionalita-proposte.md. La voce sui media in errore è esclusa perché FAILED non viene mai assegnato e MIGRATION_PENDING si risolve alla prima lettura; i caricamenti bloccati sono contati come job in ERROR, dove li porta già UploadJobRecovery.
+- Note: Bozza del 2026-12-10 dalla voce 1 del report docs/reports/nuove-funzionalita-proposte.md. La voce sui media in errore è esclusa perché FAILED non viene mai assegnato e MIGRATION_PENDING si risolve alla prima lettura; i caricamenti bloccati sono contati come job in ERROR, dove li porta già UploadJobRecovery. Decisioni del 2026-12-12: soglia delle cancellazioni a 21 giorni, finestra mobile di 365 giorni per gli eventi da saldare, eventi cancellati esclusi dalle posizioni aperte di riepilogo, riepilogo annuale e rendiconto annuale della gestione economica. Il rendiconto per evento esclude solo gli eventi cancellati senza movimenti collegati.
 
 <a id="operational-runbook-evidenze"></a>
 ### Runbook operativo dell'applicativo Taurus
