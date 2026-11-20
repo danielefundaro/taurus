@@ -848,8 +848,8 @@ La dashboard valuta tutti gli eventi candidati con le stesse letture e la stessa
 
 ### Minimizzazione per ruolo
 
-- gli utenti ricevono nel calendario nome, cognome, data di risposta e orario d'arrivo degli altri partecipanti, senza identificativi né note delle presenze; gli esterni non ricevono nomi o risposte di altri partecipanti; per chi non gestisce il tenant il filtro `presentUserId` vale solo per sé (decisione del 2026-12-11);
-- archivista riceve dalla preparazione conteggi aggregati, non nominativi, e dal calendario la stessa vista degli utenti, senza compenso e costi (decisione del 2026-12-11);
+- gli utenti ricevono nel calendario nome, cognome, data di risposta e orario d'arrivo degli altri partecipanti, senza identificativi né note delle presenze; gli esterni non ricevono nomi o risposte di altri partecipanti; per chi non gestisce il tenant il filtro `presentUserId` vale solo per sé (decisione del 2026-11-20);
+- archivista riceve dalla preparazione conteggi aggregati, non nominativi, e dal calendario la stessa vista degli utenti, senza compenso e costi (decisione del 2026-11-20);
 - tesoriere riceve soltanto dati evento minimi e dati economici;
 - importi, movimenti e controparti non compaiono nei DTO musicali o personali;
 - materiali amministrativi non sono esposti agli assegnatari salvo le normali informazioni della propria assegnazione;
