@@ -1400,6 +1400,14 @@ public class ApplicationProperties {
         @Max(30)
         private int pagesPerRequest = 8;
 
+        /**
+         * Fraction of the height of every image sent, from the top: the name of the instrument is in the upper part, and
+         * a smaller image is read sooner.
+         */
+        @DecimalMin(value = "0.0", inclusive = false)
+        @DecimalMax("1.0")
+        private double topBand = 0.25;
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -1430,6 +1438,14 @@ public class ApplicationProperties {
 
         public void setPagesPerRequest(int value) {
             pagesPerRequest = value;
+        }
+
+        public double getTopBand() {
+            return topBand;
+        }
+
+        public void setTopBand(double value) {
+            topBand = value;
         }
     }
 

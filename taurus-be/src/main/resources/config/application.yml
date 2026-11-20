@@ -308,11 +308,13 @@ application:
     connect-timeout: PT5S
   pdf-processing:
     ocr:
-      # Reads the scanned first page of the parts with the OMR service, to suggest their instruments.
+      # Reads the upper band of every scanned image with the OMR service, to sort the images by instrument.
       enabled: true
       timeout: PT2M
       min-confidence: 0.5
       pages-per-request: 8
+      # Fraction of the height of each image sent, from the top: a first value, to tune on real scans.
+      top-band: 0.25
   onboarding:
     enabled: true
     recovery-enabled: true

@@ -87,7 +87,7 @@ Le scelte discusse e fissate il 20/10/2026, con il motivo per cui l'alternativa 
 
 ### 1. Zona letta
 
-Una riga conta se il centro del suo rettangolo cade **nel 20% sinistro della pagina oppure nel 15% superiore**. Il solo margine sinistro, come il livello 1, non vede i nomi scritti in alto al centro o a destra; l'intera pagina, come oggi, porta dentro titoli, indicazioni di tempo e diciture dell'editore, quindi più suggerimenti sbagliati.
+Una riga conta se il centro del suo rettangolo cade **nel 20% sinistro della pagina oppure nel 15% superiore**. Dal 2026-12-11 la zona si misura sull'immagine e il servizio riceve solo la sua fascia alta (vedi [Smistamento per immagine](#smistamento-per-immagine)). Il solo margine sinistro, come il livello 1, non vede i nomi scritti in alto al centro o a destra; l'intera pagina, come oggi, porta dentro titoli, indicazioni di tempo e diciture dell'editore, quindi più suggerimenti sbagliati.
 
 ### 2. Quando leggere
 
@@ -187,11 +187,14 @@ Fissata il 01/11/2026. Quando una richiesta fallisce perché il servizio non ris
 
 ### Flusso
 
-1. `PdfProcessingService` applica il livello 1 a tutte le parti, come oggi.
-2. Raccoglie la prima pagina non esclusa delle parti per cui il livello 1 non ha dato righe utili (decisione 2).
-3. Se l'OCR è attivo e il servizio è configurato, invia le pagine al servizio in una o più richieste che rispettano i limiti: al massimo 8 pagine (decisione 11) e 20 MB, con un margine sotto i 25 MB del servizio.
-4. Di ogni pagina tiene le righe nella zona letta (decisione 1) con affidabilità almeno pari a `min-confidence`, e le passa a `parseCandidateLines` e `matchInstruments` come oggi.
-5. Se il servizio non risponde, rifiuta la richiesta o supera il tempo massimo, le parti di quella richiesta restano senza suggerimenti, senza nuovi tentativi (decisione 10); se il servizio non è disponibile restano senza suggerimenti anche quelle delle richieste successive (decisione 12). L'elaborazione del PDF prosegue e termina `DONE`.
+Flusso aggiornato il 2026-12-11; la versione precedente leggeva la prima pagina di ogni gruppo di segnalibri.
+
+1. `PdfProcessingService` applica il livello 1 a ogni immagine, sulla sua fascia sinistra.
+2. Raccoglie le immagini per cui il livello 1 non ha dato righe utili (decisione 2).
+3. Se l'OCR è attivo e il servizio è configurato, invia la fascia alta di quelle immagini in una o più richieste che rispettano i limiti: al massimo 8 immagini (decisione 11) e 20 MB, con un margine sotto i 25 MB del servizio.
+4. Di ogni immagine tiene le righe nella zona letta (decisione 1) con affidabilità almeno pari a `min-confidence`, e le passa a `parseCandidateLines` e al riconoscimento degli strumenti.
+5. Smista le immagini in parti come descritto in [Smistamento per immagine](#smistamento-per-immagine).
+6. Se il servizio non risponde, rifiuta la richiesta o supera il tempo massimo, le immagini di quella richiesta restano senza suggerimenti, senza nuovi tentativi (decisione 10); se il servizio non è disponibile restano senza suggerimenti anche quelle delle richieste successive (decisione 12). L'elaborazione del PDF prosegue e termina `DONE`.
 
 Il backend invia al servizio solo le immagini, con nomi generici (`page-1.png`, `page-2.png`…), senza codice del tenant, nome del file originale o dati dell'utente.
 
@@ -217,6 +220,7 @@ Lettura del testo:
 | `application.pdf-processing.ocr.timeout` | `PT2M` | attesa massima di una richiesta al servizio |
 | `application.pdf-processing.ocr.min-confidence` | `0.5` | affidabilità minima di una riga |
 | `application.pdf-processing.ocr.pages-per-request` | `8` | pagine per richiesta al servizio, da 1 a 30 (decisione 11) |
+| `application.pdf-processing.ocr.top-band` | `0.25` | frazione dell'altezza di ogni immagine inviata al servizio, dall'alto; valore iniziale da tarare su scansioni reali (2026-12-11) |
 
 Il profilo `dev` imposta `http://localhost:8090` e la chiave di sviluppo, come oggi. Le impostazioni dei job di riconoscimento restano sotto `application.score-playback.omr`.
 
@@ -230,7 +234,24 @@ Prima della rimozione si confronta l'albero delle dipendenze (`./mvnw dependency
 
 `ApplicationProperties` rifiuta le proprietà sconosciute (`ignoreUnknownFields = false`). Un'installazione che imposta ancora `application.tesseract.*`, nel file di configurazione o con variabili d'ambiente, non si avvia finché non le toglie: va scritto nelle note di rilascio e nel runbook operativo.
 
+## Smistamento per immagine
+
+**Modifica del 2026-12-11.** Prima di questa data le pagine venivano raggruppate in parti dai segnalibri del PDF, si leggeva solo la prima pagina di ogni parte e le zone ritagliate di una pagina venivano unite in un'unica immagine. Con due pagine affiancate, ruotate e divise «sinistra/destra», le due metà finivano una sopra l'altra nella stessa immagine. Da questa data:
+
+1. ogni zona ritagliata, o ogni pagina senza ritagli, diventa un'immagine, cioè una pagina distinta ([Editor manuale delle pagine PDF](track-pdf-manual-editing-spec.md));
+2. lo strumento si cerca su ogni immagine, in quest'ordine:
+   - il testo selezionabile nella fascia sinistra dell'immagine, il 20% della sua larghezza, riportata sulla pagina tenendo conto delle rotazioni di 90°; il raddrizzamento fine viene ignorato, perché la fascia è abbastanza larga;
+   - se il testo non dà righe utili, la lettura della fascia alta dell'immagine (`top-band`, il 25% dell'altezza). Una riga conta se cade nel 20% sinistro dell'immagine o nel suo 15% superiore;
+   - se l'immagine non nomina strumenti, il titolo del segnalibro che copre la sua pagina;
+3. le immagini che nominano gli stessi strumenti diventano le pagine di una parte, nell'ordine della prima. Anche i numeri d'ordine contano: «Clarinetto 1°» e «Clarinetto 2°» restano parti distinte quando il tenant ha un solo strumento «Clarinetto»;
+4. un'immagine che non nomina strumenti segue l'immagine precedente, come una pagina successiva senza intestazione. Le prime immagini senza strumento formano una parte a sé, senza strumenti: se nessuna immagine nomina uno strumento, l'intero PDF diventa una parte;
+5. i segnalibri non decidono più i gruppi: il titolo del segnalibro della prima immagine di una parte ne diventa la descrizione.
+
+Le tracce già elaborate restano come sono. Le immagini da leggere passano da una per parte a una per immagine senza testo selezionabile: la fascia alta riduce i dati inviati e il tempo di lettura di ciascuna, ma l'elaborazione di un PDF scansionato resta più lunga di prima.
+
 ## Casistiche
+
+Le righe marcate 2026-12-11 seguono lo [smistamento per immagine](#smistamento-per-immagine); le altre restano valide.
 
 ### Contenuto del PDF
 
@@ -243,10 +264,12 @@ Prima della rimozione si confronta l'albero delle dipendenze (`./mvnw dependency
 | Testo letto, ma nessuno strumento del tenant corrisponde | parte senza strumenti e senza `needsReview` (invariato; gli strumenti da aggiungere sono progettati [a parte](track-instrument-suggestions-spec.md)) |
 | Nome con accenti o simboli («Sib», «1°», «♭») | stessa normalizzazione di oggi; la lettura dei simboli va verificata nella prova preliminare |
 | Titolo che contiene il nome di uno strumento («Il flauto magico») | possibile suggerimento sbagliato, da correggere nella revisione; zona e soglia lo limitano |
-| Prima pagina della parte esclusa dall'utente | viene letta la prima pagina non esclusa (invariato) |
-| Tutte le pagine della parte escluse | la parte non viene creata e non c'è lettura (invariato) |
+| Pagina esclusa dall'utente | non produce immagini e non viene letta (2026-12-11) |
+| Tutte le pagine di uno strumento escluse | la parte non viene creata (2026-12-11) |
 | Nome dello strumento tolto dal ritaglio delle annotazioni | nessun suggerimento: il servizio legge l'immagine ritagliata |
-| PDF senza segnalibri con più parti | una sola parte, letta sulla prima pagina (invariato, fuori scope) |
+| PDF senza segnalibri con più parti | una parte per strumento riconosciuto; le pagine senza intestazione seguono la parte precedente (2026-12-11) |
+| Pagina con due metà di strumenti diversi, divisa in due zone | due immagini, smistate nelle parti dei due strumenti (2026-12-11) |
+| Pagine successive senza nome dello strumento | seguono la parte dell'immagine precedente (2026-12-11) |
 | Pagina capovolta | il classificatore dell'orientamento la legge comunque |
 | Pagina ruotata di 90° | nessun testo utile, nessun suggerimento |
 | Pagina bianca o senza testo | `lines` vuoto, nessun suggerimento |
@@ -272,8 +295,8 @@ Prima della rimozione si confronta l'albero delle dipendenze (`./mvnw dependency
 
 | Situazione | Comportamento |
 | --- | --- |
-| PDF con più di 8 parti scansionate | più richieste da al massimo 8 pagine |
-| Prime pagine che superano insieme 20 MB | più richieste, divise per dimensione |
+| PDF con più di 8 immagini scansionate | più richieste da al massimo 8 immagini (2026-12-11) |
+| Fasce alte che superano insieme 20 MB | più richieste, divise per dimensione (2026-12-11) |
 | PDF di più tenant elaborati insieme | richieste indipendenti, in coda sugli slot del servizio; nessun dato condiviso |
 
 ## Autorizzazioni e isolamento tenant

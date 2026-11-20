@@ -43,6 +43,8 @@ Il flusso parte da `Receiver`, consumatore della coda `upload.files`, e prosegue
 4. le righe utili (almeno 3 caratteri, non solo numeri o numeri romani) vengono confrontate con i nomi degli strumenti del tenant, ignorando maiuscole, accenti, numeri finali e un «in …» finale; gli strumenti trovati vengono assegnati e la parte viene marcata `needsReview`;
 5. `TracksService.appendScores` aggiunge le parti alla traccia; nessuna notifica segnala la fine dell'elaborazione.
 
+Dal 2026-12-11 i punti 2 e 3 cambiano: ogni zona ritagliata è un'immagine distinta, il testo si legge su ogni immagine e le immagini vengono smistate in parti per strumento ([Smistamento per immagine](omr-text-recognition-spec.md#smistamento-per-immagine)). Le regole di riconoscimento dei nomi restano le stesse.
+
 Altri elementi utili al progetto:
 
 - `InstrumentPlaybackCatalog`, il catalogo di riferimento dell'ascolto, riconosce gli strumenti dal nome con parole chiave cercate come parole intere: vince la più lunga, così «clarinetto basso» prevale su «clarinetto». Riconosce anche la tonalità nel nome e propone suono e trasposizione ([Proposta di configurazione](track-score-playback-spec.md#proposta-di-configurazione)).
@@ -128,7 +130,7 @@ Le scelte discusse e fissate il 20/10/2026, con il motivo per cui l'alternativa 
 
 ## Flusso
 
-1. Il backend legge il testo della prima pagina di ogni parte: dal PDF (livello 1) oppure con l'OCR.
+1. Il backend legge il testo della prima pagina di ogni parte: dal PDF (livello 1) oppure con l'OCR. Dal 2026-12-11 legge il testo di ogni immagine e la parte prende i nomi della prima immagine che li riporta.
 2. Ogni riga utile segue le regole di [Riconoscimento dei nomi](#riconoscimento-dei-nomi).
 3. Le parti si dividono in tre gruppi:
    - **con strumenti del tenant**: assegnati, parte marcata `needsReview`;

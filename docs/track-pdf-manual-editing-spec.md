@@ -30,10 +30,12 @@ Il dialogo non salva direttamente immagini o modifiche. Restituisce una ricetta 
 | Applica a tutte    | Copia l'intera ricetta della pagina corrente su tutte le pagine                                                            |
 | Pagine escluse     | Conservano la ricetta e possono essere reincluse senza perdere le regolazioni                                              |
 | Tutte escluse      | È consentita la selezione, ma «Applica modifiche» viene disabilitato finché almeno una pagina non viene reinclusa          |
-| Crop multiplo      | Le zone vengono unite verticalmente in una sola immagine, preservando una pagina risultante per ogni pagina PDF inclusa    |
+| Crop multiplo      | Ogni zona diventa un'immagine, cioè una pagina distinta, nell'ordine delle zone; le immagini vengono poi smistate per strumento |
 | Crop manuale       | Disegno e aggiornamento immediati, stile coerente con l'editor immagini e pointer capture oltre i bordi dell'anteprima      |
 | Analisi automatica | Non inclusa: l'editor PDF offre tutte le regolazioni manuali senza invocare l'analisi dei media persistiti                 |
 | Persistenza        | Le annotazioni vengono salvate nel job di upload e applicate asincronicamente                                              |
+
+**Modifica del 2026-12-11.** Fino a questa data le zone di una pagina venivano unite verticalmente in una sola immagine. Con due pagine affiancate, ruotate e divise «sinistra/destra», il risultato riuniva le due metà una sopra l'altra: da questa data ogni zona diventa una pagina distinta. Il riconoscimento dello strumento lavora su ogni immagine e le smista in parti, una per strumento, come descritto in [Riconoscimento del testo per gli strumenti](omr-text-recognition-spec.md#smistamento-per-immagine). Le tracce già elaborate restano come sono.
 
 ## Esperienza utente
 
@@ -65,7 +67,7 @@ L'editor usa un canvas con anteprima immediata e un pannello laterale. Sono disp
 8. soglia bianco/nero opzionale tra 0 e 255;
 9. ripristino delle sole regolazioni della pagina corrente.
 
-Le zone di crop possono essere disegnate, ridimensionate, selezionate, aggiornate ed eliminate. Il disegno segue la stessa interazione dell'editor immagini: la zona viene salvata automaticamente al termine del trascinamento, senza un passaggio di conferma, e la selezione attiva usa bordo verde e otto handle circolari. Le zone inattive sono mostrate in blu. Il puntatore viene acquisito durante il trascinamento, quindi la selezione continua anche fuori dai bordi dell'anteprima e termina soltanto al rilascio. Il pannello mostra l'elenco ordinato delle zone, consente di modificarne numericamente posizione e dimensioni percentuali e include due divisioni rapide: sinistra/destra e alto/basso. L'ordine visualizzato è anche l'ordine usato per comporre verticalmente il risultato. Una pagina può contenere al massimo otto zone; ogni zona deve avere larghezza e altezza superiori o uguali al 2 per cento dell'immagine.
+Le zone di crop possono essere disegnate, ridimensionate, selezionate, aggiornate ed eliminate. Il disegno segue la stessa interazione dell'editor immagini: la zona viene salvata automaticamente al termine del trascinamento, senza un passaggio di conferma, e la selezione attiva usa bordo verde e otto handle circolari. Le zone inattive sono mostrate in blu. Il puntatore viene acquisito durante il trascinamento, quindi la selezione continua anche fuori dai bordi dell'anteprima e termina soltanto al rilascio. Il pannello mostra l'elenco ordinato delle zone, consente di modificarne numericamente posizione e dimensioni percentuali e include due divisioni rapide: sinistra/destra e alto/basso. L'ordine visualizzato è anche l'ordine delle immagini che ne risultano. Una pagina può contenere al massimo otto zone; ogni zona deve avere larghezza e altezza superiori o uguali al 2 per cento dell'immagine.
 
 ### Applica a tutte
 
@@ -131,8 +133,7 @@ render pagina PDF a colori
     -> contrasto automatico
     -> contrasto e luminosità
     -> scala di grigi o soglia
-    -> unione verticale degli N risultati
-    -> PNG della pagina
+    -> un PNG per ognuno degli N risultati, nell'ordine delle zone
 ```
 
 L'anteprima del dialogo applica rotazione e raddrizzamento, poi calcola contrasto automatico e toni con la stessa regola del backend: una zona per volta, sui crop della ricetta, o sull'intera pagina quando non ci sono crop (`ImageTransformationService.transformRendered`). Ogni zona usa quindi i propri estremi di luminanza e la stessa aritmetica intera del backend. I pixel fuori dalle zone, che il backend scarta, restano come contesto e usano gli estremi dell'intera pagina. Differenze residue di un livello restano possibili perché l'anteprima lavora su una pagina ridotta a 1400 pixel di lato e con l'antialiasing del canvas.
@@ -185,7 +186,7 @@ Annotazioni legacy senza `pageTransforms` continuano a essere elaborate usando e
 - `PdfPageTransform`: deserializzazione e conversione nella ricetta condivisa;
 - `PdfAnnotations`: supporto di `pageTransforms`;
 - `ImageTransformationService`: trasformazione condivisa di immagini già renderizzate; implementa `PageImageTransformer`, converte i DTO HTTP nel modello neutro ed espone `validate` per la validazione sincrona dell'upload;
-- `Converter`: rendering RGB, applicazione della ricetta e unione verticale dei crop; riceve il trasformatore dal chiamante invece di costruirlo;
+- `Converter`: rendering RGB, applicazione della ricetta e un PNG per ogni crop, con la posizione sulla pagina della fascia sinistra dell'immagine, dove si cerca il nome dello strumento; riceve il trasformatore dal chiamante invece di costruirlo;
 - `Receiver`: iniezione e utilizzo del motore condiviso.
 
 ## Strategia di test
@@ -217,7 +218,9 @@ Sono coperti:
 - trasformazione di una pagina PDF già renderizzata;
 - rotazione e scala di grigi tramite la pipeline condivisa;
 - conversione reale di un PDF di prova;
-- mantenimento della posizione nulla di una pagina esclusa;
+- esclusione delle pagine, che non producono immagini;
+- un'immagine per zona, nell'ordine delle zone, anche per le annotazioni legacy con soli crop;
+- posizione sulla pagina della fascia del nome di una zona ruotata;
 - comportamento precedente del receiver dopo l'iniezione del motore;
 - rifiuto all'upload di un JSON illeggibile e di una ricetta fuori dai limiti, con le annotazioni legacy ancora accettate.
 
@@ -231,7 +234,7 @@ Sono coperti:
 6. Reincludere almeno una pagina riabilita la conferma.
 7. Riaprire il dialogo conserva le annotazioni già definite.
 8. Le vecchie annotazioni con soli crop continuano a funzionare.
-9. Una pagina con crop multipli produce ancora una singola immagine composta verticalmente.
+9. Una pagina con crop multipli produce un'immagine per zona, nell'ordine delle zone: ogni immagine è una pagina distinta e viene smistata per strumento (modifica del 2026-12-11).
 10. Lo slider di raddrizzamento copre l'intervallo 0°–360° con passo di 0,1°; 360° è equivalente a 0° e le annotazioni negative precedenti vengono normalizzate.
 11. Una zona di ritaglio viene salvata al rilascio senza un pulsante di conferma, usa gli stessi colori e handle circolari dell'editor immagini e mantiene il trascinamento oltre i bordi.
 12. Test frontend e backend coprono esclusioni, applicazione massiva, interazioni di crop, slider e pipeline condivisa.

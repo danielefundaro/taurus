@@ -46,6 +46,13 @@ class InstrumentNamesTest {
     }
 
     @Test
+    void readsTheOrdinalsOfALineAsNumbers() {
+        assertThat(InstrumentNames.ordinals("Clarinetto 2° in Sib")).containsExactly("2");
+        assertThat(InstrumentNames.ordinals("Clarinetto II")).containsExactly("2");
+        assertThat(InstrumentNames.ordinals("Flauto")).isEmpty();
+    }
+
+    @Test
     void keepsNamesWithinTheLengthOfTheColumn() {
         assertThat(InstrumentNames.proposedName("Arpa ".repeat(80))).hasSizeLessThanOrEqualTo(InstrumentNames.MAX_LENGTH);
         assertThat(InstrumentNames.proposedName(null)).isEmpty();
