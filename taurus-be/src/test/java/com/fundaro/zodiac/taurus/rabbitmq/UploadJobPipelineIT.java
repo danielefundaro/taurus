@@ -18,8 +18,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.core.QueueInformation;
 import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
-import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.mock.web.MockMultipartFile;
@@ -105,9 +106,9 @@ class UploadJobPipelineIT {
     @Autowired
     UploadJobRecovery recovery;
     @Autowired
-    SimpleMessageListenerContainer listenerContainer;
-    @Autowired
     RabbitListenerEndpointRegistry listenerRegistry;
+    @Autowired
+    AmqpAdmin amqpAdmin;
     @Autowired
     org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
@@ -166,6 +167,15 @@ class UploadJobPipelineIT {
             .isPresent();
     }
 
+    /** Un solo consumatore sulla coda: due PDF caricati insieme vengono convertiti uno dopo l'altro. */
+    @Test
+    void convertsOnePdfAtATime() {
+        QueueInformation queue = amqpAdmin.getQueueInfo(com.fundaro.zodiac.taurus.config.RabbitMQConfig.queueNameListener);
+
+        assertThat(queue).isNotNull();
+        assertThat(queue.getConsumerCount()).isEqualTo(1);
+    }
+
     /**
      * Il consumatore fermo non perde il lavoro: il messaggio resta nel broker e il job resta in
      * coda, poi il riavvio lo porta a termine. È il caso dell'applicazione riavviata durante un
@@ -184,18 +194,12 @@ class UploadJobPipelineIT {
         assertThat(await(() -> terminalJob(jobId)).getStatus()).isEqualTo(UploadFileStatusEnum.DONE);
     }
 
-    /**
-     * La coda {@code upload.files} ha due consumatori nel contesto: quello dichiarato in
-     * {@code RabbitMQConfig} e quello generato dall'annotazione sul {@link Receiver}. Per fermare
-     * il consumo vanno fermati entrambi, altrimenti il messaggio viene preso dall'altro.
-     */
+    /** Ferma i consumatori registrati dalle annotazioni: per {@code upload.files} c'è solo quello del {@link Receiver}. */
     private void stopConsumers() {
-        listenerContainer.stop();
         listenerRegistry.getListenerContainers().forEach(container -> container.stop());
     }
 
     private void startConsumers() {
-        if (!listenerContainer.isRunning()) listenerContainer.start();
         listenerRegistry.getListenerContainers().forEach(container -> {
             if (!container.isRunning()) container.start();
         });

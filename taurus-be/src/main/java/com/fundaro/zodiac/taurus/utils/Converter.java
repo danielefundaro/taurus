@@ -8,6 +8,7 @@ import com.fundaro.zodiac.taurus.utils.pdf.PdfAnnotations;
 import com.fundaro.zodiac.taurus.utils.pdf.PdfCropRegion;
 import com.fundaro.zodiac.taurus.utils.pdf.PdfPageTransform;
 import com.fundaro.zodiac.taurus.utils.pdf.PdfStructureAnalyzer;
+import com.fundaro.zodiac.taurus.utils.pdf.RenderOnceResourceCache;
 import org.apache.logging.log4j.util.Strings;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -76,6 +77,7 @@ public final class Converter {
         Path destination = Path.of(destinationPath, normalizedFilename);
         Files.createDirectories(destination);
         try (PDDocument document = Loader.loadPDF(content)) {
+            document.setResourceCache(new RenderOnceResourceCache());
             PDFRenderer renderer = new PDFRenderer(document);
             for (int page = 0; page < document.getNumberOfPages(); page++) {
                 int pageNumber = page + 1;

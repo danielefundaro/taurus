@@ -34,7 +34,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 @Service
-@RabbitListener(queues = RabbitMQConfig.queueNameListener)
+// Un PDF alla volta: la conversione occupa un core per minuti e la memoria di una pagina a 300 DPI.
+@RabbitListener(queues = RabbitMQConfig.queueNameListener, concurrency = "1")
 public class Receiver {
 
     private final Logger log;
