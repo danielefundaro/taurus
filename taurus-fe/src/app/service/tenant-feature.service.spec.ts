@@ -4,6 +4,7 @@ import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { TenantFeature } from '../module';
+import { SILENT_ERRORS } from './api-error-context';
 import { TenantFeatureService } from './tenant-feature.service';
 import { TenantStatusService } from './tenant-status.service';
 
@@ -55,6 +56,14 @@ describe('TenantFeatureService', () => {
         expect(service.eventPayoutsEnabled()).toBeTrue();
         expect(service.isEnabled(TenantFeature.EVENT_PAYOUTS)).toBeTrue();
         expect(service.isEnabled(TenantFeature.SCORE_WRITING)).toBeTrue();
+    });
+
+    it('reads the flags without an error toast', async () => {
+        const result = firstValueFrom(service.refresh());
+        const request = http.expectOne(`${environment.baseUrl}/tenant-features/current`);
+        expect(request.request.context.get(SILENT_ERRORS)).toBeTrue();
+        request.flush({ tenantCode: 'A', version: 1 });
+        await result;
     });
 
     it('shares concurrent refreshes and supports a forced refresh', async () => {

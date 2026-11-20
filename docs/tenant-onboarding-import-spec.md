@@ -1198,12 +1198,11 @@ taurus-fe/src/app/module/index.ts
 
 - modalità di aggiornamento con confronto campo per campo e approvazione esplicita;
 - mapping guidato di colonne provenienti da gestionali esterni;
-- importazione di movimenti economici con chiavi di idempotenza;
-- importazione di assegnazioni inventario dopo utenti e beni;
+- importazione di movimenti economici con chiavi di idempotenza e di assegnazioni inventario dopo utenti e beni, progettate in [Importazione di movimenti economici e assegnazioni dell'inventario](tenant-onboarding-movements-assignments-spec.md);
 - pacchetto album, tracce e spartiti con upload ZIP controllato;
 - API machine-to-machine per migrazioni assistite;
 - profili di importazione salvati per fornitori noti;
-- esportazione completa dello stesso formato per migrazioni tra ambienti;
+- esportazione completa dello stesso formato per migrazioni tra ambienti, progettata in [Esportazione dei dati del tenant](tenant-data-export-spec.md);
 - checklist di onboarding nella dashboard operativa trasversale.
 
 Ogni evoluzione che modifica dati esistenti deve introdurre una modalità distinta dall'importazione additiva, con anteprima delle differenze e strategia di rollback propria.

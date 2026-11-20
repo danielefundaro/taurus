@@ -19,6 +19,7 @@ import com.fundaro.zodiac.taurus.service.impl.TenantStorageService;
 import com.fundaro.zodiac.taurus.service.instrumentsuggestion.PdfInstrumentsOutcome;
 import com.fundaro.zodiac.taurus.service.upload.UploadJobMetrics;
 import com.fundaro.zodiac.taurus.utils.Converter;
+import com.fundaro.zodiac.taurus.utils.pdf.ConvertedImage;
 import com.fundaro.zodiac.taurus.utils.pdf.PdfAnnotations;
 import org.apache.logging.log4j.util.Strings;
 import org.slf4j.Logger;
@@ -31,10 +32,10 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 
 @Service
-@RabbitListener(queues = RabbitMQConfig.queueNameListener)
+// Un PDF alla volta: la conversione occupa un core per minuti e la memoria di una pagina a 300 DPI.
+@RabbitListener(queues = RabbitMQConfig.queueNameListener, concurrency = "1")
 public class Receiver {
 
     private final Logger log;
@@ -110,12 +111,12 @@ public class Receiver {
             Path temporaryDirectory = tenantStorageService.createTemporaryDirectory(tenantCode, "pdf-processing");
             try {
                 log.info("Converting uploaded media asset {} in tenant {}", upload.getSourceMediaAssetId(), tenantCode);
-                List<String> filesPath = Converter.pdfToImage(source.bytes(), source.fileName(), temporaryDirectory.toString(), annotations, imageTransformationService);
-                if (filesPath.stream().noneMatch(Objects::nonNull)) {
+                List<ConvertedImage> images = Converter.pdfToImage(source.bytes(), source.fileName(), temporaryDirectory.toString(), annotations, imageTransformationService);
+                if (images.isEmpty()) {
                     throw new IllegalStateException("Uploaded PDF did not produce any page");
                 }
 
-                List<SheetsMusicDTO> sheets = pdfProcessingService.buildSheets(source.bytes(), filesPath, track, token);
+                List<SheetsMusicDTO> sheets = pdfProcessingService.buildSheets(source.bytes(), images, track, token);
                 tracksService.appendScores(track.getId(), sheets, token);
                 recordInstrumentsOutcome(upload.getId(), track, sheets, token);
                 if (queueUploadFilesService.transitionStatus(upload.getId(), UploadFileStatusEnum.IN_PROGRESS, UploadFileStatusEnum.DONE, token)) {

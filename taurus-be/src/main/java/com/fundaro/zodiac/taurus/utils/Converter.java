@@ -1,9 +1,14 @@
 package com.fundaro.zodiac.taurus.utils;
 
+import com.fundaro.zodiac.taurus.utils.pdf.ConvertedImage;
+import com.fundaro.zodiac.taurus.utils.pdf.PageArea;
+import com.fundaro.zodiac.taurus.utils.pdf.PageEditRecipe;
 import com.fundaro.zodiac.taurus.utils.pdf.PageImageTransformer;
 import com.fundaro.zodiac.taurus.utils.pdf.PdfAnnotations;
 import com.fundaro.zodiac.taurus.utils.pdf.PdfCropRegion;
 import com.fundaro.zodiac.taurus.utils.pdf.PdfPageTransform;
+import com.fundaro.zodiac.taurus.utils.pdf.PdfStructureAnalyzer;
+import com.fundaro.zodiac.taurus.utils.pdf.RenderOnceResourceCache;
 import org.apache.logging.log4j.util.Strings;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -12,7 +17,6 @@ import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.tools.imageio.ImageIOUtil;
 import org.jspecify.annotations.NonNull;
 
-import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.Files;
@@ -42,11 +46,12 @@ public final class Converter {
     }
 
     /**
-     * Converte ogni pagina del PDF in un PNG. Le pagine con una ricetta di trasformazione vengono
-     * affidate al {@code transformer} fornito dal chiamante: la pipeline di trasformazione
-     * appartiene al livello di servizio e non viene costruita qui.
+     * Converte il PDF in PNG, nell'ordine di lettura: un'immagine per ogni zona ritagliata di una pagina,
+     * nell'ordine delle zone, oppure una per la pagina intera. Le pagine escluse non producono immagini.
+     * Le pagine con una ricetta di trasformazione vengono affidate al {@code transformer} fornito dal
+     * chiamante: la pipeline di trasformazione appartiene al livello di servizio e non viene costruita qui.
      */
-    public static List<String> pdfToImage(
+    public static List<ConvertedImage> pdfToImage(
         byte[] content,
         String filename,
         String destinationPath,
@@ -54,7 +59,7 @@ public final class Converter {
         PageImageTransformer transformer
     ) throws IOException {
         int dpi = 300;
-        List<String> files = new ArrayList<>();
+        List<ConvertedImage> files = new ArrayList<>();
         String normalizedFilename = filename.replace(" ", "_");
         Set<Integer> excludedPages = annotations != null && annotations.getExcludedPages() != null
             ? new HashSet<>(annotations.getExcludedPages())
@@ -72,58 +77,46 @@ public final class Converter {
         Path destination = Path.of(destinationPath, normalizedFilename);
         Files.createDirectories(destination);
         try (PDDocument document = Loader.loadPDF(content)) {
+            document.setResourceCache(new RenderOnceResourceCache());
             PDFRenderer renderer = new PDFRenderer(document);
             for (int page = 0; page < document.getNumberOfPages(); page++) {
                 int pageNumber = page + 1;
-                if (excludedPages.contains(pageNumber)) {
-                    files.add(null);
-                    continue;
-                }
+                if (excludedPages.contains(pageNumber)) continue;
                 BufferedImage image;
                 try {
                     image = renderer.renderImageWithDPI(page, dpi, ImageType.RGB);
                 } catch (RuntimeException exception) {
                     throw new IOException("PDF rendering failed for page " + pageNumber, exception);
                 }
+                List<BufferedImage> images;
+                List<PageArea> zones;
+                int quarterTurns = 0;
                 PdfPageTransform transform = transformMap.get(pageNumber);
+                List<PdfCropRegion> crops = cropMap.getOrDefault(pageNumber, List.of());
                 if (transform != null) {
-                    image = combineVertically(transformer.transformRendered(image, transform.toRecipe()));
+                    PageEditRecipe recipe = transform.toRecipe();
+                    images = transformer.transformRendered(image, recipe);
+                    zones = recipe.crops().stream().map(crop -> new PageArea(crop.x(), crop.y(), crop.width(), crop.height())).toList();
+                    quarterTurns = recipe.rotationQuarterTurns();
+                } else if (!crops.isEmpty()) {
+                    BufferedImage rendered = image;
+                    images = crops.stream().map(crop -> applyCrop(rendered, crop)).toList();
+                    zones = crops.stream().map(crop -> new PageArea(crop.getX(), crop.getY(), crop.getWidth(), crop.getHeight())).toList();
                 } else {
-                    List<PdfCropRegion> crops = cropMap.get(pageNumber);
-                    if (crops != null && !crops.isEmpty()) image = applyCrops(image, crops);
+                    images = List.of(image);
+                    zones = List.of();
                 }
-                String target = destination.resolve(pageNumber + ".png").toString();
-                ImageIOUtil.writeImage(image, target, dpi);
-                files.add(target);
+                for (int index = 0; index < images.size(); index++) {
+                    String name = images.size() == 1 ? pageNumber + ".png" : pageNumber + "-" + (index + 1) + ".png";
+                    String target = destination.resolve(name).toString();
+                    ImageIOUtil.writeImage(images.get(index), target, dpi);
+                    // The zone is drawn on the turned page; the fine deskew is ignored, the strip is wide enough.
+                    PageArea zone = index < zones.size() ? zones.get(index) : PageArea.WHOLE;
+                    files.add(new ConvertedImage(page, target, zone.leftStrip(PdfStructureAnalyzer.NAME_STRIP).beforeTurns(quarterTurns)));
+                }
             }
         }
         return files;
-    }
-
-    private static BufferedImage applyCrops(BufferedImage image, List<PdfCropRegion> crops) {
-        if (crops.size() == 1) return applyCrop(image, crops.get(0));
-        List<BufferedImage> regions = crops.stream().map(crop -> applyCrop(image, crop)).toList();
-        return combineVertically(regions);
-    }
-
-    private static BufferedImage combineVertically(List<BufferedImage> regions) {
-        if (regions.size() == 1) return regions.get(0);
-        int totalHeight = regions.stream().mapToInt(BufferedImage::getHeight).sum();
-        int maxWidth = regions.stream().mapToInt(BufferedImage::getWidth).max().orElse(1);
-        int imageType = regions.stream().allMatch(region -> region.getType() == BufferedImage.TYPE_BYTE_GRAY)
-            ? BufferedImage.TYPE_BYTE_GRAY
-            : BufferedImage.TYPE_INT_RGB;
-        BufferedImage combined = new BufferedImage(maxWidth, totalHeight, imageType);
-        Graphics2D graphics = combined.createGraphics();
-        graphics.setColor(java.awt.Color.WHITE);
-        graphics.fillRect(0, 0, maxWidth, totalHeight);
-        int y = 0;
-        for (BufferedImage region : regions) {
-            graphics.drawImage(region, 0, y, null);
-            y += region.getHeight();
-        }
-        graphics.dispose();
-        return combined;
     }
 
     private static BufferedImage applyCrop(BufferedImage image, PdfCropRegion crop) {

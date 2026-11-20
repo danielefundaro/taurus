@@ -12,7 +12,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import tech.jhipster.config.JHipsterConstants;
 
+import java.lang.reflect.Array;
 import java.util.Arrays;
+import java.util.stream.Collectors;
 
 /**
  * Aspect for logging execution of service and repository Spring components.
@@ -118,17 +120,32 @@ public class LoggingAspect {
     public Object logAround(ProceedingJoinPoint joinPoint) throws Throwable {
         Logger log = logger(joinPoint);
         if (log.isDebugEnabled()) {
-            log.debug("Enter: {}() with argument[s] = {}", joinPoint.getSignature().getName(), Arrays.toString(joinPoint.getArgs()));
+            log.debug("Enter: {}() with argument[s] = {}", joinPoint.getSignature().getName(), loggableArguments(joinPoint.getArgs()));
         }
         try {
             Object result = joinPoint.proceed();
             if (log.isDebugEnabled()) {
-                log.debug("Exit: {}() with result = {}", joinPoint.getSignature().getName(), result);
+                log.debug("Exit: {}() with result = {}", joinPoint.getSignature().getName(), loggable(result));
             }
             return result;
         } catch (IllegalArgumentException e) {
-            log.error("Illegal argument: {} in {}()", Arrays.toString(joinPoint.getArgs()), joinPoint.getSignature().getName());
+            log.error("Illegal argument: {} in {}()", loggableArguments(joinPoint.getArgs()), joinPoint.getSignature().getName());
             throw e;
         }
+    }
+
+    /**
+     * A value as the log shows it. An array becomes its type and length: SLF4J would print every element, and the content
+     * of a file read from the storage, tens of MB, would become a line of hundreds of millions of characters, built and
+     * written while every other thread waits to log.
+     */
+    static Object loggable(Object value) {
+        if (value == null || !value.getClass().isArray()) return value;
+        return value.getClass().getComponentType().getSimpleName() + "[" + Array.getLength(value) + "]";
+    }
+
+    /** The arguments of a method as the log shows them, with each array reduced to its type and length. */
+    static String loggableArguments(Object[] arguments) {
+        return Arrays.stream(arguments).map(argument -> String.valueOf(loggable(argument))).collect(Collectors.joining(", ", "[", "]"));
     }
 }

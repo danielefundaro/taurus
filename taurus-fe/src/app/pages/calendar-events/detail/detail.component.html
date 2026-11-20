@@ -189,9 +189,8 @@
                     (ngModelChange)="isDirty = true" />
             </app-form-field>
             <app-form-field label="Stato" forId="state" *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD]">
-                <p-autocomplete inputId="state" [(ngModel)]="event.state" [suggestions]="autoFilteredStatesLabels"
-                    dropdown (completeMethod)="filterStates($event)" (ngModelChange)="isDirty = true" optionValue="code"
-                    optionLabel="name" />
+                <p-select inputId="state" class="w-full" [options]="states" optionLabel="name" optionValue="code"
+                    [(ngModel)]="event.state" (ngModelChange)="isDirty = true" />
             </app-form-field>
             <app-form-field label="Luogo" forId="location">
                 <input pInputText id="location" type="text" [(ngModel)]="event.location" [readonly]="!isAdmin"
@@ -528,7 +527,6 @@
                     <th scope="col">Nome</th>
                     <th scope="col">Cognome</th>
                     <th scope="col">Ora di arrivo</th>
-                    <th scope="col">Note</th>
                 </tr>
             </ng-template>
             <ng-template #body let-user>
@@ -536,12 +534,11 @@
                     <td>{{ user.name }}</td>
                     <td>{{ user.lastName }}</td>
                     <td>{{ user.arrivalTime | date: 'HH:mm' }}</td>
-                    <td>{{ user.note }}</td>
                 </tr>
             </ng-template>
             <ng-template #emptymessage>
                 <tr>
-                    <td colspan="4">
+                    <td colspan="3">
                         <app-empty-state compact icon="pi pi-users" heading="Nessuna presenza"
                             message="Non è stata registrata alcuna presenza." />
                     </td>

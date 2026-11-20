@@ -1,9 +1,9 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { DialogService } from 'primeng/dynamicdialog';
 import { FileUpload } from 'primeng/fileupload';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { delay, finalize, first, firstValueFrom } from 'rxjs';
 import { TypeHandlerComponent } from '../../../components/type-handler/type-handler.component';
 import { InstrumentSuggestionsPanelComponent } from './instrument-suggestions-panel/instrument-suggestions-panel.component';
@@ -23,7 +23,7 @@ import { ConfirmService, InstrumentsService, KeycloakService, PrinterService, Te
 
 @Component({
     selector: 'app-track-detail',
-    imports: [ImportsModule, TypeHandlerComponent, ScoreWorkspaceComponent, ScorePlaybackPanelComponent, ScoreArrangementPanelComponent, InstrumentSuggestionsPanelComponent],
+    imports: [ImportsModule, ProgressBarModule, TypeHandlerComponent, ScoreWorkspaceComponent, ScorePlaybackPanelComponent, ScoreArrangementPanelComponent, InstrumentSuggestionsPanelComponent],
     templateUrl: './detail.component.html',
     styleUrl: './detail.component.scss',
     providers: [TracksService, InstrumentsService, KeycloakService, DialogService],
@@ -33,7 +33,8 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
     @ViewChild('fu') private fileUpload?: FileUpload;
 
     protected track: Tracks = new Tracks();
-    protected autoFilteredStatesLabels: StateLabel[];
+    /** The states an item can take: a fixed list, chosen from a select. */
+    protected readonly states: StateLabel[] = StateLabelsMap;
     protected RolesEnum: typeof RoleEnums = RoleEnums;
     protected readonly StateEnum: typeof StateEnums = StateEnums;
     protected readonly previewTooltip = "Aggiungi almeno una parte per abilitare l'anteprima";
@@ -42,6 +43,8 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
     protected selectedFile: File | null = null;
     protected annotations: PdfAnnotations | null = null;
     protected uploading = false;
+    /** Percentage of the PDF sent: at 100 the server is still saving it. */
+    protected uploadProgress = 0;
     protected uploadJobs: TrackUploadJob[] = [];
     protected activeTab = 'details';
     protected saveError = false;
@@ -79,7 +82,6 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
     ) {
         super();
         this.instruments = [];
-        this.autoFilteredStatesLabels = StateLabelsMap;
     }
 
     ngOnInit() {
@@ -376,10 +378,6 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
         this.printerService.preview(this.track);
     }
 
-    protected filterStates(event: AutoCompleteCompleteEvent) {
-        this.autoFilteredStatesLabels = StateLabelsMap.filter((state) => (state.name.toLowerCase().includes(event.query.toLowerCase()) ? state : null)).filter((state) => state !== null) as StateLabel[];
-    }
-
     protected trackStream(): string {
         return this.tracksService.stream(this.track.id);
     }
@@ -437,13 +435,17 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
         if (!file) return;
 
         this.uploading = true;
+        this.uploadProgress = 0;
         const formData = new FormData();
         formData.append('file', file);
         if (this.hasAnnotations) {
             formData.append('annotations', JSON.stringify(this.annotations));
         }
 
-        this.tracksService.uploadPdf(formData, this.track.id, withErrorSummary('Caricamento non riuscito')).subscribe({
+        const progress = (percent: number): void => {
+            this.uploadProgress = percent;
+        };
+        this.tracksService.uploadPdf(formData, this.track.id, withErrorSummary('Caricamento non riuscito'), progress).subscribe({
             next: (job) => {
                 this.uploading = false;
                 this.selectedFile = null;

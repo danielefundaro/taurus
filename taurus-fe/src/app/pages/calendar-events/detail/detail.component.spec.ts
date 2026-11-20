@@ -175,6 +175,29 @@ describe('DetailComponent preparation', () => {
         expect(element.querySelector('#preparation-program p-autocomplete')).toBeNull();
     });
 
+    const columns = (element: HTMLElement) => Array.from(element.querySelectorAll('th')).map((header) => header.textContent?.trim());
+
+    it('shows members who was present without the notes, which they do not receive', async () => {
+        const { element } = await open(RoleEnums.USER);
+
+        expect(columns(element)).toContain('Ora di arrivo');
+        expect(columns(element)).not.toContain('Note');
+    });
+
+    it('shows external members their presence without the notes', async () => {
+        const { element } = await open(RoleEnums.USER_EXTERNAL);
+
+        expect(columns(element)).toContain('Ora di arrivo');
+        expect(columns(element)).not.toContain('Note');
+    });
+
+    it('shows the archivist who was present without the notes, which only the managers receive', async () => {
+        const { element } = await open(RoleEnums.ARCHIVIST);
+
+        expect(columns(element)).toContain('Ora di arrivo');
+        expect(columns(element)).not.toContain('Note');
+    });
+
     it('lists every unit with changes in the exit guard and keeps it through a reload after a conflict', async () => {
         const { harness, component } = await open(RoleEnums.ADMIN);
         const programComponent = harness.routeDebugElement!.query(By.directive(PreparationProgramComponent)).componentInstance as PreparationProgramComponent;

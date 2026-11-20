@@ -41,6 +41,7 @@ import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import com.fundaro.zodiac.taurus.service.calendarfeed.CalendarFeedOwnerRevocationService;
 import tech.jhipster.service.filter.StringFilter;
 import tech.jhipster.service.filter.LongFilter;
@@ -69,6 +70,18 @@ public class UsersServiceImpl extends CommonOpenSearchServiceImpl<Users, UsersDT
     private final TenantUserMembershipRepository membershipRepository;
     private final TenantsRepository tenantsRepository;
     private CalendarFeedOwnerRevocationService calendarFeedRevocationService;
+    private com.fundaro.zodiac.taurus.service.user.CalendarEventsService memberCalendarEventsService;
+    private com.fundaro.zodiac.taurus.service.user.CalendarEventsService externalCalendarEventsService;
+
+    /** Every tenant role but the external member: with one of them the own events include the COMPLETE ones. */
+    private static final String[] MEMBER_AUTHORITIES = {
+        AuthoritiesConstants.SUPER_ADMIN,
+        AuthoritiesConstants.ADMIN,
+        AuthoritiesConstants.BOARD,
+        AuthoritiesConstants.TREASURER,
+        AuthoritiesConstants.ARCHIVIST,
+        AuthoritiesConstants.USER
+    };
 
     public UsersServiceImpl(UsersRepository repository, UsersMapper mapper, KeycloakService keycloakService, TenantsService tenantsService, CalendarEventsService calendarEventsService, DataErasureService dataErasureService, UserIdentityRepository userIdentityRepository, InstrumentsRepository instrumentsRepository, TenantUserMembershipRepository membershipRepository, TenantsRepository tenantsRepository) {
         super(repository, mapper, UsersService.class, Users.class);
@@ -85,6 +98,15 @@ public class UsersServiceImpl extends CommonOpenSearchServiceImpl<Users, UsersDT
     @Autowired
     void setCalendarFeedRevocationService(CalendarFeedOwnerRevocationService value) {
         this.calendarFeedRevocationService = value;
+    }
+
+    @Autowired
+    void setMemberCalendarEventsServices(
+        @Qualifier("LowPermissionsCalendarEventsService") com.fundaro.zodiac.taurus.service.user.CalendarEventsService member,
+        @Qualifier("ExternalPermissionsCalendarEventsService") com.fundaro.zodiac.taurus.service.user.CalendarEventsService external
+    ) {
+        this.memberCalendarEventsService = member;
+        this.externalCalendarEventsService = external;
     }
 
     @Override
@@ -488,6 +510,27 @@ public class UsersServiceImpl extends CommonOpenSearchServiceImpl<Users, UsersDT
 
     @Override
     public Page<CalendarEventsDTO> getUserCalendarEvents(Long id, UserCalendarEventsCriteria userCalendarEventsCriteria, Pageable pageable, AbstractAuthenticationToken abstractAuthenticationToken) {
+        return calendarEventsService.findEntitiesByCriteria(presenceCriteria(id, userCalendarEventsCriteria), pageable, abstractAuthenticationToken);
+    }
+
+    @Override
+    public Page<CalendarEventsDTO> getCurrentUserCalendarEvents(UserCalendarEventsCriteria userCalendarEventsCriteria, Pageable pageable, AbstractAuthenticationToken abstractAuthenticationToken) {
+        UsersDTO currentUser = findMe(abstractAuthenticationToken).orElse(new UsersDTO());
+
+        if (currentUser.getId() == null) {
+            return new PageImpl<>(new ArrayList<>(), pageable, 0L);
+        }
+
+        // Any authenticated user reaches this endpoint: the member services keep the states the caller may see and
+        // remove fee and costs, as the calendar endpoints of members and external members do.
+        com.fundaro.zodiac.taurus.service.user.CalendarEventsService service = RoleGroups.hasAny(abstractAuthenticationToken, MEMBER_AUTHORITIES)
+            ? memberCalendarEventsService
+            : externalCalendarEventsService;
+        return service.findEntitiesByCriteria(presenceCriteria(currentUser.getId(), userCalendarEventsCriteria), pageable, abstractAuthenticationToken);
+    }
+
+    /** The visible events the user was present at, within the requested dates. */
+    private CalendarEventsCriteria presenceCriteria(Long id, UserCalendarEventsCriteria userCalendarEventsCriteria) {
         LongFilter userFilter = new LongFilter();
         StateFilter stateFilter = new StateFilter();
         DateFilter startDateFilter = new DateFilter(), endDateFilter = new DateFilter();
@@ -507,18 +550,7 @@ public class UsersServiceImpl extends CommonOpenSearchServiceImpl<Users, UsersDT
             criteria.setEndDate(endDateFilter);
         }
 
-        return calendarEventsService.findEntitiesByCriteria(criteria, pageable, abstractAuthenticationToken);
-    }
-
-    @Override
-    public Page<CalendarEventsDTO> getCurrentUserCalendarEvents(UserCalendarEventsCriteria userCalendarEventsCriteria, Pageable pageable, AbstractAuthenticationToken abstractAuthenticationToken) {
-        UsersDTO currentUser = findMe(abstractAuthenticationToken).orElse(new UsersDTO());
-
-        if (currentUser.getId() == null) {
-            return new PageImpl<>(new ArrayList<>(), pageable, 0L);
-        }
-
-        return this.getUserCalendarEvents(currentUser.getId(), userCalendarEventsCriteria, pageable, abstractAuthenticationToken);
+        return criteria;
     }
 
     private List<com.fundaro.zodiac.taurus.domain.Instruments> resolveInstruments(UsersDTO dto) {

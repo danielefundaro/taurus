@@ -15,6 +15,8 @@ import com.fundaro.zodiac.taurus.service.instrumentsuggestion.InstrumentSuggesti
 import com.fundaro.zodiac.taurus.service.scoreplayback.FakeOmrServer;
 import com.fundaro.zodiac.taurus.service.scoreplayback.omr.OmrClient;
 import com.fundaro.zodiac.taurus.service.scoreplayback.omr.OmrDtos.TextLine;
+import com.fundaro.zodiac.taurus.utils.pdf.ConvertedImage;
+import com.fundaro.zodiac.taurus.utils.pdf.PageArea;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -33,15 +35,16 @@ import org.springframework.data.domain.PageImpl;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -108,7 +111,7 @@ class PdfProcessingServiceTest {
     @Test
     void ignoresTheLinesOutsideTheZoneOrUnderTheMinimumConfidence() throws IOException {
         omr.answer(TEXT, 200, "application/json", pages(
-            List.of(line("Flauto", 0.99, 0.4, 0.5, 0.1, 0.02), line("Tromba", 0.3, 0.05, 0.1, 0.1, 0.02))
+            List.of(line("Flauto", 0.99, 0.4, 0.8, 0.1, 0.02), line("Tromba", 0.3, 0.05, 0.1, 0.1, 0.02))
         ));
 
         List<SheetsMusicDTO> sheets = service().buildSheets(pdf(1), images(1), track, null);
@@ -128,20 +131,23 @@ class PdfProcessingServiceTest {
     }
 
     @Test
-    void readsTheFirstPageNotExcluded() throws IOException {
-        omr.answer(TEXT, 200, "application/json", pages(List.of(line("Clarinetto", 0.9, 0.05, 0.1, 0.1, 0.02))));
-        List<String> images = images(3);
-        images.set(0, null);
-        byte[] second = Files.readAllBytes(Path.of(images.get(1)));
+    void sendsOnlyTheUpperBandOfEveryImage() throws IOException {
+        omr.answer(TEXT, 200, "application/json", pages(List.of(), List.of()));
+        List<ConvertedImage> images = images(2);
+        byte[] first = PdfProcessingService.upperBand(Path.of(images.get(0).path()), 0.25);
+        byte[] second = PdfProcessingService.upperBand(Path.of(images.get(1).path()), 0.25);
 
-        List<SheetsMusicDTO> sheets = service().buildSheets(pdf(3), images, track, null);
+        service().buildSheets(pdf(2), images, track, null);
 
-        assertThat(sheets).extracting(this::instruments).containsExactly(List.of("Clarinetto"));
-        assertThat(omr.received()).singleElement().satisfies(received -> assertThat(contains(received.body(), second)).isTrue());
+        assertThat(ImageIO.read(new ByteArrayInputStream(first)).getHeight()).isEqualTo(8);
+        assertThat(omr.received()).singleElement().satisfies(received -> {
+            assertThat(contains(received.body(), first)).isTrue();
+            assertThat(contains(received.body(), second)).isTrue();
+        });
     }
 
     @Test
-    void splitsTheScannedPagesInRequestsWithinTheLimits() throws IOException {
+    void splitsTheScannedImagesInRequestsWithinTheLimits() throws IOException {
         properties.getPdfProcessing().getOcr().setPagesPerRequest(2);
         List<Map<String, Object>> clarinet = List.of(line("Clarinetto", 0.9, 0.05, 0.1, 0.1, 0.02));
         omr.answer(TEXT, 200, "application/json", pages(clarinet, clarinet));
@@ -149,7 +155,10 @@ class PdfProcessingServiceTest {
         List<SheetsMusicDTO> sheets = service().buildSheets(pdf(5, "1", "2", "3", "4", "5"), images(5), track, null);
 
         assertThat(omr.received()).hasSize(3);
-        assertThat(sheets).hasSize(5).allSatisfy(sheet -> assertThat(instruments(sheet)).containsExactly("Clarinetto"));
+        assertThat(sheets).singleElement().satisfies(sheet -> {
+            assertThat(instruments(sheet)).containsExactly("Clarinetto");
+            assertThat(media(sheet)).hasSize(5);
+        });
     }
 
     @Test
@@ -160,7 +169,77 @@ class PdfProcessingServiceTest {
         List<SheetsMusicDTO> sheets = service().buildSheets(pdf(2, "1", "2"), images(2), track, null);
 
         assertThat(omr.received()).hasSize(2);
-        assertThat(sheets).hasSize(2);
+        assertThat(sheets).singleElement().satisfies(sheet -> assertThat(media(sheet)).containsExactly("brano-page-0.png", "brano-page-1.png"));
+    }
+
+    @Test
+    void makesAPartForEveryInstrumentAndSortsTheImagesInto() throws IOException {
+        omr.answer(TEXT, 200, "application/json", pages(
+            List.of(line("Clarinetto", 0.9, 0.05, 0.1, 0.1, 0.02)),
+            List.of(line("Tromba", 0.9, 0.05, 0.1, 0.1, 0.02)),
+            List.of(),
+            List.of(line("Clarinetto", 0.9, 0.05, 0.1, 0.1, 0.02))
+        ));
+
+        List<SheetsMusicDTO> sheets = service().buildSheets(pdf(4), images(4), track, null);
+
+        assertThat(sheets).extracting(this::instruments).containsExactly(List.of("Clarinetto"), List.of("Tromba"));
+        assertThat(sheets).extracting(this::media).containsExactly(
+            List.of("brano-page-0.png", "brano-page-3.png"),
+            List.of("brano-page-1.png", "brano-page-2.png")
+        );
+        assertThat(sheets).extracting(SheetsMusicDTO::getOrder).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void keepsTheFirstImagesWithoutInstrumentInAPartOfTheirOwn() throws IOException {
+        omr.answer(TEXT, 200, "application/json", pages(List.of(), List.of(line("Tromba", 0.9, 0.05, 0.1, 0.1, 0.02)), List.of()));
+
+        List<SheetsMusicDTO> sheets = service().buildSheets(pdf(3), images(3), track, null);
+
+        assertThat(sheets).extracting(this::instruments).containsExactly(List.of(), List.of("Tromba"));
+        assertThat(sheets).extracting(this::media).containsExactly(List.of("brano-page-0.png"), List.of("brano-page-1.png", "brano-page-2.png"));
+        assertThat(sheets.get(0).getNeedsReview()).isNotEqualTo(Boolean.TRUE);
+    }
+
+    @Test
+    void keepsApartTheVoicesOfTheSameInstrument() throws IOException {
+        omr.answer(TEXT, 200, "application/json", pages(
+            List.of(line("Clarinetto 1°", 0.9, 0.05, 0.1, 0.1, 0.02)),
+            List.of(line("Clarinetto 2°", 0.9, 0.05, 0.1, 0.1, 0.02)),
+            List.of(line("Clarinetto I", 0.9, 0.05, 0.1, 0.1, 0.02))
+        ));
+
+        List<SheetsMusicDTO> sheets = service().buildSheets(pdf(3), images(3), track, null);
+
+        assertThat(sheets).extracting(this::instruments).containsExactly(List.of("Clarinetto"), List.of("Clarinetto"));
+        assertThat(sheets).extracting(this::media).containsExactly(List.of("brano-page-0.png", "brano-page-2.png"), List.of("brano-page-1.png"));
+    }
+
+    @Test
+    void namesTheInstrumentFromTheBookmarkWhenTheImageDoesNot() throws IOException {
+        omr.answer(TEXT, 200, "application/json", pages(List.of(), List.of(), List.of()));
+
+        List<SheetsMusicDTO> sheets = service().buildSheets(pdf(3, "Flauto", "Tromba"), images(3), track, null);
+
+        assertThat(omr.received()).hasSize(1);
+        assertThat(sheets).extracting(this::instruments).containsExactly(List.of("Flauto"), List.of("Tromba"));
+        assertThat(sheets).extracting(SheetsMusicDTO::getDescription).containsExactly("Flauto", "Tromba");
+        assertThat(sheets).extracting(this::media).containsExactly(List.of("brano-page-0.png"), List.of("brano-page-1.png", "brano-page-2.png"));
+    }
+
+    @Test
+    void readsTheTextOfEveryZoneOfADigitalPage() throws IOException {
+        List<ConvertedImage> images = images(2);
+        // The two halves of the page, side by side: the left strip of each one.
+        images.set(0, new ConvertedImage(0, images.get(0).path(), new PageArea(0, 0, 0.1, 1)));
+        images.set(1, new ConvertedImage(0, images.get(1).path(), new PageArea(0.5, 0, 0.1, 1)));
+
+        List<SheetsMusicDTO> sheets = service().buildSheets(pdfWithTexts("Flauto", "Tromba"), images, track, null);
+
+        assertThat(omr.received()).isEmpty();
+        assertThat(sheets).extracting(this::instruments).containsExactly(List.of("Flauto"), List.of("Tromba"));
+        assertThat(sheets).allSatisfy(sheet -> assertThat(sheet.getInstrumentSuggestions()).isNull());
     }
 
     @Test
@@ -212,10 +291,17 @@ class PdfProcessingServiceTest {
 
     @Test
     void theReadZoneIsTheLeftMarginOrTheTopBand() {
-        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.0, 0.5, 0.38, 0.02))).isTrue();
-        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.0, 0.5, 0.42, 0.02))).isFalse();
-        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.8, 0.13, 0.1, 0.02))).isTrue();
-        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.8, 0.15, 0.1, 0.02))).isFalse();
+        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.0, 0.5, 0.38, 0.02), 1)).isTrue();
+        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.0, 0.5, 0.42, 0.02), 1)).isFalse();
+        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.8, 0.13, 0.1, 0.02), 1)).isTrue();
+        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.8, 0.15, 0.1, 0.02), 1)).isFalse();
+    }
+
+    @Test
+    void theTopOfTheImageIsMeasuredOnTheWholeImageAlsoWhenOnlyItsUpperBandIsRead() {
+        // With a quarter of the height sent, the top 15% of the image is the top 60% of the band.
+        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.5, 0.5, 0.1, 0.02), 0.25)).isTrue();
+        assertThat(PdfProcessingService.inReadZone(new TextLine("a", 1, 0.5, 0.6, 0.1, 0.02), 0.25)).isFalse();
     }
 
     @Test
@@ -261,6 +347,10 @@ class PdfProcessingServiceTest {
         return new PdfProcessingService(mediaService, instrumentsService, new OmrClient(properties, new ObjectMapper()), properties);
     }
 
+    private List<String> media(SheetsMusicDTO sheet) {
+        return sheet.getMedia().stream().sorted(Comparator.comparing(ChildrenEntitiesDTO::getOrder)).map(ChildrenEntitiesDTO::getName).toList();
+    }
+
     private List<String> instruments(SheetsMusicDTO sheet) {
         return sheet.getInstruments() == null ? List.of() : sheet.getInstruments().stream().map(ChildrenEntitiesDTO::getName).sorted().toList();
     }
@@ -272,16 +362,16 @@ class PdfProcessingServiceTest {
         });
     }
 
-    /** Page images of different sizes, so that each one can be found in a request. */
-    private List<String> images(int count) throws IOException {
-        List<String> paths = new ArrayList<>();
+    /** Images of the first pages, of different sizes so that each one can be found in a request. */
+    private List<ConvertedImage> images(int count) throws IOException {
+        List<ConvertedImage> images = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             Path path = folder.resolve("page-" + i + ".png");
             BufferedImage image = new BufferedImage(20 + i * 7, 30, BufferedImage.TYPE_BYTE_GRAY);
             ImageIO.write(image, "png", path.toFile());
-            paths.add(path.toString());
+            images.add(new ConvertedImage(i, path.toString(), PageArea.WHOLE.leftStrip(0.2)));
         }
-        return paths;
+        return images;
     }
 
     /** A PDF without text; with titles, one part per title starting on consecutive pages. */
@@ -299,6 +389,24 @@ class PdfProcessingServiceTest {
                     outline.addLast(item);
                 }
                 document.getDocumentCatalog().setDocumentOutline(outline);
+            }
+            return save(document);
+        }
+    }
+
+    /** A digital page with a name at the left of each half. */
+    private static byte[] pdfWithTexts(String left, String right) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                for (Object[] text : new Object[][] { { left, 20f }, { right, page.getMediaBox().getWidth() / 2 + 10 } }) {
+                    content.beginText();
+                    content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                    content.newLineAtOffset((float) text[1], 700);
+                    content.showText((String) text[0]);
+                    content.endText();
+                }
             }
             return save(document);
         }

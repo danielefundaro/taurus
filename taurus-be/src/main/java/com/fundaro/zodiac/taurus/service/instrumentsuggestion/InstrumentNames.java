@@ -71,6 +71,11 @@ public final class InstrumentNames {
         return words;
     }
 
+    /** The ordinals of a line, as numbers: "Clarinetto 2°" and "Clarinetto II" both give {@code [2]}. */
+    public static List<String> ordinals(String line) {
+        return exactWords(line).stream().filter(word -> !word.isEmpty() && word.chars().allMatch(Character::isDigit)).toList();
+    }
+
     /**
      * The name proposed for a line read on a part: without ordinals and final punctuation, with the key and the initial
      * capital letter. "CLARINETTO 1° IN SIB." becomes "Clarinetto in Sib".

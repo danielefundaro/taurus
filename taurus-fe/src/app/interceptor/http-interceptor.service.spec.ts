@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { KeycloakService, LoadingService, TenantFeatureService, ToastService, withHandledErrors } from '../service';
+import { KeycloakService, LoadingService, NoticesService, TenantFeatureService, ToastService, withHandledErrors, withoutLoading } from '../service';
 import { of } from 'rxjs';
 import { TenantFeature } from '../module';
 import { HttpInterceptorService } from './http-interceptor.service';
@@ -102,6 +102,16 @@ describe('HttpInterceptorService on the public legal documents', () => {
         request.flush({ message: 'error.legal.document.notFound' }, { status: 404, statusText: 'Not Found' });
         expect(toast.error).not.toHaveBeenCalled();
         expect(keycloak.logout).not.toHaveBeenCalled();
+    });
+
+    it('keeps the loading indicator off for a request that shows its own progress', () => {
+        configure(true);
+        const upload = `${environment.baseUrl}/tracks/stream`;
+        http.post(upload, {}, { context: withoutLoading() }).subscribe();
+
+        expect(loading.loading).toBeFalse();
+        controller.expectOne(upload).flush({});
+        expect(loading.loading).toBeFalse();
     });
 
     it('keeps the loading indicator off while the preview follows the typing', () => {
@@ -257,5 +267,87 @@ describe('HttpInterceptorService on a conditional read', () => {
         expect(status).toBe(304);
         expect(failed).toBeFalse();
         expect(toast.error).not.toHaveBeenCalled();
+    });
+});
+
+describe('HttpInterceptorService on the count of the unread notices', () => {
+    let notices: NoticesService;
+    let controller: HttpTestingController;
+    let toast: jasmine.SpyObj<ToastService>;
+    let keycloak: jasmine.SpyObj<KeycloakService>;
+    let router: jasmine.SpyObj<Router>;
+    const url = `${environment.baseUrl}/notices/unread/count`;
+
+    beforeEach(() => {
+        toast = jasmine.createSpyObj<ToastService>('ToastService', ['error']);
+        keycloak = jasmine.createSpyObj<KeycloakService>('KeycloakService', ['logout', 'refreshToken'], { isUserLoggedIn: true, token: 'token' });
+        router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withXhr(), withInterceptorsFromDi()),
+                provideHttpClientTesting(),
+                { provide: HTTP_INTERCEPTORS, useClass: HttpInterceptorService, multi: true },
+                { provide: KeycloakService, useValue: keycloak },
+                { provide: ToastService, useValue: toast },
+                { provide: LoadingService, useValue: { loading: false } },
+                { provide: Router, useValue: router }
+            ]
+        });
+        notices = TestBed.inject(NoticesService);
+        controller = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => {
+        controller.verify();
+        TestBed.resetTestingModule();
+    });
+
+    const failWith = (status: number, body: object | null = null): boolean => {
+        let failed = false;
+        notices.countUnread().subscribe({ error: () => (failed = true) });
+        controller.expectOne(url).flush(body, { status, statusText: 'Error' });
+        return failed;
+    };
+
+    it('fails without a toast, so the badge keeps its last value', () => {
+        expect(failWith(500)).toBeTrue();
+
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(keycloak.logout).not.toHaveBeenCalled();
+    });
+
+    it('stays on the page when the count is not found or not allowed', () => {
+        failWith(404);
+        failWith(403);
+
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('reads the tenant flags without a toast too', () => {
+        let failed = false;
+        TestBed.inject(TenantFeatureService)
+            .refresh()
+            .subscribe({ error: () => (failed = true) });
+        controller.expectOne(`${environment.baseUrl}/tenant-features/current`).flush(null, { status: 500, statusText: 'Error' });
+
+        expect(failed).toBeTrue();
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('still explains why the session ends', () => {
+        failWith(403, { message: 'error.auth.user.inactive' });
+
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        expect(keycloak.logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('still explains why the session ends when the token cannot be renewed', () => {
+        keycloak.refreshToken.and.returnValue(undefined as never);
+
+        failWith(401);
+
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        expect(keycloak.logout).toHaveBeenCalledTimes(1);
     });
 });

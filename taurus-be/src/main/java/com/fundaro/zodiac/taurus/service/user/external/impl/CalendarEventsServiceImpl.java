@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Service Implementation of ROLE_USER_EXTERNAL for managing {@link CalendarEvents}.
- * Restricts visibility to PUBLIC state only.
+ * Restricts visibility to PUBLIC state only, and the participants to the caller's own answer and presence.
  */
 @Service("ExternalPermissionsCalendarEventsService")
 @Transactional
@@ -24,5 +24,10 @@ public class CalendarEventsServiceImpl extends com.fundaro.zodiac.taurus.service
     @Override
     protected List<StateEnum> getVisibleStates() {
         return List.of(StateEnum.PUBLIC);
+    }
+
+    @Override
+    protected boolean showsOtherParticipants() {
+        return false;
     }
 }

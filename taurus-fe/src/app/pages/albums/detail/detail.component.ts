@@ -1,7 +1,6 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SelectItem } from 'primeng/api';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { DialogService } from 'primeng/dynamicdialog';
 import { Table } from 'primeng/table';
 import { delay, finalize, first } from 'rxjs';
@@ -27,7 +26,8 @@ export class DetailComponent extends DetailPageBase implements OnInit {
     protected album: Albums = new Albums();
     protected cols: string[];
     protected selectedTracks: ChildrenEntities[];
-    protected autoFilteredStatesLabels: StateLabel[];
+    /** The states an item can take: a fixed list, chosen from a select. */
+    protected readonly states: StateLabel[] = StateLabelsMap;
     protected RolesEnum: typeof RoleEnums = RoleEnums;
     protected readonly StateEnum: typeof StateEnums = StateEnums;
     protected readonly previewTooltip = "Aggiungi almeno una traccia per abilitare l'anteprima";
@@ -46,7 +46,6 @@ export class DetailComponent extends DetailPageBase implements OnInit {
         super();
         this.cols = ['Codice', 'Ordine', 'Nome'];
         this.selectedTracks = [];
-        this.autoFilteredStatesLabels = StateLabelsMap;
     }
 
     ngOnInit() {
@@ -105,10 +104,6 @@ export class DetailComponent extends DetailPageBase implements OnInit {
 
     protected retryPreview(): void {
         this.printerService.retry();
-    }
-
-    protected filterStates(event: AutoCompleteCompleteEvent) {
-        this.autoFilteredStatesLabels = StateLabelsMap.filter((state) => (state.name.toLowerCase().includes(event.query.toLowerCase()) ? state : null)).filter((state) => state !== null) as StateLabel[];
     }
 
     protected confirmDeleteSelectedTracks(): void {

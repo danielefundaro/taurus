@@ -1,6 +1,5 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { Table } from 'primeng/table';
 import { delay, finalize, first } from 'rxjs';
 import { RoleEnums, StateLabel, StateLabelsMap } from '../../../constants';
@@ -75,7 +74,8 @@ export class DetailComponent extends DetailPageBase implements OnInit {
     }
 
     protected event: CalendarEvents = new CalendarEvents();
-    protected autoFilteredStatesLabels: StateLabel[];
+    /** The states an item can take: a fixed list, chosen from a select. */
+    protected readonly states: StateLabel[] = StateLabelsMap;
     protected readonly RolesEnum: typeof RoleEnums = RoleEnums;
 
     protected newCostDescription: string = '';
@@ -142,7 +142,6 @@ export class DetailComponent extends DetailPageBase implements OnInit {
         this.inventoryEnabled = tenantFeatureService.inventoryEnabled;
         this.eventPreparationEnabled = tenantFeatureService.eventPreparationEnabled;
         this.webPushRemindersEnabled = tenantFeatureService.webPushRemindersEnabled;
-        this.autoFilteredStatesLabels = StateLabelsMap;
     }
 
     ngOnInit(): void {
@@ -616,10 +615,6 @@ export class DetailComponent extends DetailPageBase implements OnInit {
 
     protected onGlobalFilter(table: Table, event: Event): void {
         table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
-    }
-
-    protected filterStates(event: AutoCompleteCompleteEvent): void {
-        this.autoFilteredStatesLabels = StateLabelsMap.filter((state) => (state.name.toLowerCase().includes(event.query.toLowerCase()) ? state : null)).filter((state) => state !== null) as StateLabel[];
     }
 
     protected addCost(): void {

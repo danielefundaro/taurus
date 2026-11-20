@@ -8,6 +8,7 @@ import com.fundaro.zodiac.taurus.service.dto.BulkAvailabilityResultDTO;
 import com.fundaro.zodiac.taurus.service.user.CalendarEventsService;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -15,6 +16,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.stereotype.Service;
 
+/**
+ * The calendar of members. The management service already gives every caller who does not manage the tenant the member
+ * view of the participants, with only their own identifier; this facade narrows the states and, for the external
+ * members, the participants to the caller alone.
+ */
 @Service("LowPermissionsCalendarEventsService")
 public class CalendarEventsServiceImpl implements CalendarEventsService {
     private final com.fundaro.zodiac.taurus.service.CalendarEventsService delegate;
@@ -25,6 +31,11 @@ public class CalendarEventsServiceImpl implements CalendarEventsService {
 
     protected List<StateEnum> getVisibleStates() {
         return List.of(StateEnum.COMPLETE, StateEnum.PUBLIC);
+    }
+
+    /** Whether the caller receives the answers and presences of the other participants, or only their own. */
+    protected boolean showsOtherParticipants() {
+        return true;
     }
 
     public Optional<CalendarEventsDTO> findOne(Long id, AbstractAuthenticationToken token) {
@@ -61,6 +72,12 @@ public class CalendarEventsServiceImpl implements CalendarEventsService {
     private CalendarEventsDTO mask(CalendarEventsDTO dto) {
         dto.setFee(null);
         dto.setCosts(null);
+        if (!showsOtherParticipants()) {
+            // The entries of the others come without an identifier: what keeps one is the caller's own.
+            if (dto.getAvailableUsers() != null) dto.setAvailableUsers(dto.getAvailableUsers().stream().filter(entry -> Objects.nonNull(entry.getIndex())).toList());
+            if (dto.getUnavailableUsers() != null) dto.setUnavailableUsers(dto.getUnavailableUsers().stream().filter(entry -> Objects.nonNull(entry.getIndex())).toList());
+            if (dto.getPresentUsers() != null) dto.setPresentUsers(dto.getPresentUsers().stream().filter(entry -> Objects.nonNull(entry.getIndex())).toList());
+        }
         return dto;
     }
 }

@@ -10,11 +10,13 @@ import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.rabbitmq.EventReminderProducer;
 import com.fundaro.zodiac.taurus.repository.CalendarEventsRepository;
 import com.fundaro.zodiac.taurus.repository.UsersRepository;
+import com.fundaro.zodiac.taurus.security.RoleGroups;
 import com.fundaro.zodiac.taurus.security.SecurityUtils;
 import com.fundaro.zodiac.taurus.service.CalendarEventsService;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
 import com.fundaro.zodiac.taurus.service.dto.CalendarEventsDTO;
 import com.fundaro.zodiac.taurus.service.dto.EventPresentUserDTO;
+import com.fundaro.zodiac.taurus.service.dto.EventUserEntryDTO;
 import com.fundaro.zodiac.taurus.service.dto.BulkAvailabilityResultDTO;
 import com.fundaro.zodiac.taurus.service.mapper.CalendarEventsMapper;
 import com.fundaro.zodiac.taurus.web.rest.errors.RequestAlertException;
@@ -24,6 +26,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import jakarta.persistence.criteria.Predicate;
@@ -34,6 +37,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tech.jhipster.service.filter.LongFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.fundaro.zodiac.taurus.service.calendarfeed.CalendarFeedEventLifecycle;
 
@@ -109,7 +113,8 @@ public class CalendarEventsServiceImpl
     @Override
     @Transactional(readOnly = true)
     public Optional<CalendarEventsDTO> findOne(Long id, AbstractAuthenticationToken token) {
-        return super.findOne(id, token).map(this::featureSafe);
+        Audience audience = audienceOf(token);
+        return super.findOne(id, token).map(dto -> visibleTo(dto, audience));
     }
 
     @Override
@@ -119,7 +124,15 @@ public class CalendarEventsServiceImpl
         Pageable pageable,
         AbstractAuthenticationToken token
     ) {
-        return super.findEntitiesByCriteria(criteria, pageable, token).map(this::featureSafe);
+        Audience audience = audienceOf(token);
+        if (!audience.manager() && criteria.getPresentUserId() != null) {
+            // The presences of another member are not a search key: the filter can only mean the caller's own.
+            if (audience.ownId() == null) return Page.empty(pageable);
+            LongFilter own = new LongFilter();
+            own.setEquals(audience.ownId());
+            criteria.setPresentUserId(own);
+        }
+        return super.findEntitiesByCriteria(criteria, pageable, token).map(dto -> visibleTo(dto, audience));
     }
 
     @Override
@@ -162,7 +175,7 @@ public class CalendarEventsServiceImpl
         } else {
             reminderProducer.cancelPending(eventId, user.getKeycloakId());
         }
-        return featureSafe(result);
+        return visibleTo(result, audienceOf(token, user));
     }
 
     @Override
@@ -172,7 +185,7 @@ public class CalendarEventsServiceImpl
         event.getAvailabilities().removeIf(entry -> entry.getUser().getId().equals(user.getId()));
         CalendarEventsDTO result = saveEntity(event, token, false);
         reminderProducer.cancelPending(eventId, user.getKeycloakId());
-        return featureSafe(result);
+        return visibleTo(result, audienceOf(token, user));
     }
 
     @Override
@@ -192,7 +205,7 @@ public class CalendarEventsServiceImpl
         response.setReminderMinutes(minutes);
         CalendarEventsDTO result = saveEntity(event, token, false);
         reminderProducer.scheduleIfNeeded(result, user.getKeycloakId(), minutes);
-        return featureSafe(result);
+        return visibleTo(result, audienceOf(token, user));
     }
 
     @Override
@@ -328,5 +341,50 @@ public class CalendarEventsServiceImpl
             dto.setCosts(List.of());
         }
         return dto;
+    }
+
+    /**
+     * Who reads an event. The managers of the tenant receive it whole; anyone else, the archivist and the members who
+     * read through the facades of {@code service.user}, receives the member view: no fee or costs, the names of the
+     * other participants without their identifiers, and no notes on presences. Their own identifier stays, so the
+     * client can find its own answer, and the facade of the external members can keep only that.
+     */
+    private record Audience(boolean manager, Long ownId) {
+        boolean owns(Long userId) {
+            return ownId != null && Objects.equals(userId, ownId);
+        }
+    }
+
+    private Audience audienceOf(AbstractAuthenticationToken token) {
+        if (RoleGroups.isTenantManager(token)) return new Audience(true, null);
+        String keycloakId = token == null ? null : SecurityUtils.getUserIdFromAuthentication(token);
+        Long ownId = keycloakId == null ? null : usersRepository.findByKeycloakIdAndDeletedFalse(keycloakId).map(Users::getId).orElse(null);
+        return new Audience(false, ownId);
+    }
+
+    private Audience audienceOf(AbstractAuthenticationToken token, Users caller) {
+        return new Audience(RoleGroups.isTenantManager(token), caller.getId());
+    }
+
+    private CalendarEventsDTO visibleTo(CalendarEventsDTO dto, Audience audience) {
+        featureSafe(dto);
+        if (audience.manager()) return dto;
+        dto.setFee(null);
+        dto.setCosts(null);
+        if (dto.getAvailableUsers() != null) dto.setAvailableUsers(dto.getAvailableUsers().stream().map(entry -> withoutOtherIdentifier(entry, audience)).toList());
+        if (dto.getUnavailableUsers() != null) dto.setUnavailableUsers(dto.getUnavailableUsers().stream().map(entry -> withoutOtherIdentifier(entry, audience)).toList());
+        if (dto.getPresentUsers() != null) {
+            dto.setPresentUsers(dto.getPresentUsers().stream().map(entry -> {
+                if (!audience.owns(entry.getIndex())) entry.setIndex(null);
+                entry.setNote(null);
+                return entry;
+            }).toList());
+        }
+        return dto;
+    }
+
+    private static EventUserEntryDTO withoutOtherIdentifier(EventUserEntryDTO entry, Audience audience) {
+        if (!audience.owns(entry.getIndex())) entry.setIndex(null);
+        return entry;
     }
 }

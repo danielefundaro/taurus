@@ -1,35 +1,24 @@
 package com.fundaro.zodiac.taurus.config;
 
-import com.fundaro.zodiac.taurus.rabbitmq.Receiver;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
-import org.springframework.amqp.rabbit.connection.ConnectionFactory;
-import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
-import org.springframework.amqp.rabbit.listener.adapter.MessageListenerAdapter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * The queue of the uploaded PDFs. Its only consumer is the {@code @RabbitListener} on
+ * {@link com.fundaro.zodiac.taurus.rabbitmq.Receiver}, with the container of Spring Boot: one PDF at a time, and a
+ * rejected message goes to the dead letter queue ({@code spring.rabbitmq.listener.simple.default-requeue-rejected}).
+ * A second container on the same queue converted two PDFs at once, doubling the load of the worker.
+ */
 @Configuration
 public class RabbitMQConfig {
 
     public static final String topicExchangeName = "taurus.rabbitmq";
 
     public static final String queueNameListener = "upload.files";
-
-    @Bean
-    public SimpleMessageListenerContainer container(ConnectionFactory connectionFactory, MessageListenerAdapter listenerAdapter) {
-        SimpleMessageListenerContainer container = new SimpleMessageListenerContainer();
-        container.setConnectionFactory(connectionFactory);
-        container.setQueueNames(queueNameListener);
-        container.setMessageListener(listenerAdapter);
-        // Un messaggio rifiutato va nella coda di scarto, non di nuovo in coda: la ripresa dei job
-        // vive nella tabella, e la riconsegna senza fine occuperebbe soltanto il consumatore.
-        container.setDefaultRequeueRejected(false);
-
-        return container;
-    }
 
     @Bean
     public Queue queue() {
@@ -46,8 +35,4 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(queue).to(exchange).with(queueNameListener);
     }
 
-    @Bean
-    protected MessageListenerAdapter listenerAdapter(Receiver receiver) {
-        return new MessageListenerAdapter(receiver, "receive");
-    }
 }

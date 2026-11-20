@@ -4,9 +4,13 @@ import com.fundaro.zodiac.taurus.domain.Instruments;
 import com.fundaro.zodiac.taurus.domain.TenantUserMembership;
 import com.fundaro.zodiac.taurus.domain.UserIdentity;
 import com.fundaro.zodiac.taurus.domain.Users;
+import com.fundaro.zodiac.taurus.domain.criteria.CalendarEventsCriteria;
+import com.fundaro.zodiac.taurus.domain.criteria.UserCalendarEventsCriteria;
 import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
+import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import com.fundaro.zodiac.taurus.repository.*;
 import com.fundaro.zodiac.taurus.service.CalendarEventsService;
+import com.fundaro.zodiac.taurus.service.dto.CalendarEventsDTO;
 import com.fundaro.zodiac.taurus.service.TenantsService;
 import com.fundaro.zodiac.taurus.service.dto.ChildrenEntitiesDTO;
 import com.fundaro.zodiac.taurus.service.dto.TenantsDTO;
@@ -22,11 +26,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -70,6 +76,10 @@ class UsersServiceImplTest {
     TenantUserMembershipRepository membershipRepository;
     @Mock
     TenantsRepository tenantsRepository;
+    @Mock
+    com.fundaro.zodiac.taurus.service.user.CalendarEventsService memberCalendarEventsService;
+    @Mock
+    com.fundaro.zodiac.taurus.service.user.CalendarEventsService externalCalendarEventsService;
 
     private UsersServiceImpl service;
 
@@ -87,6 +97,87 @@ class UsersServiceImplTest {
             membershipRepository,
             tenantsRepository
         );
+        service.setMemberCalendarEventsServices(memberCalendarEventsService, externalCalendarEventsService);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RoleEnum.class, names = { "ROLE_USER", "ROLE_TREASURER", "ROLE_ARCHIVIST", "ROLE_BOARD", "ROLE_ADMIN", "ROLE_SUPER_ADMIN" })
+    void shouldListTheOwnEventsThroughTheMemberCalendarService(RoleEnum role) {
+        stubCurrentUser(2L);
+        Page<CalendarEventsDTO> events = new PageImpl<>(List.of(new CalendarEventsDTO()));
+        when(memberCalendarEventsService.findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any())).thenReturn(events);
+        Date from = java.sql.Date.valueOf(LocalDate.of(2027, 1, 1));
+        Date to = java.sql.Date.valueOf(LocalDate.of(2027, 12, 31));
+
+        Page<CalendarEventsDTO> result = service.getCurrentUserCalendarEvents(
+            new UserCalendarEventsCriteria().setStartDate(from).setEndDate(to),
+            Pageable.ofSize(20),
+            authentication(role)
+        );
+
+        assertThat(result).isSameAs(events);
+        ArgumentCaptor<CalendarEventsCriteria> criteria = ArgumentCaptor.forClass(CalendarEventsCriteria.class);
+        verify(memberCalendarEventsService).findEntitiesByCriteria(criteria.capture(), any(Pageable.class), any());
+        assertThat(criteria.getValue().getPresentUserId().getEquals()).isEqualTo(2L);
+        assertThat(criteria.getValue().getStartDate().getGreaterThanOrEqual()).isEqualTo(from);
+        assertThat(criteria.getValue().getEndDate().getLessThanOrEqual()).isEqualTo(to);
+        verify(calendarEventsService, never()).findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any());
+        verify(externalCalendarEventsService, never()).findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @EnumSource(value = RoleEnum.class, names = "ROLE_USER_EXTERNAL")
+    void shouldListTheOwnEventsOfAnExternalMemberThroughTheExternalCalendarService(RoleEnum role) {
+        stubCurrentUser(3L);
+        Page<CalendarEventsDTO> events = new PageImpl<>(List.of());
+        when(externalCalendarEventsService.findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any())).thenReturn(events);
+
+        Page<CalendarEventsDTO> result = service.getCurrentUserCalendarEvents(
+            new UserCalendarEventsCriteria(),
+            Pageable.ofSize(20),
+            role == null ? authentication() : authentication(role)
+        );
+
+        assertThat(result).isSameAs(events);
+        verify(calendarEventsService, never()).findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any());
+        verify(memberCalendarEventsService, never()).findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any());
+    }
+
+    @Test
+    void shouldReturnNoOwnEventsWithoutAUserInTheTenant() {
+        when(usersRepository.findAll(org.mockito.ArgumentMatchers.<Specification<Users>>any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        Page<CalendarEventsDTO> result = service.getCurrentUserCalendarEvents(new UserCalendarEventsCriteria(), Pageable.ofSize(20), authentication(RoleEnum.ROLE_USER));
+
+        assertThat(result).isEmpty();
+        verify(memberCalendarEventsService, never()).findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any());
+        verify(externalCalendarEventsService, never()).findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any());
+    }
+
+    @Test
+    void shouldListTheEventsOfAnotherUserThroughTheManagementCalendarService() {
+        Page<CalendarEventsDTO> events = new PageImpl<>(List.of(new CalendarEventsDTO()));
+        when(calendarEventsService.findEntitiesByCriteria(any(CalendarEventsCriteria.class), any(Pageable.class), any())).thenReturn(events);
+
+        Page<CalendarEventsDTO> result = service.getUserCalendarEvents(5L, new UserCalendarEventsCriteria(), Pageable.ofSize(20), authentication(RoleEnum.ROLE_ADMIN));
+
+        assertThat(result).isSameAs(events);
+        ArgumentCaptor<CalendarEventsCriteria> criteria = ArgumentCaptor.forClass(CalendarEventsCriteria.class);
+        verify(calendarEventsService).findEntitiesByCriteria(criteria.capture(), any(Pageable.class), any());
+        assertThat(criteria.getValue().getPresentUserId().getEquals()).isEqualTo(5L);
+        assertThat(criteria.getValue().getState().getIn()).containsExactlyInAnyOrder(StateEnum.COMPLETE, StateEnum.PUBLIC);
+    }
+
+    /** The user of the token in the tenant, as {@code findMe} reads it. */
+    private void stubCurrentUser(long id) {
+        Users entity = new Users();
+        entity.setId(id);
+        UsersDTO current = new UsersDTO();
+        current.setId(id);
+        current.setKeycloakId("actor");
+        when(usersRepository.findAll(org.mockito.ArgumentMatchers.<Specification<Users>>any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(entity)));
+        when(usersMapper.toDto(entity)).thenReturn(current);
     }
 
     @Test

@@ -202,7 +202,7 @@ Collegamento: `/calendar?attention=missing-availability`.
 
 Con la funzionalita `EVENT_PREPARATION` attiva, un evento non entra in questo conteggio soltanto quando una voce di preparazione lo conta gia con la criticita `AVAILABILITY_INCOMPLETE`: un blocco entro l'orizzonte del calendario o un avviso entro sette giorni. Un evento tra sette e quattordici giorni con il solo avviso sulle disponibilita resta quindi in `CALENDAR_RESPONSES_MISSING`; la deduplicazione usa la stessa selezione che produce le righe di preparazione, non la sola presenza della criticita.
 
-Questa euristica deve essere sostituita da un pubblico invitato esplicito se in futuro gli eventi vengono indirizzati a sottoinsiemi di utenti. Fino ad allora non si devono inventare filtri per strumento o sezione musicale.
+Questa euristica deve essere sostituita da un pubblico invitato esplicito se in futuro gli eventi vengono indirizzati a sottoinsiemi di utenti. Fino ad allora non si devono inventare filtri per strumento o sezione musicale. Il pubblico invitato è progettato in [Convocazioni nominali e organico per parte](event-convocations-spec.md).
 
 ### Preparazione eventi: `EVENT_PREPARATION_BLOCKED`, `EVENT_PREPARATION_ATTENTION`, `EVENT_FOLLOW_UP_REQUIRED`
 
@@ -963,6 +963,8 @@ Il contratto per tipo e dominio permette di aggiungere in seguito:
 - aggiornamento real-time come semplice invalidazione dello snapshot.
 
 Queste evoluzioni devono continuare a derivare dal dominio autorevole e non introdurre una tabella generica di task.
+
+Eventi da saldare, richieste GDPR e caricamenti di spartiti sono progettati in [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md), che per ora esclude i media.
 
 ## Requisiti aperti
 

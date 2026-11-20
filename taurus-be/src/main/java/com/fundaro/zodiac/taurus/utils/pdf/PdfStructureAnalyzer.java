@@ -20,6 +20,9 @@ public final class PdfStructureAnalyzer {
 
     private static final Logger log = LoggerFactory.getLogger(PdfStructureAnalyzer.class);
 
+    /** Width of the left strip of an image where the name of the instrument is looked for, in fractions of the image. */
+    public static final double NAME_STRIP = 0.20;
+
     private PdfStructureAnalyzer() {
     }
 
@@ -104,23 +107,23 @@ public final class PdfStructureAnalyzer {
     }
 
     /**
-     * Level 2 (digital PDFs): extract raw text from the left 20% of a page.
-     * Returns empty string when extraction fails or the page has no selectable text.
+     * Level 2 (digital PDFs): extract the raw text of an area of a page, in fractions of the page.
+     * Returns empty string when extraction fails or the area has no selectable text.
      */
-    public static String extractTextFromLeftMargin(PDDocument document, int pageIndex) {
+    public static String extractText(PDDocument document, int pageIndex, PageArea area) {
         try {
             PDPage page = document.getPage(pageIndex);
             float width = page.getMediaBox().getWidth();
             float height = page.getMediaBox().getHeight();
 
-            Rectangle2D region = new Rectangle2D.Float(0, 0, width * 0.20f, height);
+            Rectangle2D region = new Rectangle2D.Double(area.x() * width, area.y() * height, area.width() * width, area.height() * height);
 
             PDFTextStripperByArea stripper = new PDFTextStripperByArea();
             stripper.setSortByPosition(true);
-            stripper.addRegion("left", region);
+            stripper.addRegion("area", region);
             stripper.extractRegions(page);
 
-            return stripper.getTextForRegion("left");
+            return stripper.getTextForRegion("area");
         } catch (IOException e) {
             log.warn("Text extraction failed for page {}: {}", pageIndex, e.getMessage());
             return "";

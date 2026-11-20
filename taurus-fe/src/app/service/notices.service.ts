@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Notices, NoticesCriteria } from '../module';
+import { withSilentErrors } from './api-error-context';
 import { CommonService } from './common.service';
 
 @Injectable({
@@ -12,7 +13,8 @@ export class NoticesService extends CommonService<Notices, NoticesCriteria> {
     }
 
     public countUnread(): Observable<number> {
-        return this.http.get<number>(`${this.baseUrl}/${this.resourceName()}/unread/count`);
+        // The badge is refreshed in the background and keeps its last value: a failure needs no toast.
+        return this.http.get<number>(`${this.baseUrl}/${this.resourceName()}/unread/count`, { context: withSilentErrors() });
     }
 
     public markAllAsRead(): Observable<Notices> {

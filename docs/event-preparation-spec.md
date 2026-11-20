@@ -461,7 +461,7 @@ Regole:
 - una modifica del template di serie non sovrascrive il piano dell'occorrenza;
 - la cancellazione di un'occorrenza elimina logicamente o rende non accessibili i relativi dati di preparazione secondo le normali regole di audit;
 - le nuove occorrenze non ereditano automaticamente il piano nella prima versione;
-- copia verso occorrenze future e template di preparazione sono evoluzioni rinviate.
+- copia verso occorrenze future e template di preparazione sono evoluzioni rinviate, progettate in [Copia della preparazione e modelli riutilizzabili](event-preparation-reuse-spec.md).
 
 ## Ruoli e autorizzazioni
 
@@ -472,7 +472,7 @@ Regole:
 | Gestire programma | sì | sì | no | sì | no | no |
 | Vedere tutti gli spartiti | sì | sì | no | sì | no | no |
 | Vedere spartiti per i propri strumenti | se partecipante | se partecipante | no | se partecipante | sì | sì, su tracce `PUBLIC` |
-| Vedere risposte nominative | sì | sì | no | no | no | no |
+| Vedere risposte nominative | sì | sì | no | nomi, senza identificativi né note | nomi, senza identificativi né note | solo la propria |
 | Modificare la propria disponibilità | secondo ruolo partecipante | secondo ruolo partecipante | no | sì | sì | sì su evento `PUBLIC` |
 | Gestire materiali | sì | sì | no | no | no | no |
 | Gestire preventivo e consuntivo | sì | sì | sì | no | no | no |
@@ -745,9 +745,9 @@ Utenti ed esterni vedono lo stesso elenco in sola lettura, con i soli spartiti p
 
 ### Disponibilità
 
-Admin e super admin vedono conteggi, soglia, scadenza e tabella nominativa già disponibile, con filtri per risposta. Gli altri utenti vedono soltanto la propria risposta e il proprio promemoria. Il tesoriere non vede le sezioni di disponibilità, indisponibilità e presenze.
+Admin e super admin vedono conteggi, soglia, scadenza e tabella nominativa già disponibile, con filtri per risposta. Gli utenti vedono la propria risposta, il proprio promemoria e i nomi di chi ha risposto e di chi era presente, senza identificativi né note delle presenze; gli esterni vedono soltanto la propria risposta, la propria presenza e il proprio promemoria. Il tesoriere non vede le sezioni di disponibilità, indisponibilità e presenze.
 
-L'archivista vede la propria risposta e conteggi aggregati necessari alla diagnostica spartiti; non riceve l'elenco nominativo dal nuovo endpoint.
+L'archivista vede la propria risposta e conteggi aggregati necessari alla diagnostica spartiti; non riceve l'elenco nominativo dal nuovo endpoint. Nel calendario riceve la stessa vista degli utenti: nomi di chi ha risposto e di chi era presente, senza identificativi, note, compenso e costi.
 
 ### Materiali
 
@@ -848,8 +848,8 @@ La dashboard valuta tutti gli eventi candidati con le stesse letture e la stessa
 
 ### Minimizzazione per ruolo
 
-- utenti ed esterni non ricevono nomi o risposte di altri partecipanti;
-- archivista riceve conteggi aggregati, non nominativi;
+- gli utenti ricevono nel calendario nome, cognome, data di risposta e orario d'arrivo degli altri partecipanti, senza identificativi né note delle presenze; gli esterni non ricevono nomi o risposte di altri partecipanti; per chi non gestisce il tenant il filtro `presentUserId` vale solo per sé (decisione del 2026-12-11);
+- archivista riceve dalla preparazione conteggi aggregati, non nominativi, e dal calendario la stessa vista degli utenti, senza compenso e costi (decisione del 2026-12-11);
 - tesoriere riceve soltanto dati evento minimi e dati economici;
 - importi, movimenti e controparti non compaiono nei DTO musicali o personali;
 - materiali amministrativi non sono esposti agli assegnatari salvo le normali informazioni della propria assegnazione;
@@ -965,7 +965,7 @@ Le disponibilità e le loro notifiche sono coperte dai test del calendario indic
 - soglia prima e dopo la scadenza;
 - risposte mancanti e indisponibilità;
 - copertura strumentale soltanto informativa;
-- nessun nominativo nei DTO archivista, utente o esterno.
+- nessun nominativo nei DTO della preparazione per archivista, utente o esterno.
 - aggiornamento della risposta esistente senza duplicati;
 - annullamento verso “nessuna risposta” per evento singolo e serie;
 - autorizzazione degli endpoint `PATCH .../availability/cancel` per vista amministrativa, interna ed esterna;
@@ -1117,9 +1117,8 @@ Il rollback non modifica eventi, tracce, spartiti, assegnazioni, presenze o movi
 
 ## Decisioni rinviate
 
-- convocazioni nominali e organico per parte;
-- copia del piano verso occorrenze future;
-- template riutilizzabili di programma e preparazione;
+- convocazioni nominali e organico per parte, progettati in [Convocazioni nominali e organico per parte](event-convocations-spec.md);
+- copia del piano verso occorrenze future e template riutilizzabili di programma e preparazione, progettati in [Copia della preparazione e modelli riutilizzabili](event-preparation-reuse-spec.md);
 - prenotazioni esclusive di stock libero;
 - pacchetto ZIP/PDF dell'evento;
 - logistica di trasporto, palco, divise e pernottamenti;
