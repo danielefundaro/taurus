@@ -1,6 +1,6 @@
 # Errori segnalati
 
-Segnalazioni del 2026-12-11 e, per l'errore 6, del 2026-12-12. Tutti e sei gli errori sono corretti e il 2026-12-12 le correzioni sono state provate nell'applicazione con esito positivo. Resta rinviato solo il processo separato per la conversione dei PDF (errore 4).
+Segnalazioni del 2026-11-20. Tutti e sei gli errori sono corretti e lo stesso giorno le correzioni sono state provate nell'applicazione con esito positivo. Resta rinviato solo il processo separato per la conversione dei PDF (errore 4).
 
 Per ogni errore il documento riporta:
 
@@ -10,7 +10,7 @@ Per ogni errore il documento riporta:
 - la correzione proposta;
 - i punti ancora aperti.
 
-Le cause vengono da una lettura del codice: nessun errore è stato riprodotto in un'istanza in esecuzione. Le correzioni sono verificate dai test automatici e, il 2026-12-12, provate dall'utente nell'applicazione.
+Le cause vengono da una lettura del codice: nessun errore è stato riprodotto in un'istanza in esecuzione. Le correzioni sono verificate dai test automatici e, il 2026-11-20, provate dall'utente nell'applicazione.
 
 Il report non è una specifica e non fa parte del catalogo `docs/features.json`. Percorsi abbreviati: `be/` = `taurus-be/src/main/java/com/fundaro/zodiac/taurus/`, `fe/` = `taurus-fe/src/app/`.
 
@@ -18,12 +18,12 @@ Il report non è una specifica e non fa parte del catalogo `docs/features.json`.
 
 | # | Errore | Moduli | Causa | Punti aperti | Stato |
 | ---: | --- | --- | --- | ---: | --- |
-| 1 | [Toast di errore sul conteggio delle notifiche](#1-toast-di-errore-sul-conteggio-delle-notifiche) | FE | Individuata | 0 | Corretto e provato il 2026-12-12 |
-| 2 | [Sfondo nero nel modale di manipolazione PDF](#2-sfondo-nero-nel-modale-di-manipolazione-pdf) | FE | Individuata | 0 | Corretto e provato il 2026-12-12 |
-| 3 | [Tema e colore primario persi dopo refresh o login](#3-tema-e-colore-primario-persi-dopo-refresh-o-login) | FE | Individuata | 0 | Corretto e provato il 2026-12-12 |
-| 4 | [Il caricamento di un PDF voluminoso blocca l'applicazione](#4-il-caricamento-di-un-pdf-voluminoso-blocca-lapplicazione) | FE, BE | Il log dei `byte[]` in `dev`, la più probabile | 0 | Corretto e provato il 2026-12-12; processo separato rinviato |
-| 5 | [Rotazione e ritaglio riuniscono le metà della pagina](#5-rotazione-e-ritaglio-riuniscono-le-metà-della-pagina) | BE, documentazione | Comportamento previsto dalla specifica | 0 | Corretto e provato il 2026-12-12 |
-| 6 | [Stato non tradotto nel dettaglio di tracce, album ed eventi](#6-stato-non-tradotto-nel-dettaglio-di-tracce-album-ed-eventi) | FE | Individuata | 0 | Corretto e provato il 2026-12-12 |
+| 1 | [Toast di errore sul conteggio delle notifiche](#1-toast-di-errore-sul-conteggio-delle-notifiche) | FE | Individuata | 0 | Corretto e provato il 2026-11-20 |
+| 2 | [Sfondo nero nel modale di manipolazione PDF](#2-sfondo-nero-nel-modale-di-manipolazione-pdf) | FE | Individuata | 0 | Corretto e provato il 2026-11-20 |
+| 3 | [Tema e colore primario persi dopo refresh o login](#3-tema-e-colore-primario-persi-dopo-refresh-o-login) | FE | Individuata | 0 | Corretto e provato il 2026-11-20 |
+| 4 | [Il caricamento di un PDF voluminoso blocca l'applicazione](#4-il-caricamento-di-un-pdf-voluminoso-blocca-lapplicazione) | FE, BE | Il log dei `byte[]` in `dev`, la più probabile | 0 | Corretto e provato il 2026-11-20; processo separato rinviato |
+| 5 | [Rotazione e ritaglio riuniscono le metà della pagina](#5-rotazione-e-ritaglio-riuniscono-le-metà-della-pagina) | BE, documentazione | Comportamento previsto dalla specifica | 0 | Corretto e provato il 2026-11-20 |
+| 6 | [Stato non tradotto nel dettaglio di tracce, album ed eventi](#6-stato-non-tradotto-nel-dettaglio-di-tracce-album-ed-eventi) | FE | Individuata | 0 | Corretto e provato il 2026-11-20 |
 
 ## 1. Toast di errore sul conteggio delle notifiche
 
@@ -31,7 +31,7 @@ Il report non è una specifica e non fa parte del catalogo `docs/features.json`.
 
 **Atteso.** Nessun toast: il conteggio è una lettura in background e il badge resta all'ultimo valore noto.
 
-**Decisioni del 2026-12-11.**
+**Decisioni del 2026-11-20.**
 
 - Il silenzio vale solo per le richieste delle notifiche, cioè per il conteggio dei non letti. Le altre letture in background non cambiano.
 - Aggiunta successiva dello stesso giorno: il silenzio vale anche per `GET /api/tenant-features/current`, la lettura delle funzionalità attive del tenant.
@@ -53,7 +53,7 @@ Il report non è una specifica e non fa parte del catalogo `docs/features.json`.
 - Il polling di `app.component.ts` è tolto. La dashboard ignora l'errore e lascia il badge all'ultimo valore.
 - `TenantFeatureService.refresh` imposta lo stesso token sulla lettura di `tenant-features/current`. La richiesta parte ogni minuto, al ritorno sulla finestra, all'apertura di menu, barra superiore, layout e profilo e dalla guardia delle pagine legate a una funzionalità. Tutti questi chiamanti ignorano già l'errore, e la guardia riporta alla home: le funzionalità restano quelle dell'ultima lettura riuscita. Non cambia la lettura delle capacità del tenant (`tenant-features/capabilities`).
 
-**Verifica.** Cinque casi in `fe/interceptor/http-interceptor.service.spec.ts`: errore 500 sul conteggio senza toast, 403 e 404 senza cambio di pagina, errore 500 sulle funzionalità del tenant senza toast, utente disattivato con toast e logout, rinnovo del token non riuscito con toast e logout. `fe/service/tenant-feature.service.spec.ts` verifica che la lettura delle funzionalità imposti il token. Provato dall'utente nell'applicazione il 2026-12-12.
+**Verifica.** Cinque casi in `fe/interceptor/http-interceptor.service.spec.ts`: errore 500 sul conteggio senza toast, 403 e 404 senza cambio di pagina, errore 500 sulle funzionalità del tenant senza toast, utente disattivato con toast e logout, rinnovo del token non riuscito con toast e logout. `fe/service/tenant-feature.service.spec.ts` verifica che la lettura delle funzionalità imposti il token. Provato dall'utente nell'applicazione il 2026-11-20.
 
 **Punti aperti.** Nessuno.
 
@@ -63,13 +63,13 @@ Il report non è una specifica e non fa parte del catalogo `docs/features.json`.
 
 **Atteso.** Un grigio chiaro, come nel modale «Modifica immagine».
 
-**Decisioni del 2026-12-11.** Con il tema scuro lo sfondo diventa il grigio scuro del tema.
+**Decisioni del 2026-11-20.** Con il tema scuro lo sfondo diventa il grigio scuro del tema.
 
 **Causa.** In `fe/dialogs/pdf-manipulator-dialog/pdf-manipulator-dialog.component.scss`, riga 174, `.crop-canvas-area` ha lo sfondo fisso `#111`. Il modale immagine usa invece il token del tema: `fe/dialogs/image-editor-dialog/image-editor-dialog.component.scss`, riga 66, `background: var(--p-content-hover-background)`.
 
 **Correzione.** `.crop-canvas-area` usa ora `var(--p-content-hover-background)`, come il modale immagine. Le zone di ritaglio sono disegnate sopra l'immagine della pagina, non sul fondo, quindi restano leggibili.
 
-**Verifica.** Nessun test automatico copre il colore. Provato dall'utente nell'applicazione il 2026-12-12; per la PR restano da allegare gli screenshot dei due temi.
+**Verifica.** Nessun test automatico copre il colore. Provato dall'utente nell'applicazione il 2026-11-20; per la PR restano da allegare gli screenshot dei due temi.
 
 **Punti aperti.** Nessuno.
 
@@ -79,7 +79,7 @@ Il report non è una specifica e non fa parte del catalogo `docs/features.json`.
 
 **Atteso.** La scelta resta finché l'utente non la cambia.
 
-**Decisioni del 2026-12-11.**
+**Decisioni del 2026-11-20.**
 
 - Tra copia locale e server prevale il server.
 - Come quelle salvate nel database, le preferenze locali sono distinte per utente e per tenant.
@@ -114,7 +114,7 @@ Inoltre le chiavi in `localStorage` (`darkTheme`, `primary`, …) non contenevan
   - creazione, una volta sola, delle preferenze mancanti;
   - nuovo invio di un valore cambiato durante il salvataggio.
 - `fe/service/local-storage.service.spec.ts` verifica le copie separate per utente e tenant, la chiave delle pagine pubbliche e le vecchie chiavi ignorate.
-- Provato dall'utente nell'applicazione il 2026-12-12.
+- Provato dall'utente nell'applicazione il 2026-11-20.
 
 **Punti aperti.** Nessuno.
 
@@ -127,7 +127,7 @@ Inoltre le chiavi in `localStorage` (`darkTheme`, `primary`, …) non contenevan
 
 **Atteso.** Il caricamento resta asincrono: l'applicazione è utilizzabile durante l'invio e durante l'elaborazione.
 
-**Decisioni del 2026-12-11.**
+**Decisioni del 2026-11-20.**
 
 - Il limite di 500 MB (`max-file-size`) resta invariato.
 - Anche la risoluzione di 300 DPI resta invariata.
@@ -148,7 +148,7 @@ Due osservazioni dalla lettura del codice:
 - **Nessun ciclo di rielaborazione.** Un messaggio rifiutato non torna in coda (`default-requeue-rejected: false`), e `UploadJobRecovery` chiude in `ERROR` i job fermi da più di 30 minuti, senza riaccodarli. L'elaborazione continua osservata è quindi un'unica conversione lunga.
 - **Due consumatori sulla coda dei caricamenti.** La coda `queue-upload-files` sembra avere due consumatori: `@RabbitListener` su `Receiver` e il `SimpleMessageListenerContainer` dichiarato in `be/config/RabbitMQConfig.java`, che inoltra allo stesso `Receiver.receive`. Due caricamenti ravvicinati vengono quindi convertiti in parallelo. Confermato dal codice e corretto: vedi la misura qui sotto.
 
-**Misura della conversione, 2026-12-11.** Per verificare l'ipotesi della memoria ho convertito un PDF sintetico con `Converter.pdfToImage` e il vero `ImageTransformationService`, fuori dall'applicazione. Il PDF pesa 40 MB, ha 30 pagine con un JPEG da 2480 × 3508 pixel ciascuna (300 DPI), e ogni pagina viene ruotata a sinistra e divisa «sinistra/destra», quindi produce 60 immagini. Non è il PDF della segnalazione.
+**Misura della conversione, 2026-11-20.** Per verificare l'ipotesi della memoria ho convertito un PDF sintetico con `Converter.pdfToImage` e il vero `ImageTransformationService`, fuori dall'applicazione. Il PDF pesa 40 MB, ha 30 pagine con un JPEG da 2480 × 3508 pixel ciascuna (300 DPI), e ogni pagina viene ruotata a sinistra e divisa «sinistra/destra», quindi produce 60 immagini. Non è il PDF della segnalazione.
 
 | Heap massimo | Codice | Durata | Raccolte del GC | Pause del GC in totale |
 | --- | --- | ---: | ---: | ---: |
@@ -161,7 +161,7 @@ Due osservazioni dalla lettura del codice:
 - PDFBox 3.0.8 tiene in cache, con riferimenti soft, ogni immagine del documento e i suoi pixel decodificati, finché il documento non si chiude (`DefaultResourceCache.put` e `PDImageXObject.cachedImage`, verificati nel bytecode). Senza quella cache le raccolte del GC si dimezzano e le pause calano di circa il 60 per cento; la durata cambia poco.
 - Il consumatore doppio è confermato dal codice: lo diceva anche un commento di `UploadJobPipelineIT`, che per fermare il consumo doveva fermare entrambi i container. Con due PDF caricati insieme, quindi, la conversione occupava due core.
 
-**Causa probabile: il log del profilo `dev`, 2026-12-11.** Segnalata dopo la misura, che girava senza Spring e non poteva vederla. In profilo `dev` è attivo `be/aop/logging/LoggingAspect.java`, e `com.fundaro.zodiac.taurus` è a DEBUG. All'uscita di ogni metodo di servizio, repository o risorsa REST l'aspetto passa il risultato a SLF4J, che scrive gli array elemento per elemento: un `byte[]` diventa `[37, 80, 68, 70, …]`, verificato con SLF4J 2.0.9. Gli argomenti invece passavano da `Arrays.toString`, che scrive solo `[B@…`.
+**Causa probabile: il log del profilo `dev`, 2026-11-20.** Segnalata dopo la misura, che girava senza Spring e non poteva vederla. In profilo `dev` è attivo `be/aop/logging/LoggingAspect.java`, e `com.fundaro.zodiac.taurus` è a DEBUG. All'uscita di ogni metodo di servizio, repository o risorsa REST l'aspetto passa il risultato a SLF4J, che scrive gli array elemento per elemento: un `byte[]` diventa `[37, 80, 68, 70, …]`, verificato con SLF4J 2.0.9. Gli argomenti invece passavano da `Arrays.toString`, che scrive solo `[B@…`.
 
 - `TenantStorageService.read` restituisce il contenuto di un file. Lo chiama `MediaServiceImpl.getContent`: il worker per il PDF caricato, l'API per ogni immagine delle parti mostrata nel dettaglio della traccia.
 - Per un PDF di 26 MB la riga di log supera i cento milioni di caratteri, da costruire in memoria e da scrivere sulla console.
@@ -189,7 +189,7 @@ Due osservazioni dalla lettura del codice:
 - Frontend: test dell'interceptor (nessuno spinner per una richiesta con `WITHOUT_LOADING`), di `TracksService` (token, avanzamento al 25 e al 100 per cento, job restituito) e del dettaglio della traccia (percentuale mostrata durante l'invio). Passano tutti i 1284 test Karma, la copertura resta sopra la baseline e la build di produzione riesce.
 - Backend: `RenderOnceResourceCacheTest`, i test di `Converter`, `Receiver` e `PdfProcessingService`, `RabbitMqBrokerIT` e `UploadJobPipelineIT`, con il nuovo caso `convertsOnePdfAtATime`: il broker vede un solo consumatore sulla coda. `LoggingAspectTest` verifica, su un appender di Logback, che un `byte[]` passato e restituito compaia come `byte[4]` e `byte[5]`.
 - `./mvnw verify` completo con `-Dtaurus.test.requireDocker=true`: 1406 test unitari e 317 d'integrazione passano, la soglia di copertura è rispettata.
-- Il 2026-12-12 il caricamento è stato riprovato nell'applicazione in profilo `dev`, dopo tutte le correzioni: ora funziona. Le correzioni sono state provate insieme, quindi la prova non distingue quale abbia sbloccato l'API; il log dei `byte[]` resta la causa più probabile.
+- Il 2026-11-20 il caricamento è stato riprovato nell'applicazione in profilo `dev`, dopo tutte le correzioni: ora funziona. Le correzioni sono state provate insieme, quindi la prova non distingue quale abbia sbloccato l'API; il log dei `byte[]` resta la causa più probabile.
 
 **Punti aperti.** Nessuno.
 
@@ -207,7 +207,7 @@ Due osservazioni dalla lettura del codice:
 
 **Atteso.** Ogni ritaglio diventa una pagina distinta.
 
-**Decisioni del 2026-12-11.**
+**Decisioni del 2026-11-20.**
 
 - Ogni ritaglio diventa un'immagine, cioè una pagina distinta.
 - Il riconoscimento dello strumento opera sulla singola immagine e smista le immagini per strumento: le immagini di strumenti diversi finiscono in parti diverse, una per strumento.
@@ -227,7 +227,7 @@ Rotazione e ritaglio sono applicati correttamente: le coordinate delle zone si r
 
 L'editor delle immagini di pagina si comporta già come deciso. Secondo [track-page-image-editing-spec.md](../track-page-image-editing-spec.md), criterio 6, lì «Salva immagine» crea un asset per ogni zona.
 
-**Correzione.** Fatta nel backend il 2026-12-11, con le specifiche aggiornate. Nessuna migrazione: le tracce già elaborate restano come sono.
+**Correzione.** Fatta nel backend il 2026-11-20, con le specifiche aggiornate. Nessuna migrazione: le tracce già elaborate restano come sono.
 
 - `Converter.pdfToImage` restituisce un elenco di immagini (`ConvertedImage`), una per zona nell'ordine delle zone, senza `combineVertically`. Vale anche per le annotazioni legacy con soli ritagli. Le pagine escluse non producono immagini. Ogni immagine porta la pagina di origine e la posizione sulla pagina della propria fascia sinistra (`PageArea`), riportata indietro attraverso le rotazioni di 90°; il raddrizzamento fine viene ignorato.
 - `PdfProcessingService.buildSheets` cerca lo strumento su ogni immagine, con o senza ritagli, in quest'ordine:
@@ -256,13 +256,13 @@ Costo del riconoscimento: le immagini da leggere passano da una per parte a una 
 - `UploadJobPipelineIT` passa con un PDF vero, su PostgreSQL e RabbitMQ in Docker.
 - `./mvnw verify` completo con `-Dtaurus.test.requireDocker=true`: 1403 test unitari e 316 d'integrazione passano, la soglia di copertura è rispettata.
 - Nel frontend passano i test del modale di manipolazione PDF.
-- Provato dall'utente nell'applicazione il 2026-12-12. La fascia alta resta al valore iniziale del 25 per cento: si può cambiare con `application.pdf-processing.ocr.top-band` se su altre scansioni il nome dello strumento sta più in basso.
+- Provato dall'utente nell'applicazione il 2026-11-20. La fascia alta resta al valore iniziale del 25 per cento: si può cambiare con `application.pdf-processing.ocr.top-band` se su altre scansioni il nome dello strumento sta più in basso.
 
 **Punti aperti.** Nessuno.
 
 ## 6. Stato non tradotto nel dettaglio di tracce, album ed eventi
 
-**Osservato.** Segnalato il 2026-12-12. Aprendo il dettaglio di una traccia, di un album o di un evento, il campo «Stato» mostra il codice grezzo, per esempio `DRAFT`, invece di «Bozza». Dopo aver scelto uno stato dall'elenco compare l'etichetta tradotta, fino al refresh successivo.
+**Osservato.** Segnalato il 2026-11-20. Aprendo il dettaglio di una traccia, di un album o di un evento, il campo «Stato» mostra il codice grezzo, per esempio `DRAFT`, invece di «Bozza». Dopo aver scelto uno stato dall'elenco compare l'etichetta tradotta, fino al refresh successivo.
 
 **Atteso.** Il campo mostra sempre l'etichetta tradotta, anche subito dopo il caricamento.
 
@@ -274,6 +274,6 @@ Costo del riconoscimento: le immagini da leggere passano da una per parte a una 
 
 - Nuovo test `fe/constants/state.enums.spec.ts`: con lo stato `DRAFT` letto dal modello il campo mostra «Bozza» prima di qualsiasi scelta. Una prova temporanea con il vecchio `p-autocomplete` ha mostrato `DRAFT`, confermando la causa; la prova non è stata conservata.
 - `npm run test:coverage`: 1285 test Karma passano e la copertura resta sopra la baseline. La build di produzione riesce.
-- Provato dall'utente nel browser il 2026-12-12.
+- Provato dall'utente nel browser il 2026-11-20.
 
 **Punti aperti.** Nessuno.

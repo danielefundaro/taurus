@@ -35,7 +35,7 @@ Il dialogo non salva direttamente immagini o modifiche. Restituisce una ricetta 
 | Analisi automatica | Non inclusa: l'editor PDF offre tutte le regolazioni manuali senza invocare l'analisi dei media persistiti                 |
 | Persistenza        | Le annotazioni vengono salvate nel job di upload e applicate asincronicamente                                              |
 
-**Modifica del 2026-12-11.** Fino a questa data le zone di una pagina venivano unite verticalmente in una sola immagine. Con due pagine affiancate, ruotate e divise «sinistra/destra», il risultato riuniva le due metà una sopra l'altra: da questa data ogni zona diventa una pagina distinta. Il riconoscimento dello strumento lavora su ogni immagine e le smista in parti, una per strumento, come descritto in [Riconoscimento del testo per gli strumenti](omr-text-recognition-spec.md#smistamento-per-immagine). Le tracce già elaborate restano come sono.
+**Modifica del 2026-11-20.** Fino a questa data le zone di una pagina venivano unite verticalmente in una sola immagine. Con due pagine affiancate, ruotate e divise «sinistra/destra», il risultato riuniva le due metà una sopra l'altra: da questa data ogni zona diventa una pagina distinta. Il riconoscimento dello strumento lavora su ogni immagine e le smista in parti, una per strumento, come descritto in [Riconoscimento del testo per gli strumenti](omr-text-recognition-spec.md#smistamento-per-immagine). Le tracce già elaborate restano come sono.
 
 ## Esperienza utente
 
@@ -234,7 +234,7 @@ Sono coperti:
 6. Reincludere almeno una pagina riabilita la conferma.
 7. Riaprire il dialogo conserva le annotazioni già definite.
 8. Le vecchie annotazioni con soli crop continuano a funzionare.
-9. Una pagina con crop multipli produce un'immagine per zona, nell'ordine delle zone: ogni immagine è una pagina distinta e viene smistata per strumento (modifica del 2026-12-11).
+9. Una pagina con crop multipli produce un'immagine per zona, nell'ordine delle zone: ogni immagine è una pagina distinta e viene smistata per strumento (modifica del 2026-11-20).
 10. Lo slider di raddrizzamento copre l'intervallo 0°–360° con passo di 0,1°; 360° è equivalente a 0° e le annotazioni negative precedenti vengono normalizzate.
 11. Una zona di ritaglio viene salvata al rilascio senza un pulsante di conferma, usa gli stessi colori e handle circolari dell'editor immagini e mantiene il trascinamento oltre i bordi.
 12. Test frontend e backend coprono esclusioni, applicazione massiva, interazioni di crop, slider e pipeline condivisa.

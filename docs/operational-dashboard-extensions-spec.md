@@ -348,7 +348,7 @@ Una voce `MEDIA_INVALID` potrà essere progettata quando esisterà una pagina di
 
 ## Decisioni
 
-Prese il 2026-12-12.
+Prese il 2026-11-20.
 
 | Aspetto | Decisione |
 | --- | --- |
