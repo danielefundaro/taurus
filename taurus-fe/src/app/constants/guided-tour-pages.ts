@@ -247,7 +247,11 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                 anchors: ['event.availability'],
                 icon: 'pi pi-users',
                 title: 'Chi ha risposto',
-                body: 'Chi ha risposto: disponibili e non disponibili, aggiornati a ogni risposta.',
+                body: variant(
+                    'La tua risposta, aggiornata a ogni modifica: le risposte degli altri partecipanti restano riservate.',
+                    [USER_EXTERNAL],
+                    'Chi ha risposto: disponibili e non disponibili, aggiornati a ogni risposta.'
+                ),
                 introducedIn: 2
             },
             {
