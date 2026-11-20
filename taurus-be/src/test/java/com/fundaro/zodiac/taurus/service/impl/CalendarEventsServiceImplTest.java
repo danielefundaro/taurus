@@ -1,17 +1,28 @@
 package com.fundaro.zodiac.taurus.service.impl;
 
 import com.fundaro.zodiac.taurus.domain.*;
+import com.fundaro.zodiac.taurus.domain.criteria.CalendarEventsCriteria;
 import com.fundaro.zodiac.taurus.rabbitmq.EventReminderProducer;
 import com.fundaro.zodiac.taurus.repository.CalendarEventsRepository;
 import com.fundaro.zodiac.taurus.repository.UsersRepository;
 import com.fundaro.zodiac.taurus.service.dto.CalendarEventsDTO;
+import com.fundaro.zodiac.taurus.service.dto.EventCostDTO;
 import com.fundaro.zodiac.taurus.service.dto.EventPresentUserDTO;
+import com.fundaro.zodiac.taurus.service.dto.EventUserEntryDTO;
 import com.fundaro.zodiac.taurus.service.mapper.CalendarEventsMapper;
 import com.fundaro.zodiac.taurus.web.rest.errors.RequestAlertException;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import tech.jhipster.service.filter.LongFilter;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -23,6 +34,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class CalendarEventsServiceImplTest {
 
@@ -205,6 +221,123 @@ class CalendarEventsServiceImplTest {
         assertThat(event.getCosts()).containsExactly(persistedCost);
         assertThat(result.getFee()).isNull();
         assertThat(result.getCosts()).isEmpty();
+    }
+
+    @Test
+    void givesTheArchivistTheMemberViewOfTheParticipants() {
+        Reading reading = reading(Optional.of(user()));
+
+        CalendarEventsDTO result = reading.service().findOne(2L, authentication("ROLE_ARCHIVIST")).orElseThrow();
+
+        assertThat(result.getFee()).isNull();
+        assertThat(result.getCosts()).isNull();
+        assertThat(result.getAvailableUsers()).extracting(EventUserEntryDTO::getName, EventUserEntryDTO::getIndex)
+            .containsExactly(Tuple.tuple("Anna", 4L), Tuple.tuple("Bruno", null));
+        assertThat(result.getUnavailableUsers()).extracting(EventUserEntryDTO::getIndex).containsOnlyNulls();
+        assertThat(result.getPresentUsers()).extracting(EventPresentUserDTO::getName, EventPresentUserDTO::getIndex, EventPresentUserDTO::getNote)
+            .containsExactly(Tuple.tuple("Anna", 4L, null), Tuple.tuple("Bruno", null, null));
+    }
+
+    @Test
+    void givesTheManagersTheWholeEvent() {
+        Reading reading = reading(Optional.of(user()));
+
+        CalendarEventsDTO result = reading.service().findOne(2L, authentication("ROLE_BOARD")).orElseThrow();
+
+        assertThat(result.getFee()).isEqualByComparingTo("350");
+        assertThat(result.getCosts()).hasSize(1);
+        assertThat(result.getAvailableUsers()).extracting(EventUserEntryDTO::getIndex).containsExactly(4L, 8L);
+        assertThat(result.getPresentUsers()).extracting(EventPresentUserDTO::getNote).containsOnly(NOTE);
+    }
+
+    @Test
+    void limitsTheFilterOnPresencesToTheCallerForWhoDoesNotManageTheCalendar() {
+        Reading reading = reading(Optional.of(user()));
+        CalendarEventsCriteria criteria = presentUser(8L);
+
+        Page<CalendarEventsDTO> result = reading.service().findEntitiesByCriteria(criteria, PageRequest.of(0, 20), authentication("ROLE_ARCHIVIST"));
+
+        assertThat(criteria.getPresentUserId().getEquals()).isEqualTo(4L);
+        assertThat(result.getContent()).singleElement().satisfies(dto -> assertThat(dto.getPresentUsers()).extracting(EventPresentUserDTO::getNote).containsOnlyNulls());
+    }
+
+    @Test
+    void findsNoPresencesForACallerWithoutAUserInTheTenant() {
+        Reading reading = reading(Optional.empty());
+
+        Page<CalendarEventsDTO> result = reading.service().findEntitiesByCriteria(presentUser(8L), PageRequest.of(0, 20), authentication("ROLE_ARCHIVIST"));
+
+        assertThat(result).isEmpty();
+        verify(reading.repository(), never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void keepsTheFilterOnPresencesOfTheManagers() {
+        Reading reading = reading(Optional.of(user()));
+        CalendarEventsCriteria criteria = presentUser(8L);
+
+        reading.service().findEntitiesByCriteria(criteria, PageRequest.of(0, 20), authentication("ROLE_ADMIN"));
+
+        assertThat(criteria.getPresentUserId().getEquals()).isEqualTo(8L);
+    }
+
+    private static final String NOTE = "Uscito prima per motivi personali";
+
+    private record Reading(CalendarEventsServiceImpl service, CalendarEventsRepository repository) {}
+
+    @SuppressWarnings("unchecked")
+    private static Reading reading(Optional<Users> caller) {
+        CalendarEvents event = event();
+        CalendarEventsRepository repository = mock(CalendarEventsRepository.class);
+        CalendarEventsMapper mapper = mock(CalendarEventsMapper.class);
+        UsersRepository usersRepository = mock(UsersRepository.class);
+        com.fundaro.zodiac.taurus.service.TenantFeatureService features = mock(com.fundaro.zodiac.taurus.service.TenantFeatureService.class);
+        when(repository.findByIdAndDeletedFalse(event.getId())).thenReturn(Optional.of(event));
+        when(repository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(event)));
+        when(mapper.toDto(event)).thenAnswer(invocation -> eventWithParticipants());
+        when(usersRepository.findByKeycloakIdAndDeletedFalse("user-1")).thenReturn(caller);
+        when(features.isEnabled(com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature.FINANCE)).thenReturn(true);
+        return new Reading(new CalendarEventsServiceImpl(repository, mapper, usersRepository, mock(EventReminderProducer.class), features), repository);
+    }
+
+    private static CalendarEventsCriteria presentUser(long userId) {
+        CalendarEventsCriteria criteria = new CalendarEventsCriteria();
+        LongFilter filter = new LongFilter();
+        filter.setEquals(userId);
+        criteria.setPresentUserId(filter);
+        return criteria;
+    }
+
+    private static CalendarEventsDTO eventWithParticipants() {
+        CalendarEventsDTO dto = new CalendarEventsDTO();
+        dto.setId(2L);
+        dto.setFee(new BigDecimal("350"));
+        dto.setCosts(List.of(new EventCostDTO()));
+        dto.setAvailableUsers(List.of(entry(4L, "Anna"), entry(8L, "Bruno")));
+        dto.setUnavailableUsers(List.of(entry(9L, "Carla")));
+        dto.setPresentUsers(List.of(presence(4L, "Anna"), presence(8L, "Bruno")));
+        return dto;
+    }
+
+    private static EventUserEntryDTO entry(long id, String name) {
+        EventUserEntryDTO entry = new EventUserEntryDTO();
+        entry.setIndex(id);
+        entry.setName(name);
+        return entry;
+    }
+
+    private static EventPresentUserDTO presence(long id, String name) {
+        EventPresentUserDTO presence = new EventPresentUserDTO();
+        presence.setIndex(id);
+        presence.setName(name);
+        presence.setNote(NOTE);
+        return presence;
+    }
+
+    private static AbstractAuthenticationToken authentication(String authority) {
+        Instant now = Instant.now();
+        Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user-1").issuedAt(now).expiresAt(now.plusSeconds(300)).build();
+        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority(authority)));
     }
 
     private static CalendarEventsServiceImpl service(CalendarEvents event, Users user, EventReminderProducer reminderProducer) {
