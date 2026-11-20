@@ -189,9 +189,8 @@
                     (ngModelChange)="isDirty = true" />
             </app-form-field>
             <app-form-field label="Stato" forId="state" *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD]">
-                <p-autocomplete inputId="state" [(ngModel)]="event.state" [suggestions]="autoFilteredStatesLabels"
-                    dropdown (completeMethod)="filterStates($event)" (ngModelChange)="isDirty = true" optionValue="code"
-                    optionLabel="name" />
+                <p-select inputId="state" class="w-full" [options]="states" optionLabel="name" optionValue="code"
+                    [(ngModel)]="event.state" (ngModelChange)="isDirty = true" />
             </app-form-field>
             <app-form-field label="Luogo" forId="location">
                 <input pInputText id="location" type="text" [(ngModel)]="event.location" [readonly]="!isAdmin"

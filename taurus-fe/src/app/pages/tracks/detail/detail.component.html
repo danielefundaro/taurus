@@ -63,15 +63,7 @@
                             <app-form-field label="Tempo" forId="tempo"><input pInputText id="tempo" type="text" [(ngModel)]="track.tempo" [readOnly]="isUser" (ngModelChange)="markDetailsDirty()" /></app-form-field>
                             <app-form-field label="Tonalità" forId="tone"><input pInputText id="tone" type="text" [(ngModel)]="track.tone" [readOnly]="isUser" (ngModelChange)="markDetailsDirty()" /></app-form-field>
                             <app-form-field label="Stato" forId="states" *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD, RolesEnum.ARCHIVIST]"
-                                ><p-autocomplete
-                                    inputId="states"
-                                    [(ngModel)]="track.state"
-                                    [suggestions]="autoFilteredStatesLabels"
-                                    dropdown
-                                    (completeMethod)="filterStates($event)"
-                                    (ngModelChange)="markDetailsDirty()"
-                                    optionValue="code"
-                                    optionLabel="name"
+                                ><p-select inputId="states" class="w-full" [options]="states" optionLabel="name" optionValue="code" [(ngModel)]="track.state" (ngModelChange)="markDetailsDirty()"
                             /></app-form-field>
                             <app-form-field class="md:col-span-2" label="Tipo" forId="type"><app-type-handler [types]="track.type" (typesChange)="onTypeChange($event)" [readOnly]="isUser" /></app-form-field>
                             <app-form-field class="md:col-span-2 lg:col-span-3" label="Descrizione" forId="description">

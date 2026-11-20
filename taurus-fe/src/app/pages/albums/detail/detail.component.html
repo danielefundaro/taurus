@@ -30,9 +30,8 @@
             </app-form-field>
             <app-form-field label="Stato" forId="states"
                 *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD, RolesEnum.ARCHIVIST]">
-                <p-autocomplete inputId="states" [(ngModel)]="album!.state" [suggestions]="autoFilteredStatesLabels"
-                    dropdown (completeMethod)="filterStates($event)" (ngModelChange)="isDirty = true" optionValue="code"
-                    optionLabel="name" />
+                <p-select inputId="states" class="w-full" [options]="states" optionLabel="name" optionValue="code"
+                    [(ngModel)]="album!.state" (ngModelChange)="isDirty = true" />
             </app-form-field>
             <app-form-field class="md:col-span-2 lg:col-span-3" label="Descrizione" forId="description">
                 <textarea pTextarea id="description" rows="4" [(ngModel)]="album!.description"

@@ -1,7 +1,6 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { DialogService } from 'primeng/dynamicdialog';
 import { FileUpload } from 'primeng/fileupload';
 import { ProgressBarModule } from 'primeng/progressbar';
@@ -34,7 +33,8 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
     @ViewChild('fu') private fileUpload?: FileUpload;
 
     protected track: Tracks = new Tracks();
-    protected autoFilteredStatesLabels: StateLabel[];
+    /** The states an item can take: a fixed list, chosen from a select. */
+    protected readonly states: StateLabel[] = StateLabelsMap;
     protected RolesEnum: typeof RoleEnums = RoleEnums;
     protected readonly StateEnum: typeof StateEnums = StateEnums;
     protected readonly previewTooltip = "Aggiungi almeno una parte per abilitare l'anteprima";
@@ -82,7 +82,6 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
     ) {
         super();
         this.instruments = [];
-        this.autoFilteredStatesLabels = StateLabelsMap;
     }
 
     ngOnInit() {
@@ -377,10 +376,6 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
 
     protected preview(): void {
         this.printerService.preview(this.track);
-    }
-
-    protected filterStates(event: AutoCompleteCompleteEvent) {
-        this.autoFilteredStatesLabels = StateLabelsMap.filter((state) => (state.name.toLowerCase().includes(event.query.toLowerCase()) ? state : null)).filter((state) => state !== null) as StateLabel[];
     }
 
     protected trackStream(): string {
