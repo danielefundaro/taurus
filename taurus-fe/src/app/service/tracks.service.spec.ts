@@ -68,4 +68,16 @@ describe('TracksService image editing', () => {
         expect(request.request.body).toEqual(recipe);
         request.flush({});
     });
+
+    it('archives a failed upload of the track with an empty command', () => {
+        let done = false;
+        service.dismissUploadJob(4, 9).subscribe(() => (done = true));
+
+        const request = http.expectOne(`${environment.baseUrl}/tracks/4/upload-jobs/9/dismiss`);
+        expect(request.request.method).toBe('POST');
+        expect(request.request.body).toEqual({});
+        request.flush(null, { status: 204, statusText: 'No Content' });
+
+        expect(done).toBeTrue();
+    });
 });

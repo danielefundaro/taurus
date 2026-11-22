@@ -54,6 +54,15 @@ describe('FinanceService', () => {
         expect(request.request.params.get('to')).toBe('2026-12-31');
         expect(request.request.params.get('status')).toBe('PARTIALLY_SETTLED');
         expect(request.request.params.get('query')).toBe('natale');
+        expect(request.request.params.has('attention')).toBeFalse();
+        request.flush({ content: [], totalElements: 0 });
+    });
+
+    it('asks the events tab for the events to settle opened from the dashboard', () => {
+        service.getEvents({ attention: 'open-positions' }).subscribe();
+
+        const request = http.expectOne((candidate) => candidate.url === `${environment.baseUrl}/finance/events`);
+        expect(request.request.params.get('attention')).toBe('open-positions');
         request.flush({ content: [], totalElements: 0 });
     });
 

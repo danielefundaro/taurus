@@ -161,6 +161,31 @@ describe('Track DetailComponent', () => {
         expect(component['isPendingUpload']({ id: 1, name: 'a.pdf', trackId: 8, status: 'DONE' })).toBeFalse();
     });
 
+    it('archives a failed upload only after the confirmation and drops it from the list', () => {
+        const tracksService = jasmine.createSpyObj('TracksService', ['dismissUploadJob']);
+        tracksService.dismissUploadJob.and.returnValue(of(undefined));
+        const toastService = jasmine.createSpyObj('ToastService', ['success']);
+        const confirmService = jasmine.createSpyObj('ConfirmService', ['confirmDestructive']);
+        const component = new DetailComponent(tracksService, null!, null!, null!, toastService, null!, null!, confirmService, null!, tenantFeatures, telemetry());
+        const failed: TrackUploadJob = { id: 9, name: 'b.pdf', trackId: 8, status: 'ERROR' };
+        const done: TrackUploadJob = { id: 4, name: 'a.pdf', trackId: 8, status: 'DONE' };
+        component['track'] = { id: 8, name: 'Marcia' } as Tracks;
+        component['uploadJobs'] = [done, failed];
+
+        component['dismissUpload'](failed);
+
+        expect(tracksService.dismissUploadJob).not.toHaveBeenCalled();
+        const request = confirmService.confirmDestructive.calls.mostRecent().args[0];
+        expect(request.actionLabel).toBe('Archivia');
+        expect(request.consequence).toContain('Il PDF caricato non viene eliminato');
+
+        request.accept();
+
+        expect(tracksService.dismissUploadJob).toHaveBeenCalledOnceWith(8, 9);
+        expect(component['uploadJobs']).toEqual([done]);
+        expect(toastService.success).toHaveBeenCalledTimes(1);
+    });
+
     it('summarizes how the parts of a finished job were matched with the instruments', () => {
         const component = new DetailComponent(null!, null!, null!, null!, null!, null!, null!, null!, null!, tenantFeatures, telemetry());
         const job = { id: 1, name: 'a.pdf', trackId: 8, status: 'DONE' as const, partsWithInstruments: 1, partsWithSuggestions: 2, partsWithoutInstruments: 0 };

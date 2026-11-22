@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DialogService } from 'primeng/dynamicdialog';
 import { of } from 'rxjs';
 import {
@@ -227,6 +227,44 @@ describe('FinanceComponent', () => {
         expect(component['payoutRoute']).toEqual({ view: undefined, eventId: 70, userId: undefined });
         // «event» names the shares, not the budget: the dialog of the budget stays closed.
         expect(financeService.getEvent).not.toHaveBeenCalled();
+    });
+
+    it('opens the events to settle named by the dashboard and clears that filter on request', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+            useValue: { snapshot: { queryParamMap: new Map([['tab', 'events'], ['attention', 'open-positions']]) } }
+        });
+        const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+        router.navigate.and.resolveTo(true);
+        TestBed.overrideProvider(Router, { useValue: router });
+        const { component, financeService } = create();
+
+        component.ngOnInit();
+        component['onEventLazyLoad']({ first: 0, rows: 12 });
+
+        expect(component['activeTab']).toBe('events');
+        expect(financeService.getEvents.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ attention: 'open-positions' }));
+
+        component['clearEventAttention']();
+
+        expect(component['eventAttention']).toBeUndefined();
+        expect(router.navigate).toHaveBeenCalledOnceWith(
+            [],
+            jasmine.objectContaining({ queryParams: { attention: null }, queryParamsHandling: 'merge', replaceUrl: true })
+        );
+        expect(financeService.getEvents.calls.mostRecent().args[0]?.attention).toBeUndefined();
+    });
+
+    it('ignores an attention of the events it does not know', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+            useValue: { snapshot: { queryParamMap: new Map([['tab', 'events'], ['attention', 'something-else']]) } }
+        });
+        const { component, financeService } = create();
+
+        component.ngOnInit();
+        component['onEventLazyLoad']({ first: 0, rows: 12 });
+
+        expect(component['eventAttention']).toBeUndefined();
+        expect(financeService.getEvents.calls.mostRecent().args[0]?.attention).toBeUndefined();
     });
 
     it('passes the member and the view of the shares named by the link', () => {

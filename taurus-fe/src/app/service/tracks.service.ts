@@ -58,6 +58,11 @@ export class TracksService extends CommonOpenSearchService<Tracks, TracksCriteri
         return this.http.post<TrackUploadJob>(`${this.baseUrl}/${this.resourceName()}/${trackId}/upload-jobs/${jobId}/retry`, {});
     }
 
+    /** Archivia un caricamento non riuscito: esce dalla scheda del brano e dalla dashboard, il PDF caricato resta. */
+    public dismissUploadJob(trackId: number, jobId: number): Observable<void> {
+        return this.http.post<void>(`${this.baseUrl}/${this.resourceName()}/${trackId}/upload-jobs/${jobId}/dismiss`, {});
+    }
+
     /** The open names of the instruments to add, grouped by name, with the parts that report them. */
     public getInstrumentSuggestions(trackId: number): Observable<InstrumentSuggestions> {
         return this.http.get<InstrumentSuggestions>(`${this.baseUrl}/tracks/${trackId}/instrument-suggestions`);

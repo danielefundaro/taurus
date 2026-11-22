@@ -171,4 +171,17 @@ describe('OperationsWidgetComponent', () => {
 
         expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/inventory?view=mine');
     });
+
+    it('opens the filtered page of every extension row and refuses the target of another row', () => {
+        spyOn(console, 'warn');
+        const rows: Pick<OperationalItem, 'type' | 'domain' | 'targetPath'>[] = [
+            { type: 'FINANCE_EVENTS_OPEN', domain: 'FINANCE', targetPath: '/finance?tab=events&attention=open-positions' },
+            { type: 'INVENTORY_ERASURES_PENDING', domain: 'INVENTORY', targetPath: '/inventory?attention=erasure-requests' },
+            { type: 'CATALOGUE_UPLOADS_FAILED', domain: 'CATALOGUE', targetPath: '/tracks?attention=upload-failed' }
+        ];
+        for (const row of rows) component['navigate']({ ...item, ...row, key: row.type });
+        component['navigate']({ ...item, key: 'CATALOGUE_UPLOADS_FAILED', type: 'CATALOGUE_UPLOADS_FAILED', domain: 'CATALOGUE', targetPath: '/finance?tab=events&attention=open-positions' });
+
+        expect(router.navigateByUrl.calls.allArgs()).toEqual(rows.map((row) => [row.targetPath]));
+    });
 });

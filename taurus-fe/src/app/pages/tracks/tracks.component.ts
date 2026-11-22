@@ -1,5 +1,5 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { SelectItem } from 'primeng/api';
 import { DialogService } from 'primeng/dynamicdialog';
 import { delay, finalize, first, forkJoin } from 'rxjs';
@@ -7,9 +7,9 @@ import { RoleEnums, StateEnums } from '../../constants';
 import { AddFilesDialogComponent } from '../../dialogs/add-files-dialog/add-files-dialog.component';
 import { AddTracksDialogComponent } from '../../dialogs/add-tracks-dialog/add-tracks-dialog.component';
 import { ImportsModule } from '../../imports';
-import { Page, TrackUploadJob, Tracks, TracksCriteria } from '../../module';
-import { StringFilter } from '../../module/criteria/filter';
-import { ConfirmService, ListLayout, ListLayoutService, PrinterService, ToastService, TracksService } from '../../service';
+import { DashboardTrackAttention, Page, TrackUploadJob, Tracks, TracksCriteria } from '../../module';
+import { LongFilter, StringFilter } from '../../module/criteria/filter';
+import { ConfirmService, ListLayout, ListLayoutService, OperationalDashboardService, PrinterService, ToastService, TracksService } from '../../service';
 import { ListPageBase } from '../_shared/list-page.base';
 
 @Component({
@@ -27,6 +27,10 @@ export class TracksComponent extends ListPageBase implements OnInit {
     protected selectedTracks: Tracks[] = [];
     protected readonly RolesEnum: typeof RoleEnums = RoleEnums;
     protected readonly StateEnum: typeof StateEnums = StateEnums;
+    /** Aperto dalla riga dei caricamenti non riusciti: l'elenco mostra solo i brani che la riga conta. */
+    protected attention?: DashboardTrackAttention;
+    /** I brani della riga, dal fallimento più recente: si paginano qui per conservarne l'ordine. */
+    private attentionTrackIds?: number[];
 
     constructor(
         private readonly tracksService: TracksService,
@@ -35,7 +39,9 @@ export class TracksComponent extends ListPageBase implements OnInit {
         private readonly dialogService: DialogService,
         private readonly confirmService: ConfirmService,
         private readonly listLayoutService: ListLayoutService,
-        private readonly router: Router
+        private readonly router: Router,
+        private readonly route: ActivatedRoute,
+        private readonly operationalDashboardService: OperationalDashboardService
     ) {
         super();
         this.tracks = [];
@@ -43,6 +49,7 @@ export class TracksComponent extends ListPageBase implements OnInit {
 
     ngOnInit() {
         this.initializeListState('tracks');
+        if (this.route.snapshot.queryParamMap.get('attention') === 'upload-failed') this.attention = 'upload-failed';
         this.sortOptions = [
             { label: 'Nome A-Z', value: 'name' },
             { label: 'Nome Z-A', value: '!name' }
@@ -178,7 +185,21 @@ export class TracksComponent extends ListPageBase implements OnInit {
         });
     }
 
+    /** Toglie il filtro della dashboard e torna all'elenco completo, con la ricerca invariata. */
+    protected clearAttention(): void {
+        this.attention = undefined;
+        this.attentionTrackIds = undefined;
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { attention: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        this.dataViewLazyLoadEvent = { ...this.dataViewLazyLoadEvent, first: 0 };
+        this.loadElements(this.searchTerm);
+    }
+
     protected loadElements(search?: string): void {
+        if (this.attention) {
+            // La pagina si legge ora: onLazyLoad riporta l'evento ai valori iniziali appena questo metodo ritorna.
+            this.loadAttentionTracks(this.attention, search, this.pageIndex, this.pageSize);
+            return;
+        }
         this.loading = true;
         this.selectedTracks = [];
         const tracksCriteria: TracksCriteria = new TracksCriteria();
@@ -201,6 +222,60 @@ export class TracksComponent extends ListPageBase implements OnInit {
                 next: (value: Page<Tracks>) => {
                     this.tracks = value.content;
                     this.totalRecords = value.totalElements;
+                }
+            });
+    }
+
+    /**
+     * I brani della riga dei caricamenti non riusciti, nell'ordine della riga: dal fallimento più recente. Sono pochi,
+     * quindi si leggono in una richiesta e si paginano qui; la ricerca per nome resta del server.
+     */
+    private loadAttentionTracks(attention: DashboardTrackAttention, search: string | undefined, pageIndex: number, pageSize: number): void {
+        if (!this.attentionTrackIds) {
+            this.loading = true;
+            // Niente finalize qui: la lettura dei brani che segue tiene acceso l'indicatore fino alla fine.
+            this.operationalDashboardService
+                .getAttentionTracks(attention)
+                .pipe(first())
+                .subscribe({
+                    next: (ids) => {
+                        this.attentionTrackIds = ids;
+                        this.loadAttentionTracks(attention, search, pageIndex, pageSize);
+                    },
+                    error: () => (this.loading = false)
+                });
+            return;
+        }
+        this.selectedTracks = [];
+        const ids = this.attentionTrackIds;
+        if (ids.length === 0) {
+            // Un filtro "in" vuoto non filtra: senza brani da mostrare non si interroga il server.
+            this.tracks = [];
+            this.totalRecords = 0;
+            this.loading = false;
+            return;
+        }
+        this.loading = true;
+        const tracksCriteria = new TracksCriteria();
+        tracksCriteria.page = 0;
+        tracksCriteria.size = ids.length;
+        tracksCriteria.id = new LongFilter();
+        tracksCriteria.id.in = ids;
+        if (search) {
+            tracksCriteria.name = new StringFilter();
+            tracksCriteria.name.contains = search;
+        }
+        this.tracksService
+            .getAll(tracksCriteria)
+            .pipe(
+                first(),
+                finalize(() => (this.loading = false))
+            )
+            .subscribe({
+                next: (value: Page<Tracks>) => {
+                    const ordered = [...value.content].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+                    this.totalRecords = ordered.length;
+                    this.tracks = ordered.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
                 }
             });
     }

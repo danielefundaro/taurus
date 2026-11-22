@@ -6,6 +6,7 @@ import {
     AccountingYear,
     AccountingYearSummary,
     EventEconomicStatus,
+    FinanceEventsAttention,
     FinancialAccount,
     FinancialAccountStatement,
     FinancialAttachment,
@@ -151,13 +152,22 @@ export class FinanceService {
     }
 
     getEvents(
-        options: { page?: number; size?: number; sort?: string; from?: string; to?: string; status?: EventEconomicStatus; query?: string } = {}
+        options: {
+            page?: number;
+            size?: number;
+            sort?: string;
+            from?: string;
+            to?: string;
+            status?: EventEconomicStatus;
+            query?: string;
+            attention?: FinanceEventsAttention;
+        } = {}
     ): Observable<Page<FinancialEventSummary>> {
         let params = new HttpParams()
             .set('page', options.page ?? 0)
             .set('size', options.size ?? 20)
             .set('sort', options.sort ?? 'startDate,desc');
-        (['from', 'to', 'status', 'query'] as const).forEach((key) => {
+        (['from', 'to', 'status', 'query', 'attention'] as const).forEach((key) => {
             const value = options[key];
             if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value));
         });

@@ -31,8 +31,16 @@
             " />
     }
 
+    @if (erasureAttention && erasureRequestsLoaded && erasureRequests.length === 0) {
+    <app-inline-alert class="block mb-4" severity="success" heading="Nessuna cancellazione in attesa"
+        detail="Le richieste di cancellazione sono state completate." />
+    }
+
     @if (isAdmin && !personalView && erasureRequests.length > 0) {
-    <div class="card flex flex-col gap-4" appTourAnchor="inventory.erasures">
+    <div #erasurePanel id="erasure-requests" class="card flex flex-col gap-4" appTourAnchor="inventory.erasures"
+        tabindex="-1" role="region" aria-label="Cancellazioni GDPR in attesa di riconsegna"
+        [class.outline-2]="erasureAttention" [class.outline-primary]="erasureAttention"
+        [class.outline-offset-2]="erasureAttention">
         <app-inline-alert severity="warn" heading="Cancellazioni GDPR in attesa di riconsegna"
             detail="La cancellazione può essere completata solo dopo la riconsegna di tutto il materiale." />
         <p-table [value]="erasureRequests">
