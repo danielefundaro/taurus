@@ -610,7 +610,7 @@ L'upload deve fallire atomicamente: un file non valido non deve lasciare metadat
 
 ### Eventi economici
 
-- `GET /api/finance/events`, paginato e ordinabile, su tutti gli eventi non eliminati, filtrabile per periodo (`from`, `to`), stato economico (`status`) e nome (`query`). Lo stato economico è calcolato dai movimenti e non è una colonna: periodo, testo e stato si applicano quindi in memoria sull'elenco degli eventi, che per un'associazione resta dell'ordine delle centinaia;
+- `GET /api/finance/events`, paginato e ordinabile, su tutti gli eventi non eliminati, filtrabile per periodo (`from`, `to`), stato economico (`status`) e nome (`query`). Lo stato economico è calcolato dai movimenti e non è una colonna: periodo, testo e stato si applicano quindi in memoria sull'elenco degli eventi, che per un'associazione resta dell'ordine delle centinaia. Con `attention=open-positions` restituisce soltanto gli eventi della voce «Eventi con importi da saldare» della [dashboard operativa](operational-dashboard-extensions-spec.md#economia-degli-eventi-finance_events_open) per chi chiama; un altro valore risponde `400 dashboard.attention.invalid`;
 - `GET /api/finance/events/{id}`, riepilogo economico con l'elenco dei movimenti;
 - `GET /api/finance/events/{id}/statement`, preventivo, consuntivo e scostamenti dell'evento;
 - `PATCH /api/finance/events/{id}/budget`, modifica soltanto compenso e costi previsti;

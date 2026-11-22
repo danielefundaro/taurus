@@ -735,7 +735,7 @@ Non si usano lock pessimisti per costruire la dashboard. Le operazioni di domini
 Obiettivi iniziali su ambiente di staging con un tenant realistico:
 
 - `p95` inferiore a 500 ms;
-- massimo 12 query aggregate per richiesta completa con la preparazione evento spenta, più al più 8 query fisse quando è attiva, qualunque sia il numero di eventi;
+- massimo 15 query aggregate per richiesta completa con la preparazione evento spenta, più al più 8 query fisse quando è attiva, qualunque sia il numero di eventi. Il limite era 12 prima delle [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni), che aggiungono una query ciascuna;
 - nessun caricamento N+1;
 - risposta inferiore a 32 kB;
 - nessun accesso a file binari o OpenSearch per costruire le attivita;
@@ -753,6 +753,8 @@ Se un provider supera stabilmente 200 ms, deve essere ottimizzato o reso facolta
 | `p95` del provider più lento | sotto 200 ms | 48-79 ms (Calendario o Inventario) |
 | Query per richiesta | al massimo 12 | 11 |
 | Dimensione della risposta | sotto 32 kB | circa 2,4 kB |
+
+Con le [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni) il limite sale a 15 query e il dataset aggiunge compensi previsti, richieste di cancellazione e 5.000 job di caricamento. Al 2026-11-20, in una esecuzione: 14 query, `p95` di 178 ms, provider più lento (Inventario) a 25 ms, risposta di circa 3,5 kB.
 
 Con la preparazione evento attiva `EventPreparationIT` misura la stessa richiesta di un amministratore: le query passano da 11 a 19, cioè 8 della preparazione, le stesse con 2 o con 15 eventi candidati.
 
@@ -964,7 +966,7 @@ Il contratto per tipo e dominio permette di aggiungere in seguito:
 
 Queste evoluzioni devono continuare a derivare dal dominio autorevole e non introdurre una tabella generica di task.
 
-Eventi da saldare, richieste GDPR e caricamenti di spartiti sono progettati in [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md), che per ora esclude i media.
+Eventi da saldare, richieste GDPR e caricamenti di spartiti sono realizzati in [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md), con il dominio `CATALOGUE`; i media restano esclusi.
 
 ## Requisiti aperti
 
