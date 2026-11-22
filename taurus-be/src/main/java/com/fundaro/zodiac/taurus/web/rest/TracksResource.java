@@ -73,4 +73,15 @@ public class TracksResource extends CommonOpenSearchResource<Tracks, TracksDTO, 
     ) {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(getService().retryUploadJob(id, jobId, abstractAuthenticationToken));
     }
+
+    /** Archives a failed upload: reserved to the catalogue managers by {@code SecurityConfiguration}, like the retry. */
+    @PostMapping("/{id}/upload-jobs/{jobId}/dismiss")
+    public ResponseEntity<Void> dismissUploadJob(
+        @PathVariable("id") Long id,
+        @PathVariable("jobId") Long jobId,
+        AbstractAuthenticationToken abstractAuthenticationToken
+    ) {
+        getService().dismissUploadJob(id, jobId, abstractAuthenticationToken);
+        return ResponseEntity.noContent().build();
+    }
 }

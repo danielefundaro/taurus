@@ -618,6 +618,7 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'track.queue.failed': "Impossibile avviare l'elaborazione del file: riprovare",
     'track.upload.notFound': 'Elaborazione non trovata',
     'track.upload.notRetryable': "Si ripete soltanto un'elaborazione non riuscita",
+    'track.upload.notDismissible': "Si archivia soltanto un'elaborazione non riuscita",
     'track.upload.versionConflict': "L'elaborazione è cambiata nel frattempo: ricaricare la pagina",
     'track.upload.mediaRequired': 'Indicare il file da elaborare',
     'track.upload.mediaNotFound': 'File da elaborare non trovato',

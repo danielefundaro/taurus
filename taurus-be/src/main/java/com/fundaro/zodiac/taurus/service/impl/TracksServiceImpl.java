@@ -278,6 +278,36 @@ public class TracksServiceImpl extends CommonOpenSearchServiceImpl<Tracks, Track
         return queueUploadFilesService.findOne(jobId, token).orElseThrow();
     }
 
+    @Override
+    public void dismissUploadJob(Long id, Long jobId, AbstractAuthenticationToken token) {
+        if (findOne(id, token).isEmpty()) {
+            throw new RequestAlertException(HttpStatus.NOT_FOUND, "Entity not found", getEntityName(), "id.notFound");
+        }
+        QueueUploadFilesDTO job = queueUploadFilesService.findOne(jobId, token)
+            .filter(value -> id.equals(value.getTrackId()))
+            .orElseThrow(() -> new RequestAlertException(HttpStatus.NOT_FOUND, "Upload job not found", getEntityName(), "track.upload.notFound"));
+        String author = abbreviatedAuthor(token);
+        if (job.getStatus() != UploadFileStatusEnum.ERROR) {
+            uploadJobMetrics.recordFailure(UploadJobMetrics.FailureReason.NOT_DISMISSIBLE);
+            getLogger().info("Upload job dismissal refused: track={} job={} outcome=NOT_DISMISSIBLE author={}", id, jobId, author);
+            throw new RequestAlertException(HttpStatus.CONFLICT, "Only failed upload jobs can be dismissed", getEntityName(), "track.upload.notDismissible");
+        }
+        if (!queueUploadFilesService.archiveFailed(jobId, token)) {
+            uploadJobMetrics.recordFailure(UploadJobMetrics.FailureReason.STATE_CHANGED);
+            getLogger().info("Upload job dismissal refused: track={} job={} outcome=STATE_CHANGED author={}", id, jobId, author);
+            throw new RequestAlertException(HttpStatus.CONFLICT, "Upload job state changed", getEntityName(), "track.upload.versionConflict");
+        }
+        uploadJobMetrics.record(UploadJobMetrics.Operation.DISMISSED);
+        getLogger().info("Upload job dismissed: track={} job={} outcome=DISMISSED author={}", id, jobId, author);
+    }
+
+    /** The first characters of the author's identifier: enough to correlate the log with the audit columns. */
+    private static String abbreviatedAuthor(AbstractAuthenticationToken token) {
+        String subject = SecurityUtils.getUserIdFromAuthentication(token);
+        if (subject == null || subject.isBlank()) return "-";
+        return subject.length() <= 8 ? subject : subject.substring(0, 8);
+    }
+
     private void sendAfterCommit(Long jobId, byte[] message, AbstractAuthenticationToken token) {
         if (
             !TransactionSynchronizationManager.isActualTransactionActive() ||

@@ -11,6 +11,7 @@ import com.fundaro.zodiac.taurus.repository.finance.*;
 import com.fundaro.zodiac.taurus.service.MediaService;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.AccountRequest;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.MovementRequest;
+import com.fundaro.zodiac.taurus.service.finance.EventOpenPositions;
 import com.fundaro.zodiac.taurus.service.finance.FinanceMetrics;
 import com.fundaro.zodiac.taurus.service.impl.FinanceNoticeDataService.MovementNotice;
 import com.fundaro.zodiac.taurus.service.impl.FinanceNoticeDataService.NamedNotice;
@@ -24,6 +25,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
@@ -612,6 +616,53 @@ class FinanceServiceTest {
         assertThat(lines.get(1).received()).isEqualByComparingTo("60.00");
     }
 
+    @Test
+    void theEventsTabFromTheDashboardShowsOnlyTheEventsOfTheRow() {
+        FinanceService target = plainService();
+        EventOpenPositions positions = org.mockito.Mockito.mock(EventOpenPositions.class);
+        when(positions.findNow(any())).thenReturn(List.of(
+            new EventOpenPositions.Position(101L, "Concerto", Instant.parse("2026-10-01T20:00:00Z"), new BigDecimal("10"), BigDecimal.ZERO)
+        ));
+        target.setEventOpenPositions(positions);
+        when(eventRepository.findAll()).thenReturn(List.of(
+            event(100L, "Prova", LocalDate.of(2026, 9, 1), "0", false),
+            event(101L, "Concerto", LocalDate.of(2026, 10, 1), "10.00", false)
+        ));
+        JwtAuthenticationToken treasurer = authentication("ROLE_TREASURER");
+
+        var page = target.findEvents(null, null, null, null, "open-positions", PageRequest.of(0, 10), treasurer);
+
+        assertThat(page.getContent()).extracting(summary -> summary.eventId()).containsExactly(101L);
+        verify(positions).findNow(java.util.Set.of("ROLE_TREASURER"));
+    }
+
+    @Test
+    void theEventsTabRefusesAnUnknownAttention() {
+        FinanceService target = plainService();
+        target.setEventOpenPositions(org.mockito.Mockito.mock(EventOpenPositions.class));
+
+        assertThatThrownBy(() -> target.findEvents(null, null, null, null, "upload-failed", PageRequest.of(0, 10), authentication()))
+            .isInstanceOf(RequestAlertException.class)
+            .satisfies(error -> {
+                assertThat(((RequestAlertException) error).getErrorKey()).isEqualTo("dashboard.attention.invalid");
+                assertThat(((RequestAlertException) error).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            });
+    }
+
+    private FinanceService plainService() {
+        return new FinanceService(
+            yearRepository,
+            accountRepository,
+            categoryRepository,
+            movementRepository,
+            attachmentRepository,
+            eventRepository,
+            mediaRepository,
+            mediaService,
+            new FinanceMetrics(new SimpleMeterRegistry())
+        );
+    }
+
     private static CalendarEvents event(Long id, String name, LocalDate start, String fee, boolean deleted) {
         CalendarEvents event = new CalendarEvents();
         event.setId(id);
@@ -620,6 +671,13 @@ class FinanceServiceTest {
         event.setFee(new BigDecimal(fee));
         event.setDeleted(deleted);
         return event;
+    }
+
+    private static JwtAuthenticationToken authentication(String authority) {
+        Instant now = Instant.now();
+        Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user-1").claim("tenant", "tenant-a")
+            .issuedAt(now).expiresAt(now.plusSeconds(300)).build();
+        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority(authority)));
     }
 
     private static JwtAuthenticationToken authentication() {

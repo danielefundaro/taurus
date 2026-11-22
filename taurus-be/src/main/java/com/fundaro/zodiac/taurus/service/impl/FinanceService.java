@@ -25,6 +25,7 @@ import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
 import com.fundaro.zodiac.taurus.security.SecurityUtils;
 import com.fundaro.zodiac.taurus.service.MediaService;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
+import com.fundaro.zodiac.taurus.service.finance.EventOpenPositions;
 import com.fundaro.zodiac.taurus.service.dto.MediaDTO;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.AccountDTO;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.AccountStatementDTO;
@@ -110,6 +111,7 @@ public class FinanceService {
     private final FinanceMetrics metrics;
     private TenantFeatureService tenantFeatureService;
     private EventPayoutSettlementRepository payoutSettlementRepository;
+    private EventOpenPositions eventOpenPositions;
 
     public FinanceService(
         AccountingYearRepository yearRepository,
@@ -141,6 +143,11 @@ public class FinanceService {
     @Autowired(required = false)
     void setPayoutSettlementRepository(EventPayoutSettlementRepository value) {
         payoutSettlementRepository = value;
+    }
+
+    @Autowired(required = false)
+    void setEventOpenPositions(EventOpenPositions value) {
+        eventOpenPositions = value;
     }
 
     /** Without the calendar the economics of the events leave the dashboard and the year, and no movement gets a new event. */
@@ -671,11 +678,30 @@ public class FinanceService {
         Pageable pageable,
         AbstractAuthenticationToken token
     ) {
+        return findEvents(from, to, status, queryText, null, pageable, token);
+    }
+
+    /**
+     * With {@code attention=open-positions} the tab keeps only the events counted by the dashboard row of the events
+     * to settle for the caller, so the list opened from the row matches its count.
+     */
+    @Transactional(readOnly = true)
+    public Page<EventSummaryDTO> findEvents(
+        LocalDate from,
+        LocalDate to,
+        String status,
+        String queryText,
+        String attention,
+        Pageable pageable,
+        AbstractAuthenticationToken token
+    ) {
         tenant(token);
         if (from != null && to != null) requirePeriod(from, to);
+        Set<Long> attentionEvents = attentionEvents(attention, token);
         String pattern = notBlank(queryText) ? queryText.trim().toLowerCase(Locale.ROOT) : null;
         List<EventSummaryDTO> summaries = eventRepository.findAll().stream()
             .filter(event -> !Boolean.TRUE.equals(event.getDeleted()))
+            .filter(event -> attentionEvents == null || attentionEvents.contains(event.getId()))
             .filter(event -> from == null || (eventDate(event) != null && !eventDate(event).isBefore(from)))
             .filter(event -> to == null || (eventDate(event) != null && !eventDate(event).isAfter(to)))
             .sorted(Comparator.comparing(FinanceService::eventDate, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -686,6 +712,19 @@ public class FinanceService {
         int start = (int) Math.min(pageable.getOffset(), summaries.size());
         int end = pageable.isPaged() ? Math.min(start + pageable.getPageSize(), summaries.size()) : summaries.size();
         return new PageImpl<>(summaries.subList(start, end), pageable, summaries.size());
+    }
+
+    private Set<Long> attentionEvents(String attention, AbstractAuthenticationToken token) {
+        if (attention == null) return null;
+        if (!EventOpenPositions.ATTENTION.equals(attention) || eventOpenPositions == null) {
+            throw new RequestAlertException(HttpStatus.BAD_REQUEST, "Unsupported dashboard attention", "finance", "dashboard.attention.invalid");
+        }
+        Set<String> authorities = token.getAuthorities().stream()
+            .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return eventOpenPositions.findNow(authorities).stream()
+            .map(EventOpenPositions.Position::eventId)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     /**

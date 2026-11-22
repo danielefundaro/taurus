@@ -43,4 +43,18 @@ public class OperationalDashboardResource {
             .cacheControl(CacheControl.noStore())
             .body(service.getAttentionEvents(authentication, attention));
     }
+
+    /**
+     * Identifiers of the tracks counted by the row of the failed uploads, for {@code /tracks?attention=upload-failed}.
+     * Reserved to the catalogue managers by {@code SecurityConfiguration}.
+     */
+    @GetMapping("/operations/tracks")
+    public ResponseEntity<List<Long>> getAttentionTracks(
+        @RequestParam("attention") String attention,
+        AbstractAuthenticationToken authentication
+    ) {
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .body(service.getAttentionTracks(authentication, attention));
+    }
 }

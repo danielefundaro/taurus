@@ -361,6 +361,13 @@ application:
     inventory-expiration-look-ahead-days: 30
     inventory-warning-days: 7
     finance-unreconciled-warning-days: 30
+    # Events ended within these days with amounts still to collect or to pay; warning past finance-event-warning-days.
+    finance-event-look-back-days: 365
+    finance-event-warning-days: 30
+    # Erasure requests waiting for returned material turn red past these days, ahead of the one-month GDPR term.
+    inventory-erasure-warning-days: 21
+    # Failed score uploads stay on the dashboard for these days after their last change.
+    upload-failure-look-back-days: 30
   notifications:
     scheduler-enabled: true
     dispatch-delay: 5000

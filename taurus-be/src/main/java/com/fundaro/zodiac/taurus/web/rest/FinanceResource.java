@@ -318,10 +318,11 @@ public class FinanceResource {
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
         @RequestParam(required = false) String status,
         @RequestParam(required = false) String query,
+        @RequestParam(required = false) String attention,
         Pageable pageable,
         AbstractAuthenticationToken token
     ) {
-        return financeService.findEvents(from, to, status, query, pageable, token);
+        return financeService.findEvents(from, to, status, query, attention, pageable, token);
     }
 
     @GetMapping("/events/{id}")

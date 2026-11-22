@@ -41,6 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CalendarOperationProvider implements DashboardOperationProvider {
 
+    /** Days after the end in which an event stays in the follow-up row of the preparation. */
+    public static final int FOLLOW_UP_DAYS = 30;
+
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withLocale(Locale.ITALIAN);
     private final CalendarEventsRepository eventsRepository;
@@ -136,7 +139,7 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
         if (eventPreparationService == null
             || tenantFeatureService != null && !tenantFeatureService.isEnabled(TenantFeature.EVENT_PREPARATION)
             || !context.hasAnyAuthority(RoleGroups.tenantManagers())) return PreparationGroups.EMPTY;
-        List<DashboardEntry> entries = eventPreparationService.dashboardEntries(context.generatedAt().minusDays(30), limit);
+        List<DashboardEntry> entries = eventPreparationService.dashboardEntries(context.generatedAt().minusDays(FOLLOW_UP_DAYS), limit);
         ZonedDateTime now = context.generatedAt();
         return new PreparationGroups(
             entries.stream()

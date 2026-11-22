@@ -36,6 +36,8 @@ public class UploadJobMetrics {
         FAILED,
         /** Riaccodato dall'utente. */
         RETRIED,
+        /** Archiviato dall'utente dopo un errore, senza nuovo tentativo. */
+        DISMISSED,
         /** Chiuso in errore dal recupero perché fermo oltre la soglia. */
         CLOSED_STALE,
         /** Messaggio scartato perché il job non era più in coda. */
@@ -60,6 +62,8 @@ public class UploadJobMetrics {
         MISSING_TENANT,
         /** Nuovo tentativo chiesto su un job che non è in errore. */
         NOT_RETRYABLE,
+        /** Archiviazione chiesta su un job che non è in errore. */
+        NOT_DISMISSIBLE,
         /** Lo stato del job è cambiato mentre lo si stava riaccodando. */
         STATE_CHANGED
     }

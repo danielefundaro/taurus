@@ -1,24 +1,30 @@
 package com.fundaro.zodiac.taurus.service.dashboard;
 
 import com.fundaro.zodiac.taurus.config.ApplicationProperties;
+import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.domain.finance.AccountingYearStatus;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialMovementNature;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
 import com.fundaro.zodiac.taurus.repository.projection.FinanceUnreconciledProjection;
 import com.fundaro.zodiac.taurus.security.RoleGroups;
+import com.fundaro.zodiac.taurus.service.TenantFeatureService;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardDomain;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardOperationType;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardSeverity;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.OperationalItemDTO;
+import com.fundaro.zodiac.taurus.service.finance.EventOpenPositions;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.time.ZonedDateTime;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,12 +32,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class FinanceOperationProvider implements DashboardOperationProvider {
 
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final FinancialMovementRepository repository;
     private final ApplicationProperties.DashboardProperties properties;
+    private EventOpenPositions eventOpenPositions;
+    private TenantFeatureService tenantFeatureService;
 
     public FinanceOperationProvider(FinancialMovementRepository repository, ApplicationProperties applicationProperties) {
         this.repository = repository;
         this.properties = applicationProperties.getDashboard();
+    }
+
+    @Autowired(required = false)
+    void setEventOpenPositions(EventOpenPositions value) {
+        eventOpenPositions = value;
+    }
+
+    @Autowired(required = false)
+    void setTenantFeatureService(TenantFeatureService value) {
+        tenantFeatureService = value;
     }
 
     @Override
@@ -45,6 +64,13 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
         if (!context.hasAnyAuthority(RoleGroups.financeManagers())) {
             return List.of();
         }
+        List<OperationalItemDTO> result = new ArrayList<>();
+        unreconciled(context).ifPresent(result::add);
+        openEvents(context).ifPresent(result::add);
+        return result;
+    }
+
+    private java.util.Optional<OperationalItemDTO> unreconciled(DashboardRequestContext context) {
         LocalDate today = context.generatedAt().toLocalDate();
         List<FinanceUnreconciledProjection> summaries = repository.summarizeUnreconciled(
             FinancialMovementNature.ORDINARY,
@@ -53,7 +79,7 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
             today
         );
         long count = summaries.stream().mapToLong(FinanceUnreconciledProjection::getMovementCount).sum();
-        if (count == 0) return List.of();
+        if (count == 0) return java.util.Optional.empty();
         LocalDate oldest = summaries.stream()
             .map(FinanceUnreconciledProjection::getOldestBookingDate)
             .filter(java.util.Objects::nonNull)
@@ -66,7 +92,7 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
             .map(value -> formatAmount(value.getTotalAmount(), value.getCurrency()))
             .collect(java.util.stream.Collectors.joining("; "));
         ZonedDateTime dueAt = oldest.atStartOfDay(context.zoneId());
-        return List.of(new OperationalItemDTO(
+        return java.util.Optional.of(new OperationalItemDTO(
             DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED.name(),
             DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED,
             DashboardDomain.FINANCE,
@@ -78,6 +104,44 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
             dueAt,
             "Verifica movimenti",
             "/finance?section=movements&reconciled=false"
+        ));
+    }
+
+    /**
+     * Events ended with an amount still to collect or to pay. The economics of the events need the calendar as well as
+     * the finance, like the events tab of the finance page.
+     */
+    private java.util.Optional<OperationalItemDTO> openEvents(DashboardRequestContext context) {
+        if (eventOpenPositions == null || tenantFeatureService != null && !tenantFeatureService.isEnabled(TenantFeature.CALENDAR))
+            return java.util.Optional.empty();
+        List<EventOpenPositions.Position> positions = eventOpenPositions.find(context.generatedAt(), context.authorities());
+        if (positions.isEmpty()) return java.util.Optional.empty();
+        EventOpenPositions.Position oldest = positions.getFirst();
+        BigDecimal toCollect = positions.stream().map(EventOpenPositions.Position::toCollect).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal toPay = positions.stream().map(EventOpenPositions.Position::toPay).reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<String> amounts = new ArrayList<>();
+        if (toCollect.signum() > 0) amounts.add("da incassare: " + formatAmount(toCollect, "EUR"));
+        if (toPay.signum() > 0) amounts.add("da pagare: " + formatAmount(toPay, "EUR"));
+        String totals = String.join("; ", amounts);
+        ZonedDateTime oldestEnd = oldest.endDate().atZone(context.zoneId());
+        String event = "“" + oldest.eventName() + "” del " + DATE.format(oldestEnd);
+        String description = Character.toUpperCase(totals.charAt(0)) + totals.substring(1) + ". "
+            + (positions.size() == 1 ? "L’evento è " : "Il più vecchio è ") + event + ".";
+        DashboardSeverity severity = oldestEnd.isBefore(context.generatedAt().minusDays(properties.getFinanceEventWarningDays()))
+            ? DashboardSeverity.WARNING
+            : DashboardSeverity.INFO;
+        return java.util.Optional.of(new OperationalItemDTO(
+            DashboardOperationType.FINANCE_EVENTS_OPEN.name(),
+            DashboardOperationType.FINANCE_EVENTS_OPEN,
+            DashboardDomain.FINANCE,
+            severity,
+            positions.size(),
+            null,
+            "Eventi con importi da saldare",
+            description,
+            oldestEnd,
+            "Apri eventi",
+            "/finance?tab=events&attention=open-positions"
         ));
     }
 

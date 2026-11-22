@@ -827,7 +827,7 @@ Codici dell'elenco `issues` restituito dalla verifica del modello del foglio e d
 
 | Chiave | HTTP | Quando si verifica | Parametri | Messaggio |
 | --- | --- | --- | --- | --- |
-| `dashboard.attention.invalid` | 400 | `GET /api/dashboard/operations/calendar-events` con un valore di `attention` diverso da `event-preparation` ed `event-follow-up` | — | «Filtro delle attività non riconosciuto» |
+| `dashboard.attention.invalid` | 400 | Valore di `attention` non riconosciuto: `GET /api/dashboard/operations/calendar-events` diverso da `event-preparation` ed `event-follow-up`, `GET /api/dashboard/operations/tracks` diverso da `upload-failed`, `GET /api/finance/events` diverso da `open-positions` | — | «Filtro delle attività non riconosciuto» |
 
 ### Calendario: serie ricorrenti, promemoria e feed
 
@@ -924,7 +924,8 @@ La guida non mostra all'utente gli errori delle proprie chiamate automatiche: i 
 | `track.queue.failed` | 500 | Impossibile accodare l'elaborazione del file, al caricamento o al nuovo tentativo | — | «Impossibile avviare l'elaborazione del file: riprovare» |
 | `track.upload.notFound` | 404 | Elaborazione inesistente o di un altro brano | — | «Elaborazione non trovata» |
 | `track.upload.notRetryable` | 409 | Nuovo tentativo su un'elaborazione non fallita | — | «Si ripete soltanto un'elaborazione non riuscita» |
-| `track.upload.versionConflict` | 409 | Lo stato dell'elaborazione è cambiato durante il nuovo tentativo | — | «L'elaborazione è cambiata nel frattempo: ricaricare la pagina» |
+| `track.upload.notDismissible` | 409 | Archiviazione di un'elaborazione non fallita | — | «Si archivia soltanto un'elaborazione non riuscita» |
+| `track.upload.versionConflict` | 409 | Lo stato dell'elaborazione è cambiato durante il nuovo tentativo o l'archiviazione | — | «L'elaborazione è cambiata nel frattempo: ricaricare la pagina» |
 | `track.upload.mediaRequired` | 400 | Elaborazione senza il file di origine | — | «Indicare il file da elaborare» |
 | `track.upload.mediaNotFound` | 404 | Il file di origine dell'elaborazione non esiste | — | «File da elaborare non trovato» |
 | `track.upload.unsupported` | 415 | Il file da elaborare non è un PDF | — | «Sono supportati soltanto file PDF» |
