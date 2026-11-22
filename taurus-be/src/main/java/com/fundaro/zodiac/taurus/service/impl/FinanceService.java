@@ -532,7 +532,7 @@ public class FinanceService {
         BigDecimal totalBalance = accounts.stream().map(AccountDTO::balance).reduce(ZERO, BigDecimal::add);
         // Le posizioni evento aperte sono il lavoro economico che resta: quanto c'è da incassare e
         // quanto da pagare, letto dalle righe del periodo scelto.
-        List<EventEconomicLineDTO> openEvents = eventLines(effectiveFrom, effectiveTo, movements).stream()
+        List<EventEconomicLineDTO> openEvents = eventLines(effectiveFrom, effectiveTo, movements, false).stream()
             .filter(FinanceService::economicallyOpen)
             .toList();
         BigDecimal toCollect = openEvents.stream().map(EventEconomicLineDTO::remainingIncome).filter(value -> value.signum() > 0).reduce(ZERO, BigDecimal::add);
@@ -860,7 +860,7 @@ public class FinanceService {
             transferTotal,
             closingTotal,
             categoryTotals(movements),
-            eventLines(from, to, movements).stream().filter(FinanceService::economicallyOpen).toList(),
+            eventLines(from, to, movements, false).stream().filter(FinanceService::economicallyOpen).toList(),
             unreconciled.size(),
             unreconciled.stream().map(FinancialMovement::getAmount).reduce(ZERO, BigDecimal::add),
             anomalies,
@@ -946,15 +946,24 @@ public class FinanceService {
         LocalDate effectiveTo = Objects.requireNonNullElse(to, LocalDate.now());
         LocalDate effectiveFrom = Objects.requireNonNullElse(from, effectiveTo.withDayOfYear(1));
         requirePeriod(effectiveFrom, effectiveTo);
-        return eventLines(effectiveFrom, effectiveTo, periodMovements(effectiveFrom, effectiveTo));
+        return eventLines(effectiveFrom, effectiveTo, periodMovements(effectiveFrom, effectiveTo), true);
     }
 
     /**
      * Eventi rilevanti per il periodo: quelli che vi si svolgono e quelli che vi
      * hanno movimenti, cosi un incasso registrato l'anno successivo resta visibile
      * nel rendiconto in cui e' stato contabilizzato.
+     * <p>
+     * Un evento cancellato non e' una posizione aperta: il riepilogo e l'esercizio lo escludono. Il rendiconto per
+     * evento ({@code keepDeletedWithMovements}) lo tiene solo se ha movimenti collegati, che sono stati registrati
+     * davvero.
      */
-    private List<EventEconomicLineDTO> eventLines(LocalDate from, LocalDate to, List<FinancialMovement> movements) {
+    private List<EventEconomicLineDTO> eventLines(
+        LocalDate from,
+        LocalDate to,
+        List<FinancialMovement> movements,
+        boolean keepDeletedWithMovements
+    ) {
         if (!calendarEnabled()) return List.of();
         Set<Long> withMovements = movements.stream()
             .filter(movement -> movement.getEvent() != null)
@@ -962,13 +971,15 @@ public class FinanceService {
             .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         return eventRepository.findAll().stream()
             .filter(event -> withMovements.contains(event.getId()) || withinPeriod(eventDate(event), from, to))
-            .map(this::eventLine)
+            .filter(event -> keepDeletedWithMovements || !Boolean.TRUE.equals(event.getDeleted()))
+            .map(event -> Map.entry(event, eventSummary(event)))
+            .filter(entry -> !Boolean.TRUE.equals(entry.getKey().getDeleted()) || !entry.getValue().movements().isEmpty())
+            .map(entry -> eventLine(entry.getKey(), entry.getValue()))
             .sorted(Comparator.comparing(EventEconomicLineDTO::eventDate, Comparator.nullsLast(Comparator.naturalOrder())))
             .toList();
     }
 
-    private EventEconomicLineDTO eventLine(CalendarEvents event) {
-        EventSummaryDTO summary = eventSummary(event);
+    private EventEconomicLineDTO eventLine(CalendarEvents event, EventSummaryDTO summary) {
         return new EventEconomicLineDTO(
             summary.eventId(),
             summary.eventName(),

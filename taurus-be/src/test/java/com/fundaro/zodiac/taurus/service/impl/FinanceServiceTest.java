@@ -574,6 +574,54 @@ class FinanceServiceTest {
         assertThat(single.getSeriesException()).isFalse();
     }
 
+    @Test
+    void theOpenPositionsOfTheSummaryLeaveOutTheDeletedEvents() {
+        LocalDate from = LocalDate.of(2026, 1, 1);
+        LocalDate to = LocalDate.of(2026, 11, 20);
+        CalendarEvents live = event(80L, "Concerto", LocalDate.of(2026, 6, 1), "500.00", false);
+        CalendarEvents cancelled = event(81L, "Concerto annullato", LocalDate.of(2026, 7, 1), "300.00", true);
+        when(movementRepository.findAllByDeletedFalseAndBookingDateBetween(from, to)).thenReturn(List.of());
+        when(eventRepository.findAll()).thenReturn(List.of(live, cancelled));
+
+        var dashboard = service.dashboard(from, to, authentication());
+
+        // Un evento annullato con un compenso previsto non è un importo da incassare.
+        assertThat(dashboard.openEvents()).extracting(line -> line.eventId()).containsExactly(80L);
+        assertThat(dashboard.eventsToCollect()).isEqualByComparingTo("500.00");
+        verify(movementRepository, never()).findAllByEvent_IdAndDeletedFalseOrderByBookingDateAscIdAsc(81L);
+    }
+
+    @Test
+    void theEventsReportKeepsADeletedEventOnlyWithItsMovements() {
+        LocalDate from = LocalDate.of(2026, 1, 1);
+        LocalDate to = LocalDate.of(2026, 12, 31);
+        CalendarEvents live = event(90L, "Saggio", LocalDate.of(2026, 5, 1), "100.00", false);
+        CalendarEvents cancelledWithIncome = event(91L, "Festa annullata", LocalDate.of(2026, 6, 1), "200.00", true);
+        CalendarEvents cancelledEmpty = event(92L, "Prova annullata", LocalDate.of(2026, 7, 1), "50.00", true);
+        FinancialMovement deposit = movement(5L, null, year(2026), FinancialDirection.INCOME);
+        deposit.setAmount(new BigDecimal("60.00"));
+        deposit.setEvent(cancelledWithIncome);
+        when(movementRepository.findAllByDeletedFalseAndBookingDateBetween(from, to)).thenReturn(List.of(deposit));
+        when(eventRepository.findAll()).thenReturn(List.of(live, cancelledWithIncome, cancelledEmpty));
+        org.mockito.Mockito.lenient().when(movementRepository.findAllByEvent_IdAndDeletedFalseOrderByBookingDateAscIdAsc(91L)).thenReturn(List.of(deposit));
+
+        var lines = service.eventLines(from, to, authentication());
+
+        // Il caparra incassata resta rendicontata; l'evento annullato senza movimenti non ha nulla da rendicontare.
+        assertThat(lines).extracting(line -> line.eventId()).containsExactly(90L, 91L);
+        assertThat(lines.get(1).received()).isEqualByComparingTo("60.00");
+    }
+
+    private static CalendarEvents event(Long id, String name, LocalDate start, String fee, boolean deleted) {
+        CalendarEvents event = new CalendarEvents();
+        event.setId(id);
+        event.setName(name);
+        event.setStartDate(java.util.Date.from(start.atTime(20, 0).atZone(java.time.ZoneId.systemDefault()).toInstant()));
+        event.setFee(new BigDecimal(fee));
+        event.setDeleted(deleted);
+        return event;
+    }
+
     private static JwtAuthenticationToken authentication() {
         Instant now = Instant.now();
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user-1").claim("tenant", "tenant-a")

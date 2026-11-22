@@ -446,6 +446,8 @@ residuo da pagare = costi previsti - pagato
 
 I residui possono essere negativi e in tal caso rappresentano un incasso o una spesa superiore al preventivo.
 
+Le posizioni evento ancora aperte del riepilogo, del riepilogo annuale e del rendiconto annuale escludono gli eventi cancellati logicamente, comprese le occorrenze escluse da una serie: un residuo su un evento annullato non è un importo da incassare o da pagare. I movimenti collegati a quegli eventi restano in entrate, uscite, saldi e libro cassa (vedi [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#posizioni-aperte-della-gestione-economica)).
+
 Stati economici derivati approvati:
 
 - `NO_BUDGET`: nessun compenso, nessun costo previsto e nessun movimento;
@@ -868,7 +870,7 @@ Per uno specifico conto e intervallo:
 
 ### Rendiconto per evento
 
-Una riga per evento del periodo o con movimenti nel periodo:
+Una riga per evento del periodo o con movimenti nel periodo. Un evento cancellato logicamente resta soltanto se ha movimenti collegati non cancellati, che hanno un valore di rendicontazione:
 
 - evento e data;
 - compenso e costi previsti, margine previsto;
