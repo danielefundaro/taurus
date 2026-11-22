@@ -482,6 +482,23 @@ export class DetailComponent extends DetailPageBase implements OnInit, OnDestroy
             });
     }
 
+    protected dismissUpload(job: TrackUploadJob): void {
+        this.confirmService.confirmDestructive({
+            title: 'Archivia caricamento',
+            consequence: 'L’elaborazione non riuscita non sarà più mostrata nel brano né nella sezione Da fare e non potrà essere ritentata. Il PDF caricato non viene eliminato.',
+            actionLabel: 'Archivia',
+            accept: () => {
+                this.tracksService
+                    .dismissUploadJob(this.track.id, job.id)
+                    .pipe(first())
+                    .subscribe(() => {
+                        this.uploadJobs = this.uploadJobs.filter((value) => value.id !== job.id);
+                        this.toastService.success('Caricamento archiviato', 'L’elaborazione non riuscita non è più in elenco.');
+                    });
+            }
+        });
+    }
+
     protected get hasAnnotations(): boolean {
         return !!(this.annotations && (this.annotations.excludedPages.length > 0 || this.annotations.cropRegions.length > 0 || this.annotations.pageTransforms.length > 0));
     }

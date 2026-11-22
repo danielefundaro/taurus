@@ -1,20 +1,24 @@
 package com.fundaro.zodiac.taurus.service.dashboard;
 
 import com.fundaro.zodiac.taurus.config.ApplicationProperties;
+import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.domain.finance.AccountingYearStatus;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialMovementNature;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
 import com.fundaro.zodiac.taurus.repository.projection.FinanceUnreconciledProjection;
 import com.fundaro.zodiac.taurus.security.AuthoritiesConstants;
+import com.fundaro.zodiac.taurus.service.TenantFeatureService;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardDomain;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardOperationType;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardSeverity;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.OperationalItemDTO;
+import com.fundaro.zodiac.taurus.service.finance.EventOpenPositions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -23,6 +27,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -108,6 +113,88 @@ class FinanceOperationProviderTest {
         // La proiezione porta solo valuta, numero, totale e data più vecchia: la riga non può nominare un movimento.
         assertThat(item.title()).isEqualTo("Movimenti da riconciliare");
         assertThat(item.relatedCount()).isNull();
+    }
+
+    @Test
+    void theTreasurerSeesTheEventsToSettleWithTotalsAndTheOldestEvent() {
+        EventOpenPositions positions = openPositions(
+            position(1, "Concerto di Natale", now.minusDays(45), "1200.00", "0"),
+            position(2, "Festa patronale", now.minusDays(3), "0", "350.00")
+        );
+
+        OperationalItemDTO item = provider.getOperations(context(AuthoritiesConstants.TREASURER)).get(0);
+
+        verify(positions).find(eq(now), eq(Set.of(AuthoritiesConstants.TREASURER)));
+        assertThat(item.type()).isEqualTo(DashboardOperationType.FINANCE_EVENTS_OPEN);
+        assertThat(item.key()).isEqualTo("FINANCE_EVENTS_OPEN");
+        assertThat(item.domain()).isEqualTo(DashboardDomain.FINANCE);
+        assertThat(item.count()).isEqualTo(2);
+        assertThat(item.title()).isEqualTo("Eventi con importi da saldare");
+        assertThat(spaced(item.description())).isEqualTo(
+            "Da incassare: 1.200,00 €; da pagare: 350,00 €. Il più vecchio è “Concerto di Natale” del "
+                + now.minusDays(45).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + "."
+        );
+        assertThat(item.dueAt()).isEqualTo(now.minusDays(45));
+        assertThat(item.severity()).isEqualTo(DashboardSeverity.WARNING);
+        assertThat(item.actionLabel()).isEqualTo("Apri eventi");
+        assertThat(item.targetPath()).isEqualTo("/finance?tab=events&attention=open-positions");
+    }
+
+    @Test
+    void omitsAZeroPartAndNamesTheOnlyEvent() {
+        openPositions(position(7, "Saggio", now.minusDays(2), "80.00", "0"));
+
+        OperationalItemDTO item = provider.getOperations(context(AuthoritiesConstants.ADMIN)).get(0);
+
+        assertThat(spaced(item.description())).startsWith("Da incassare: 80,00 €. L’evento è “Saggio” del ").doesNotContain("da pagare");
+    }
+
+    @Test
+    void theEventsToSettleBecomeAWarningOnlyAfterTheConfiguredDays() {
+        openPositions(position(1, "A", now.minusDays(30), "1.00", "0"));
+        assertThat(provider.getOperations(context(AuthoritiesConstants.ADMIN)).get(0).severity()).isEqualTo(DashboardSeverity.INFO);
+
+        openPositions(position(1, "A", now.minusDays(30).minusMinutes(1), "1.00", "0"));
+        assertThat(provider.getOperations(context(AuthoritiesConstants.ADMIN)).get(0).severity()).isEqualTo(DashboardSeverity.WARNING);
+    }
+
+    @Test
+    void withoutTheCalendarTheEventsToSettleRunNoQuery() {
+        EventOpenPositions positions = openPositions(position(1, "A", now.minusDays(2), "1.00", "0"));
+        TenantFeatureService features = mock(TenantFeatureService.class);
+        when(features.isEnabled(TenantFeature.CALENDAR)).thenReturn(false);
+        provider.setTenantFeatureService(features);
+
+        assertThat(provider.getOperations(context(AuthoritiesConstants.TREASURER))).isEmpty();
+        verifyNoInteractions(positions);
+    }
+
+    @Test
+    void noEventToSettleProducesNoRowAndOtherRolesRunNoQuery() {
+        EventOpenPositions positions = openPositions();
+
+        assertThat(provider.getOperations(context(AuthoritiesConstants.TREASURER))).isEmpty();
+        for (String authority : List.of(AuthoritiesConstants.USER, AuthoritiesConstants.ARCHIVIST, AuthoritiesConstants.USER_EXTERNAL)) {
+            assertThat(provider.getOperations(context(authority))).as(authority).isEmpty();
+        }
+        verify(positions, org.mockito.Mockito.times(1)).find(any(), any());
+    }
+
+    /** The Italian currency format puts a non-breaking space before the euro sign. */
+    private static String spaced(String value) {
+        return value.replace('\u00a0', ' ').replace('\u202f', ' ');
+    }
+
+    private EventOpenPositions openPositions(EventOpenPositions.Position... values) {
+        EventOpenPositions positions = mock(EventOpenPositions.class);
+        when(positions.find(any(), any())).thenReturn(List.of(values));
+        provider.setEventOpenPositions(positions);
+        return positions;
+    }
+
+    private static EventOpenPositions.Position position(long id, String name, ZonedDateTime end, String toCollect, String toPay) {
+        Instant instant = end.toInstant();
+        return new EventOpenPositions.Position(id, name, instant, new BigDecimal(toCollect), new BigDecimal(toPay));
     }
 
     private void summaries(FinanceUnreconciledProjection... values) {

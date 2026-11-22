@@ -6,6 +6,12 @@
     </div>
 </app-page-header>
 
+@if (attention) {
+<app-inline-alert class="block mb-4" severity="info" heading="Filtro attività applicato"
+    detail="Sono mostrati i brani con caricamenti di spartiti non riusciti, dal più recente. Apri un brano per ritentare o archiviare il caricamento."
+    actionLabel="Mostra tutti i brani" (action)="clearAttention()" />
+}
+
 <app-list-toolbar appTourAnchor="tracks.toolbar" [search]="searchTerm" [sortOptions]="sortOptions" [layout]="layout"
     (searchChange)="onSearchChange($event)" (sortChange)="onSortValue($event)"
     (layoutChange)="onLayoutChange($event)" />

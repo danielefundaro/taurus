@@ -54,7 +54,7 @@ public class InventoryErasureService {
     @Transactional(readOnly = true)
     public List<InventoryErasureRequestDTO> findPending(AbstractAuthenticationToken token) {
         tenant(token);
-        return requestRepository.findAllByStatusOrderByRequestedAtAsc(InventoryErasureStatus.PENDING_INVENTORY_RESOLUTION)
+        return requestRepository.findAllByStatusAndDeletedFalseOrderByRequestedAtAsc(InventoryErasureStatus.PENDING_INVENTORY_RESOLUTION)
             .stream().map(this::toDto).toList();
     }
 

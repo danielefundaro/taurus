@@ -13,6 +13,8 @@ import com.fundaro.zodiac.taurus.domain.inventory.InventoryAssignment;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryAssignmentDecision;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryAssignmentStatus;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryCondition;
+import com.fundaro.zodiac.taurus.domain.inventory.InventoryErasureRequest;
+import com.fundaro.zodiac.taurus.domain.inventory.InventoryErasureStatus;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryDecisionType;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationOutbox;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationSource;
@@ -37,6 +39,8 @@ import com.fundaro.zodiac.taurus.service.dto.dashboard.OperationalDashboardDTO;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.OperationalItemDTO;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.AccountDTO;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.AccountRequest;
+import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.EventBudgetRequest;
+import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.EventCostRequest;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.MovementDTO;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.MovementRequest;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.TransferRequest;
@@ -44,6 +48,7 @@ import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryAssignmentDTO;
 import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryAssignmentRequest;
 import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryItemDTO;
 import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryItemRequest;
+import com.fundaro.zodiac.taurus.service.finance.EventOpenPositions;
 import com.fundaro.zodiac.taurus.service.impl.FinanceService;
 import com.fundaro.zodiac.taurus.service.impl.InventoryService;
 import com.fundaro.zodiac.taurus.test.DockerRequirement;
@@ -150,6 +155,10 @@ class OperationalDashboardIT {
     TenantTimeZoneService timeZoneService;
     @Autowired
     FinanceService financeService;
+    @Autowired
+    EventOpenPositions eventOpenPositions;
+    @Autowired
+    QueueUploadFilesService queueUploadFilesService;
     @Autowired
     InventoryService inventoryService;
     @Autowired
@@ -286,6 +295,117 @@ class OperationalDashboardIT {
             .isEqualTo("auth.tenant.mismatch");
     }
 
+    /**
+     * The rows of the extensions on PostgreSQL: the residual amounts of the query against those of the event summary,
+     * the deleted, settled, future and too old events left out, the follow-up of the preparation not counted twice;
+     * the erasures without personal data; the failed uploads of live tracks only, and the archive command.
+     */
+    @Test
+    void projectsTheEventsToSettleTheErasuresAndTheFailedUploads() {
+        enableFeatures(TenantFeature.FINANCE, TenantFeature.INVENTORY, TenantFeature.EVENT_PREPARATION);
+        String tenant = tenant("dashboard-extensions");
+        String admin = "dash-" + run + "-ext-admin";
+        String treasurer = "dash-" + run + "-ext-treasurer";
+        String archivist = "dash-" + run + "-ext-archivist";
+        String member = "dash-" + run + "-ext-member";
+        Long adminId = createUser(tenant, admin, "Anna", "Neri", true, RoleEnum.ROLE_ADMIN);
+        createUser(tenant, treasurer, "Carla", "Blu", true, RoleEnum.ROLE_TREASURER);
+        createUser(tenant, archivist, "Elena", "Grigi", true, RoleEnum.ROLE_ARCHIVIST);
+        Long memberId = createUser(tenant, member, "Mario", "Rossi", true, RoleEnum.ROLE_USER);
+        JwtAuthenticationToken adminToken = token(tenant, admin, AuthoritiesConstants.ADMIN);
+
+        // Economia: incasso parziale, costo da pagare, e cinque eventi che non devono contare.
+        Long christmas = createEvent(tenant, "Concerto di Natale", "COMPLETE", -45 * 24, false, false);
+        Long festival = createEvent(tenant, "Festa patronale", "COMPLETE", -5 * 24, false, false);
+        Long cancelled = createEvent(tenant, "Concerto annullato", "COMPLETE", -10 * 24, true, false);
+        Long tooOld = createEvent(tenant, "Vecchia rassegna", "COMPLETE", -400 * 24, false, false);
+        Long settled = createEvent(tenant, "Saggio", "COMPLETE", -20 * 24, false, false);
+        Long future = createEvent(tenant, "Prossimo concerto", "COMPLETE", 10 * 24, false, false);
+        sql(tenant, "UPDATE calendar_event SET fee = 300 WHERE id IN (" + cancelled + ", " + tooOld + ", " + future + ")");
+        transactionExecutor.execute(tenant, () -> {
+            AccountDTO cash = financeService.createAccount(new AccountRequest("Cassa", null, FinancialAccountType.CASH, "EUR", null, null, 0, null, null, null), adminToken);
+            financeService.updateEventBudget(christmas, new EventBudgetRequest(new BigDecimal("500.00"), List.of()), adminToken);
+            financeService.updateEventBudget(festival, new EventBudgetRequest(null, List.of(new EventCostRequest("Pullman", new BigDecimal("120.00")))), adminToken);
+            financeService.updateEventBudget(settled, new EventBudgetRequest(new BigDecimal("100.00"), List.of()), adminToken);
+            financeService.createMovement(eventMovement(cash.id(), christmas, "200.00"), adminToken);
+            financeService.createMovement(eventMovement(cash.id(), settled, "100.00"), adminToken);
+        });
+
+        OperationalItemDTO toSettle = item(tenant, treasurer, DashboardOperationType.FINANCE_EVENTS_OPEN, AuthoritiesConstants.TREASURER);
+        assertThat(toSettle.count()).isEqualTo(2);
+        assertThat(toSettle.severity()).isEqualTo(DashboardSeverity.WARNING);
+        assertThat(toSettle.description().replace('\u00a0', ' ').replace('\u202f', ' '))
+            .startsWith("Da incassare: 300,00 €; da pagare: 120,00 €. Il più vecchio è “Concerto di Natale” del ");
+        assertThat(toSettle.targetPath()).isEqualTo("/finance?tab=events&attention=open-positions");
+
+        // Coerenza: i residui della query sono quelli del riepilogo dell'evento, e la scheda Eventi mostra gli stessi eventi.
+        JwtAuthenticationToken treasurerToken = token(tenant, treasurer, AuthoritiesConstants.TREASURER);
+        List<EventOpenPositions.Position> positions = transactionExecutor.execute(tenant, () -> eventOpenPositions.find(ZonedDateTime.now(), Set.of(AuthoritiesConstants.TREASURER)));
+        assertThat(positions).extracting(EventOpenPositions.Position::eventId).containsExactly(christmas, festival);
+        for (EventOpenPositions.Position position : positions) {
+            var summary = transactionExecutor.execute(tenant, () -> financeService.eventSummary(position.eventId(), treasurerToken));
+            assertThat(position.toCollect()).as("da incassare %s", position.eventName()).isEqualByComparingTo(summary.remainingIncome().max(BigDecimal.ZERO));
+            assertThat(position.toPay()).as("da pagare %s", position.eventName()).isEqualByComparingTo(summary.remainingExpense().max(BigDecimal.ZERO));
+        }
+        var tab = transactionExecutor.execute(tenant, () ->
+            financeService.findEvents(null, null, null, null, "open-positions", org.springframework.data.domain.PageRequest.of(0, 50), treasurerToken)
+        );
+        assertThat(tab.getContent()).extracting(summary -> summary.eventId()).containsExactlyInAnyOrder(christmas, festival);
+
+        // Chi vede il follow-up della preparazione non riceve due volte l'evento appena concluso che quella riga conta.
+        sql(tenant, "INSERT INTO calendar_event_preparation (event_id, profile, financial_closure_required) VALUES (" + festival + ", 'PERFORMANCE', TRUE)");
+        assertThat(item(tenant, admin, DashboardOperationType.FINANCE_EVENTS_OPEN, AuthoritiesConstants.ADMIN).count()).isEqualTo(1);
+        assertThat(types(tenant, admin, AuthoritiesConstants.ADMIN)).contains(DashboardOperationType.EVENT_FOLLOW_UP_REQUIRED);
+        assertThat(item(tenant, treasurer, DashboardOperationType.FINANCE_EVENTS_OPEN, AuthoritiesConstants.TREASURER).count()).isEqualTo(2);
+
+        // Cancellazioni: due in attesa, una completata e una cancellata non contano; nessun dato della persona.
+        transactionExecutor.execute(tenant, () -> {
+            erasure(memberId, member, InventoryErasureStatus.PENDING_INVENTORY_RESOLUTION, 25, false);
+            erasure(memberId, member, InventoryErasureStatus.PENDING_INVENTORY_RESOLUTION, 2, false);
+            erasure(memberId, member, InventoryErasureStatus.COMPLETED, 40, false);
+            erasure(memberId, member, InventoryErasureStatus.PENDING_INVENTORY_RESOLUTION, 60, true);
+        });
+        OperationalItemDTO erasures = item(tenant, admin, DashboardOperationType.INVENTORY_ERASURES_PENDING, AuthoritiesConstants.ADMIN);
+        assertThat(erasures.count()).isEqualTo(2);
+        assertThat(erasures.severity()).isEqualTo(DashboardSeverity.DANGER);
+        assertThat(json(operations(tenant, admin, AuthoritiesConstants.ADMIN))).doesNotContain("Rossi", member, "@example.test");
+        assertThat(types(tenant, treasurer, AuthoritiesConstants.TREASURER)).doesNotContain(DashboardOperationType.INVENTORY_ERASURES_PENDING);
+
+        // Caricamenti: due brani vivi con job in errore recenti; fuori finestra, archiviati, in coda e di brani cancellati no.
+        Long media = mediaAsset(tenant, "extensions/" + run + ".pdf");
+        Long march = track(tenant, "Marcia trionfale", false);
+        Long hymn = track(tenant, "Inno", false);
+        Long oldTrack = track(tenant, "Vecchio brano", false);
+        Long deletedTrack = track(tenant, "Brano cancellato", true);
+        uploadJob(tenant, march, adminId, media, "ERROR", 30, false);
+        uploadJob(tenant, march, adminId, media, "ERROR", 72, false);
+        Long hymnJob = uploadJob(tenant, hymn, adminId, media, "ERROR", 48, false);
+        uploadJob(tenant, hymn, adminId, media, "ERROR", 24, true);
+        uploadJob(tenant, hymn, adminId, media, "TO_PROCESS", 1, false);
+        uploadJob(tenant, oldTrack, adminId, media, "ERROR", 40 * 24, false);
+        uploadJob(tenant, deletedTrack, adminId, media, "ERROR", 2, false);
+
+        OperationalItemDTO uploads = item(tenant, archivist, DashboardOperationType.CATALOGUE_UPLOADS_FAILED, AuthoritiesConstants.ARCHIVIST);
+        assertThat(uploads.domain()).isEqualTo(DashboardDomain.CATALOGUE);
+        assertThat(uploads.count()).isEqualTo(2);
+        assertThat(uploads.relatedCount()).isEqualTo(3L);
+        assertThat(uploads.description()).isEqualTo("Il più recente riguarda il brano “Marcia trionfale”.");
+        JwtAuthenticationToken archivistToken = token(tenant, archivist, AuthoritiesConstants.ARCHIVIST);
+        assertThat(TenantContext.call(tenant, () -> dashboardService.getAttentionTracks(archivistToken, "upload-failed"))).containsExactly(march, hymn);
+        assertThat(types(tenant, treasurer, AuthoritiesConstants.TREASURER)).doesNotContain(DashboardOperationType.CATALOGUE_UPLOADS_FAILED);
+
+        // Archivia: il job in errore esce dalla voce; un job non in errore non si archivia.
+        assertThat(transactionExecutor.execute(tenant, () -> queueUploadFilesService.archiveFailed(hymnJob, archivistToken))).isTrue();
+        assertThat(transactionExecutor.execute(tenant, () -> queueUploadFilesService.archiveFailed(hymnJob, archivistToken))).isFalse();
+        OperationalItemDTO afterArchive = item(tenant, archivist, DashboardOperationType.CATALOGUE_UPLOADS_FAILED, AuthoritiesConstants.ARCHIVIST);
+        assertThat(afterArchive.count()).isEqualTo(1);
+        assertThat(afterArchive.relatedCount()).isEqualTo(2L);
+        String archivedBy = transactionExecutor.execute(tenant, () ->
+            String.valueOf(entityManager.createNativeQuery("SELECT edit_by FROM upload_job WHERE id = " + hymnJob + " AND deleted = TRUE").getSingleResult())
+        );
+        assertThat(archivedBy).isEqualTo(archivist);
+    }
+
     @Test
     void aDomainThatCannotBeReadProducesAPartialResultWithoutLosingTheOthers() {
         enableFeatures(TenantFeature.FINANCE, TenantFeature.INVENTORY);
@@ -354,11 +474,14 @@ class OperationalDashboardIT {
             DashboardOperationType.CALENDAR_RESPONSES_MISSING,
             DashboardOperationType.INVENTORY_ASSIGNMENTS_EXPIRING,
             DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED,
-            DashboardOperationType.NOTIFICATION_DELIVERY_FAILED
+            DashboardOperationType.NOTIFICATION_DELIVERY_FAILED,
+            DashboardOperationType.FINANCE_EVENTS_OPEN,
+            DashboardOperationType.INVENTORY_ERASURES_PENDING,
+            DashboardOperationType.CATALOGUE_UPLOADS_FAILED
         );
         assertThat(p95).as("p95 della richiesta completa in millisecondi").isLessThan(500);
         assertThat(providerP95).allSatisfy((domain, value) -> assertThat(value).as("p95 del provider %s in millisecondi", domain).isLessThan(200));
-        assertThat(statements).as("query di una richiesta completa").hasSizeLessThanOrEqualTo(12);
+        assertThat(statements).as("query di una richiesta completa").hasSizeLessThanOrEqualTo(15);
         assertThat(size).as("dimensione della risposta in byte").isLessThan(32 * 1024);
     }
 
@@ -496,6 +619,9 @@ class OperationalDashboardIT {
              WHERE (e.id * 7 + u.id) % 10 < 7
             """);
 
+        // Un evento su quattro con un compenso previsto: le posizioni aperte si calcolano su quelli conclusi nell'ultimo anno.
+        sql(tenant, "UPDATE calendar_event SET fee = 250 WHERE id % 4 = 0");
+
         JwtAuthenticationToken adminToken = token(tenant, admin);
         int year = LocalDate.now().getYear();
         transactionExecutor.execute(tenant, () -> {
@@ -561,6 +687,18 @@ class OperationalDashboardIT {
                 Map.of("revision_id", "r.id")
             );
 
+            Long adminIndex = usersRepository.findByKeycloakIdAndDeletedFalse(admin).orElseThrow().getId();
+            InventoryErasureRequest erasureTemplate = erasure(adminIndex, admin, InventoryErasureStatus.PENDING_INVENTORY_RESOLUTION, 1, false);
+            cloneRows(
+                "inventory_erasure_request",
+                erasureTemplate.getId(),
+                "CROSS JOIN generate_series(1, 59) g",
+                Map.of(
+                    "status", "CASE WHEN g % 3 = 0 THEN 'COMPLETED' ELSE 'PENDING_INVENTORY_RESOLUTION' END",
+                    "requested_at", "(now() - g * interval '1 day')"
+                )
+            );
+
             NotificationOutbox delivered = outboxRepository.save(outbox("load-template-" + run, NotificationStatus.DELIVERED));
             cloneRows(
                 "notification_outbox",
@@ -573,7 +711,18 @@ class OperationalDashboardIT {
                 )
             );
         });
-        for (String table : List.of("app_user", "calendar_event", "calendar_event_availability", "financial_movement", "inventory_assignment", "inventory_assignment_revision", "inventory_assignment_decision", "notification_outbox")) {
+        // 300 brani e 5.000 caricamenti in stati diversi, uno su venticinque in errore, alcuni archiviati.
+        Long loadMedia = mediaAsset(tenant, "load/" + run + ".pdf");
+        sql(tenant, "INSERT INTO track (name, state, insert_by, edit_by) SELECT 'Brano ' || g, 'COMPLETE', 'load', 'load' FROM generate_series(1, 300) g");
+        sql(tenant, """
+            INSERT INTO upload_job (user_id, track_id, source_media_asset_id, status, deleted, insert_by, edit_by, insert_date, edit_date)
+            SELECT (SELECT min(id) FROM app_user), t.id, :media,
+                   CASE WHEN g % 25 = 0 THEN 'ERROR' WHEN g % 50 = 1 THEN 'TO_PROCESS' ELSE 'DONE' END,
+                   g % 40 = 0, 'load', 'load', now() - g * interval '2 hours', now() - g * interval '2 hours'
+              FROM generate_series(1, 5000) g
+              JOIN (SELECT id, row_number() OVER (ORDER BY id) - 1 AS n FROM track) t ON t.n = g % 300
+            """.replace(":media", String.valueOf(loadMedia)));
+        for (String table : List.of("app_user", "calendar_event", "calendar_event_availability", "financial_movement", "inventory_assignment", "inventory_assignment_revision", "inventory_assignment_decision", "notification_outbox", "inventory_erasure_request", "track", "upload_job")) {
             sql(tenant, "ANALYZE " + table);
         }
         return admin;
@@ -735,6 +884,64 @@ class OperationalDashboardIT {
                 .setParameter("deleted", deleted)
                 .executeUpdate();
             return ((Number) entityManager.createNativeQuery("SELECT MAX(id) FROM calendar_event").getSingleResult()).longValue();
+        });
+    }
+
+    private static MovementRequest eventMovement(Long accountId, Long eventId, String amount) {
+        return new MovementRequest(accountId, null, eventId, FinancialDirection.INCOME, LocalDate.now(), null, new BigDecimal(amount), "Compenso", null, null, null, null, null);
+    }
+
+    /** A request of erasure of the user, persisted in the transaction of the caller. */
+    private InventoryErasureRequest erasure(Long userIndex, String keycloakId, InventoryErasureStatus status, int daysAgo, boolean deleted) {
+        InventoryErasureRequest request = new InventoryErasureRequest();
+        request.initializeAudit("test");
+        request.setUserIndex(userIndex);
+        request.setUserKeycloakId(keycloakId);
+        request.setDisplayName("Mario Rossi");
+        request.setEmail(keycloakId + "@example.test");
+        request.setStatus(status);
+        request.setRequestedAt(ZonedDateTime.now().minusDays(daysAgo));
+        request.setRequestedBy("test");
+        request.setDeleted(deleted);
+        entityManager.persist(request);
+        entityManager.flush();
+        return request;
+    }
+
+    private Long mediaAsset(String tenant, String storageKey) {
+        return transactionExecutor.execute(tenant, () -> {
+            entityManager.createNativeQuery(
+                "INSERT INTO media_asset (deleted, insert_by, insert_date, edit_by, edit_date, entity_version, name, storage_key, original_filename, mime_type, file_extension, file_size, sha256, status)"
+                    + " VALUES (FALSE, 'test', now(), 'test', now(), 0, 'partitura.pdf', :key, 'partitura.pdf', 'application/pdf', 'pdf', 10, repeat('0', 64), 'READY')"
+            ).setParameter("key", storageKey).executeUpdate();
+            return ((Number) entityManager.createNativeQuery("SELECT MAX(id) FROM media_asset").getSingleResult()).longValue();
+        });
+    }
+
+    private Long track(String tenant, String name, boolean deleted) {
+        return transactionExecutor.execute(tenant, () -> {
+            entityManager.createNativeQuery("INSERT INTO track (name, state, deleted, insert_by, edit_by) VALUES (:name, 'COMPLETE', :deleted, 'test', 'test')")
+                .setParameter("name", name)
+                .setParameter("deleted", deleted)
+                .executeUpdate();
+            return ((Number) entityManager.createNativeQuery("SELECT MAX(id) FROM track").getSingleResult()).longValue();
+        });
+    }
+
+    private Long uploadJob(String tenant, Long trackId, Long userId, Long mediaId, String status, int hoursAgo, boolean deleted) {
+        return transactionExecutor.execute(tenant, () -> {
+            entityManager.createNativeQuery(
+                "INSERT INTO upload_job (user_id, track_id, source_media_asset_id, status, deleted, insert_by, edit_by, insert_date, edit_date)"
+                    + " VALUES (:user, :track, :media, :status, :deleted, 'test', 'test', now() - make_interval(hours => :hours), now() - make_interval(hours => :hours))"
+            )
+                .setParameter("user", userId)
+                .setParameter("track", trackId)
+                .setParameter("media", mediaId)
+                .setParameter("status", status)
+                .setParameter("deleted", deleted)
+                .setParameter("hours", hoursAgo)
+                .executeUpdate();
+            return ((Number) entityManager.createNativeQuery("SELECT MAX(id) FROM upload_job").getSingleResult()).longValue();
         });
     }
 

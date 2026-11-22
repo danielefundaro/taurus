@@ -2,14 +2,17 @@ package com.fundaro.zodiac.taurus.service.dashboard;
 
 import com.fundaro.zodiac.taurus.config.ApplicationProperties;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryAssignmentStatus;
+import com.fundaro.zodiac.taurus.domain.inventory.InventoryErasureStatus;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryReturnStatus;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryIssueSeverity;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryIssueStatus;
 import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.repository.inventory.InventoryAssignmentDecisionRepository;
 import com.fundaro.zodiac.taurus.repository.inventory.InventoryAssignmentRepository;
+import com.fundaro.zodiac.taurus.repository.inventory.InventoryErasureRequestRepository;
 import com.fundaro.zodiac.taurus.repository.inventory.InventoryReturnRepository;
 import com.fundaro.zodiac.taurus.repository.inventory.InventoryIssueReportRepository;
+import com.fundaro.zodiac.taurus.repository.projection.InventoryErasureSummaryProjection;
 import com.fundaro.zodiac.taurus.repository.projection.InventoryExpirationProjection;
 import com.fundaro.zodiac.taurus.security.RoleGroups;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardDomain;
@@ -21,6 +24,7 @@ import com.fundaro.zodiac.taurus.service.signature.LoanSheetSignatureService;
 
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,6 +48,7 @@ public class InventoryOperationProvider implements DashboardOperationProvider {
     private final ApplicationProperties.QrProperties qrProperties;
     private TenantFeatureService tenantFeatureService;
     private LoanSheetSignatureService signatureService;
+    private InventoryErasureRequestRepository erasureRepository;
 
     public InventoryOperationProvider(
         InventoryAssignmentRepository assignmentRepository,
@@ -68,6 +73,11 @@ public class InventoryOperationProvider implements DashboardOperationProvider {
     @Autowired
     void setSignatureService(LoanSheetSignatureService value) {
         signatureService = value;
+    }
+
+    @Autowired(required = false)
+    void setErasureRepository(InventoryErasureRequestRepository value) {
+        erasureRepository = value;
     }
 
     @Override
@@ -118,7 +128,33 @@ public class InventoryOperationProvider implements DashboardOperationProvider {
             }
         }
         addExpiring(context, administrator, result);
+        if (administrator) addErasures(context, result);
         return result;
+    }
+
+    /**
+     * Erasure requests of people who still hold material: only their number and the date of the oldest, never who
+     * asked. The threshold reminds the one-month term of the GDPR ahead of time; it is not a compliance check.
+     */
+    private void addErasures(DashboardRequestContext context, List<OperationalItemDTO> result) {
+        if (erasureRepository == null) return;
+        InventoryErasureSummaryProjection summary = erasureRepository.summarizeByStatus(InventoryErasureStatus.PENDING_INVENTORY_RESOLUTION);
+        if (summary == null || summary.getRequestCount() == 0 || summary.getOldestRequestedAt() == null) return;
+        ZonedDateTime oldest = summary.getOldestRequestedAt().withZoneSameInstant(context.zoneId());
+        DashboardSeverity severity = oldest.isBefore(context.generatedAt().minusDays(properties.getInventoryErasureWarningDays()))
+            ? DashboardSeverity.DANGER
+            : DashboardSeverity.WARNING;
+        result.add(item(
+            DashboardOperationType.INVENTORY_ERASURES_PENDING,
+            severity,
+            summary.getRequestCount(),
+            "Cancellazioni in attesa di riconsegna",
+            (summary.getRequestCount() == 1 ? "La richiesta è del " : "La richiesta più vecchia è del ")
+                + DateTimeFormatter.ofPattern("dd/MM/yyyy").format(oldest) + ".",
+            oldest,
+            "Gestisci",
+            "/inventory?attention=erasure-requests"
+        ));
     }
 
     /**

@@ -277,13 +277,13 @@ class EventPreparationIT {
         assertThat(entries).allSatisfy(entry -> assertThat(entry.issueCodes()).doesNotContain("PROGRAM_MISSING", "SCORE_NOT_READY"));
         assertThat(many).as("query della valutazione di 15 eventi").hasSize(few.size()).hasSizeLessThanOrEqualTo(8);
 
-        // The whole operational dashboard: the preparation adds its fixed queries to the twelve of the other rows.
+        // The whole operational dashboard: the preparation adds its fixed queries to the fifteen of the other rows.
         enableFeatures(Set.of(TenantFeature.FINANCE, TenantFeature.INVENTORY, TenantFeature.INVENTORY_QR));
         List<String> withoutPreparation = statements(tenant, () -> dashboardService.getOperations(adminToken));
         enableFeatures(ALL_FEATURES);
         List<String> withPreparation = statements(tenant, () -> dashboardService.getOperations(adminToken));
         LOG.info("event_preparation_operational_dashboard without={} with={}", withoutPreparation.size(), withPreparation.size());
-        assertThat(withoutPreparation).hasSizeLessThanOrEqualTo(12);
+        assertThat(withoutPreparation).hasSizeLessThanOrEqualTo(15);
         assertThat(withPreparation.size() - withoutPreparation.size()).as("query aggiunte dalla preparazione").isLessThanOrEqualTo(8);
     }
 

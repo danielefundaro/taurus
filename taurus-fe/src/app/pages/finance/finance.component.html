@@ -519,6 +519,11 @@
                                 (onClick)="exportEventsReport('pdf')" />
                         </div>
                     </div>
+                    @if (eventAttention) {
+                    <app-inline-alert class="block mb-4" severity="info" heading="Filtro attività applicato"
+                        detail="Sono mostrati gli eventi conclusi con importi ancora da incassare o da pagare, come nella sezione Da fare."
+                        actionLabel="Mostra tutti gli eventi" (action)="clearEventAttention()" />
+                    }
                     <div class="filter-grid">
                         <div>
                             <label for="event-from">Dal</label>

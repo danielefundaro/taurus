@@ -2012,6 +2012,22 @@ public class ApplicationProperties {
         @Max(366)
         private int financeUnreconciledWarningDays = 30;
 
+        @Min(0)
+        @Max(366)
+        private int financeEventLookBackDays = 365;
+
+        @Min(0)
+        @Max(366)
+        private int financeEventWarningDays = 30;
+
+        @Min(0)
+        @Max(366)
+        private int inventoryErasureWarningDays = 21;
+
+        @Min(0)
+        @Max(366)
+        private int uploadFailureLookBackDays = 30;
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -2050,6 +2066,43 @@ public class ApplicationProperties {
 
         public void setFinanceUnreconciledWarningDays(int financeUnreconciledWarningDays) {
             this.financeUnreconciledWarningDays = financeUnreconciledWarningDays;
+        }
+
+        public int getFinanceEventLookBackDays() {
+            return financeEventLookBackDays;
+        }
+
+        public void setFinanceEventLookBackDays(int financeEventLookBackDays) {
+            this.financeEventLookBackDays = financeEventLookBackDays;
+        }
+
+        public int getFinanceEventWarningDays() {
+            return financeEventWarningDays;
+        }
+
+        public void setFinanceEventWarningDays(int financeEventWarningDays) {
+            this.financeEventWarningDays = financeEventWarningDays;
+        }
+
+        public int getInventoryErasureWarningDays() {
+            return inventoryErasureWarningDays;
+        }
+
+        public void setInventoryErasureWarningDays(int inventoryErasureWarningDays) {
+            this.inventoryErasureWarningDays = inventoryErasureWarningDays;
+        }
+
+        public int getUploadFailureLookBackDays() {
+            return uploadFailureLookBackDays;
+        }
+
+        public void setUploadFailureLookBackDays(int uploadFailureLookBackDays) {
+            this.uploadFailureLookBackDays = uploadFailureLookBackDays;
+        }
+
+        @AssertTrue(message = "finance-event-warning-days must not exceed finance-event-look-back-days")
+        public boolean isFinanceEventWarningWindowValid() {
+            return financeEventWarningDays <= financeEventLookBackDays;
         }
 
         @AssertTrue(message = "inventory-warning-days must not exceed inventory-expiration-look-ahead-days")

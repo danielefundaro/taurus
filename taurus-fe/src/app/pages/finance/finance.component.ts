@@ -1,5 +1,5 @@
 import { Component, effect, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DialogService } from 'primeng/dynamicdialog';
 import { TableLazyLoadEvent } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
@@ -22,6 +22,7 @@ import {
     FinancialDashboard,
     FinancialDirection,
     FinancialEventStatement,
+    FinanceEventsAttention,
     FinancialEventSummary,
     FinancialMovement,
     FinancialMovementNature,
@@ -78,6 +79,9 @@ export class FinanceComponent implements OnInit {
     protected dashboardTo: Date = new Date();
 
     protected eventFilters: { from?: Date; to?: Date; status?: EventEconomicStatus; query?: string } = {};
+    /** Aperta dalla riga della dashboard: la scheda Eventi mostra solo gli eventi con importi da saldare che la riga conta. */
+    protected eventAttention?: FinanceEventsAttention;
+    private readonly router = inject(Router);
     protected eventStatement?: FinancialEventStatement;
     protected eventStatementLoading = false;
 
@@ -147,6 +151,7 @@ export class FinanceComponent implements OnInit {
     ngOnInit(): void {
         const params = this.route.snapshot.queryParamMap;
         if (params.get('section') === 'movements') this.activeTab = 'movements';
+        if (params.get('tab') === 'events' && params.get('attention') === 'open-positions') this.eventAttention = 'open-positions';
         if (params.get('reconciled') === 'false') this.movementFilters.reconciled = false;
         // The preparation of an event links its own unreconciled movements: the list opens already filtered.
         const eventId = Number(params.get('eventId'));
@@ -419,6 +424,18 @@ export class FinanceComponent implements OnInit {
 
     protected resetEventFilters(): void {
         this.eventFilters = {};
+        this.applyEventFilters();
+    }
+
+    /** Toglie il filtro della dashboard: la scheda torna a tutti gli eventi, con gli altri filtri invariati. */
+    protected clearEventAttention(): void {
+        this.eventAttention = undefined;
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { attention: null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true
+        });
         this.applyEventFilters();
     }
 
@@ -774,7 +791,8 @@ export class FinanceComponent implements OnInit {
                 from: this.eventFilters.from ? toIsoDate(this.eventFilters.from) : undefined,
                 to: this.eventFilters.to ? toIsoDate(this.eventFilters.to) : undefined,
                 status: this.eventFilters.status,
-                query: this.eventFilters.query
+                query: this.eventFilters.query,
+                attention: this.eventAttention
             })
             .pipe(first())
             .subscribe({

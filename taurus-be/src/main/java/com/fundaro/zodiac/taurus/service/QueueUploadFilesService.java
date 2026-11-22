@@ -27,4 +27,7 @@ public interface QueueUploadFilesService extends CommonOpenSearchService<QueueUp
      * Fails, in a transaction of its own, a committed job whose message could not be published: the user can retry it.
      */
     void markUnpublished(Long id, AbstractAuthenticationToken abstractAuthenticationToken);
+
+    /** Archives a failed job, only if it is still in {@code ERROR}: {@code false} when its state changed meanwhile. */
+    boolean archiveFailed(Long id, AbstractAuthenticationToken abstractAuthenticationToken);
 }

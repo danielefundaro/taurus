@@ -5,6 +5,7 @@ import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.multitenancy.TenantContext;
 import com.fundaro.zodiac.taurus.security.SecurityUtils;
 import com.fundaro.zodiac.taurus.service.dashboard.CalendarOperationProvider;
+import com.fundaro.zodiac.taurus.service.dashboard.CatalogueOperationProvider;
 import com.fundaro.zodiac.taurus.service.dashboard.DashboardOperationProvider;
 import com.fundaro.zodiac.taurus.service.dashboard.DashboardRequestContext;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.*;
@@ -13,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +39,7 @@ public class OperationalDashboardService {
     private final ApplicationProperties.DashboardProperties properties;
     private final TenantFeatureService tenantFeatureService;
     private final CalendarOperationProvider calendarOperations;
+    private CatalogueOperationProvider catalogueOperations;
 
     public OperationalDashboardService(
         List<DashboardOperationProvider> providers,
@@ -52,6 +55,11 @@ public class OperationalDashboardService {
         this.properties = applicationProperties.getDashboard();
         this.tenantFeatureService = tenantFeatureService;
         this.calendarOperations = calendarOperations;
+    }
+
+    @Autowired(required = false)
+    void setCatalogueOperations(CatalogueOperationProvider value) {
+        catalogueOperations = value;
     }
 
     public OperationalDashboardDTO getOperations(AbstractAuthenticationToken authentication) {
@@ -74,6 +82,17 @@ public class OperationalDashboardService {
             new RequestAlertException(HttpStatus.BAD_REQUEST, "Unsupported dashboard attention", "OperationalDashboard", "dashboard.attention.invalid")
         );
         return calendarOperations.attentionEventIds(requestContext(authentication), value);
+    }
+
+    /**
+     * The tracks counted by the row of the failed uploads, most recent failure first, for the track list opened by its
+     * link. Like the events, the filter does not depend on {@code application.dashboard.enabled}.
+     */
+    public List<Long> getAttentionTracks(AbstractAuthenticationToken authentication, String attention) {
+        if (catalogueOperations == null || !CatalogueOperationProvider.UPLOAD_FAILED.equals(attention)) {
+            throw new RequestAlertException(HttpStatus.BAD_REQUEST, "Unsupported dashboard attention", "OperationalDashboard", "dashboard.attention.invalid");
+        }
+        return catalogueOperations.attentionTrackIds(requestContext(authentication), attention).orElseThrow();
     }
 
     private DashboardRequestContext requestContext(AbstractAuthenticationToken authentication) {
@@ -197,6 +216,7 @@ public class OperationalDashboardService {
         paths.put(DashboardOperationType.EVENT_PREPARATION_BLOCKED, Set.of("/calendar?attention=event-preparation"));
         paths.put(DashboardOperationType.EVENT_PREPARATION_ATTENTION, Set.of("/calendar?attention=event-preparation"));
         paths.put(DashboardOperationType.EVENT_FOLLOW_UP_REQUIRED, Set.of("/calendar?attention=event-follow-up"));
+        paths.put(DashboardOperationType.CATALOGUE_UPLOADS_FAILED, Set.of("/tracks?attention=upload-failed"));
         paths.put(DashboardOperationType.INVENTORY_DECISION_REQUIRED, Set.of("/inventory?view=mine&attention=pending-decisions"));
         paths.put(DashboardOperationType.INVENTORY_DECISIONS_PENDING, Set.of("/inventory?attention=pending-decisions"));
         paths.put(DashboardOperationType.INVENTORY_SIGNATURE_REQUIRED, Set.of("/inventory?view=mine"));
@@ -207,7 +227,9 @@ public class OperationalDashboardService {
         );
         paths.put(DashboardOperationType.INVENTORY_UNSAFE_ISSUES, Set.of("/inventory?attention=issues-unsafe"));
         paths.put(DashboardOperationType.INVENTORY_LIMITING_ISSUES, Set.of("/inventory?attention=issues-limiting"));
+        paths.put(DashboardOperationType.INVENTORY_ERASURES_PENDING, Set.of("/inventory?attention=erasure-requests"));
         paths.put(DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED, Set.of("/finance?section=movements&reconciled=false"));
+        paths.put(DashboardOperationType.FINANCE_EVENTS_OPEN, Set.of("/finance?tab=events&attention=open-positions"));
         paths.put(DashboardOperationType.NOTIFICATION_DELIVERY_FAILED, Set.of("/admin/notification-delivery?status=FAILED"));
         return Map.copyOf(paths);
     }

@@ -22,4 +22,7 @@ public interface TracksService extends CommonOpenSearchService<Tracks, TracksDTO
     List<QueueUploadFilesDTO> findUploadJobs(Long id, AbstractAuthenticationToken abstractAuthenticationToken);
 
     QueueUploadFilesDTO retryUploadJob(Long id, Long jobId, AbstractAuthenticationToken abstractAuthenticationToken);
+
+    /** Archives a failed upload of the track: it leaves the track page and the dashboard, the uploaded file stays. */
+    void dismissUploadJob(Long id, Long jobId, AbstractAuthenticationToken abstractAuthenticationToken);
 }

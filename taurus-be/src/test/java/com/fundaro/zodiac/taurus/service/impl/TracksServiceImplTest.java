@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -254,6 +255,92 @@ class TracksServiceImplTest {
             .isInstanceOf(RequestAlertException.class)
             .hasMessageContaining("Upload job not found");
         verifyNoInteractions(sender);
+    }
+
+    @Test
+    void archivesAFailedJobWithoutRequeueingIt() {
+        DismissFixture fixture = new DismissFixture(UploadFileStatusEnum.ERROR, 8L);
+        when(fixture.queue.archiveFailed(3L, fixture.token)).thenReturn(true);
+
+        fixture.service.dismissUploadJob(8L, 3L, fixture.token);
+
+        verify(fixture.queue).archiveFailed(3L, fixture.token);
+        verify(fixture.queue, never()).transitionStatus(anyLong(), any(), any(), any());
+        verifyNoInteractions(fixture.sender);
+        assertThat(fixture.registry.counter("taurus.upload.jobs", "operation", "DISMISSED").count()).isEqualTo(1);
+    }
+
+    @Test
+    void refusesToArchiveAJobThatIsNotInError() {
+        for (UploadFileStatusEnum status : List.of(UploadFileStatusEnum.TO_PROCESS, UploadFileStatusEnum.IN_PROGRESS, UploadFileStatusEnum.DONE)) {
+            DismissFixture fixture = new DismissFixture(status, 8L);
+
+            assertThatThrownBy(() -> fixture.service.dismissUploadJob(8L, 3L, fixture.token))
+                .as(status.name())
+                .isInstanceOf(RequestAlertException.class)
+                .satisfies(error -> {
+                    assertThat(((RequestAlertException) error).getErrorKey()).isEqualTo("track.upload.notDismissible");
+                    assertThat(((RequestAlertException) error).getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+                });
+            verify(fixture.queue, never()).archiveFailed(anyLong(), any());
+        }
+    }
+
+    @Test
+    void reportsAConflictWhenTheJobChangedWhileArchiving() {
+        DismissFixture fixture = new DismissFixture(UploadFileStatusEnum.ERROR, 8L);
+        when(fixture.queue.archiveFailed(3L, fixture.token)).thenReturn(false);
+
+        assertThatThrownBy(() -> fixture.service.dismissUploadJob(8L, 3L, fixture.token))
+            .isInstanceOf(RequestAlertException.class)
+            .satisfies(error -> assertThat(((RequestAlertException) error).getErrorKey()).isEqualTo("track.upload.versionConflict"));
+    }
+
+    @Test
+    void hidesAJobOfAnotherTrackFromTheArchiving() {
+        DismissFixture fixture = new DismissFixture(UploadFileStatusEnum.ERROR, 99L);
+
+        assertThatThrownBy(() -> fixture.service.dismissUploadJob(8L, 3L, fixture.token))
+            .isInstanceOf(RequestAlertException.class)
+            .satisfies(error -> assertThat(((RequestAlertException) error).getErrorKey()).isEqualTo("track.upload.notFound"));
+        verify(fixture.queue, never()).archiveFailed(anyLong(), any());
+    }
+
+    /** A track 8 with a job 3, of the given status and track, for the archive command. */
+    private final class DismissFixture {
+        final QueueUploadFilesService queue = mock(QueueUploadFilesService.class);
+        final Sender sender = mock(Sender.class);
+        final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        final JwtAuthenticationToken token = authentication();
+        final TracksServiceImpl service;
+
+        DismissFixture(UploadFileStatusEnum status, long jobTrackId) {
+            TracksRepository repository = mock(TracksRepository.class);
+            TracksMapper mapper = mock(TracksMapper.class);
+            service = new TracksServiceImpl(
+                repository,
+                mapper,
+                queue,
+                mock(MediaRepository.class),
+                mock(InstrumentsRepository.class),
+                sender,
+                new ImageTransformationService(),
+                new UploadJobMetrics(registry),
+                mock(SheetMusicInstrumentSuggestionRepository.class),
+                mock(ScoreWritingCleanup.class)
+            );
+            Tracks track = new Tracks();
+            track.setId(8L);
+            TracksDTO trackDto = new TracksDTO();
+            trackDto.setId(8L);
+            QueueUploadFilesDTO job = new QueueUploadFilesDTO();
+            job.setId(3L);
+            job.setTrackId(jobTrackId);
+            job.setStatus(status);
+            when(repository.findByIdAndDeletedFalse(8L)).thenReturn(Optional.of(track));
+            when(mapper.toDto(track)).thenReturn(trackDto);
+            when(queue.findOne(3L, token)).thenReturn(Optional.of(job));
+        }
     }
 
     @Test

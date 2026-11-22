@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { SelectItem } from 'primeng/api';
 import { DialogService } from 'primeng/dynamicdialog';
@@ -49,6 +49,10 @@ export class InventoryComponent extends ListPageBase implements OnInit {
     protected scope: InventoryAssignmentScope = 'POSSESSED';
     protected sortOptions: SelectItem[] = [];
     protected attention?: 'pending-decisions' | 'pending-returns' | 'expiring' | 'issues-unsafe' | 'issues-limiting';
+    /** Aperto dalla riga delle cancellazioni della dashboard: il riquadro è evidenziato e riceve il focus, l'elenco non cambia. */
+    protected erasureAttention = false;
+    protected erasureRequestsLoaded = false;
+    @ViewChild('erasurePanel') private erasurePanel?: ElementRef<HTMLElement>;
     protected readonly inventoryQrEnabled;
     protected readonly inventoryLoanSheetEnabled;
     protected readonly inventorySignatureEnabled;
@@ -110,6 +114,7 @@ export class InventoryComponent extends ListPageBase implements OnInit {
         if (attention && ['pending-decisions', 'pending-returns', 'expiring', 'issues-unsafe', 'issues-limiting'].includes(attention)) {
             this.attention = attention as typeof this.attention;
         }
+        this.erasureAttention = this.isAdmin && this.viewMode === 'TENANT' && attention === 'erasure-requests';
         this.configureSortOptions();
         // Senza la funzionalità del tenant le API della firma rispondono 403: le prese visione si confermano senza codice.
         if (this.inventorySignatureEnabled())
@@ -144,6 +149,7 @@ export class InventoryComponent extends ListPageBase implements OnInit {
         });
         this.searchTerm = '';
         this.attention = undefined;
+        this.erasureAttention = false;
         this.selectedItems = [];
         this.selectedAssignments = [];
         this.totalRecords = 0;
@@ -438,6 +444,17 @@ export class InventoryComponent extends ListPageBase implements OnInit {
         this.inventoryService
             .getErasureRequests()
             .pipe(first())
-            .subscribe((values) => (this.erasureRequests = values));
+            .subscribe((values) => {
+                this.erasureRequests = values;
+                this.erasureRequestsLoaded = true;
+                if (this.erasureAttention && values.length > 0) setTimeout(() => this.focusErasurePanel());
+            });
+    }
+
+    private focusErasurePanel(): void {
+        const panel = this.erasurePanel?.nativeElement;
+        if (!panel) return;
+        panel.scrollIntoView?.({ block: 'start' });
+        panel.focus({ preventScroll: true });
     }
 }

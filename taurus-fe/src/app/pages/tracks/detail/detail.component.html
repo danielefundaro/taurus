@@ -183,7 +183,10 @@
                                                 </div>
                                             </div>
                                             @if (job.status === 'ERROR') {
-                                                <p-button label="Riprova" icon="pi pi-refresh" severity="secondary" outlined size="small" (onClick)="retryUpload(job)" />
+                                                <div class="flex flex-wrap gap-2">
+                                                    <p-button label="Riprova" icon="pi pi-refresh" severity="secondary" outlined size="small" (onClick)="retryUpload(job)" />
+                                                    <p-button label="Archivia" icon="pi pi-inbox" severity="secondary" text size="small" (onClick)="dismissUpload(job)" />
+                                                </div>
                                             }
                                         </div>
                                     }

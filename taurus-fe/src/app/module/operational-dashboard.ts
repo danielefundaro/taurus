@@ -1,5 +1,5 @@
 export type DashboardResultStatus = 'COMPLETE' | 'PARTIAL';
-export type DashboardDomain = 'LEGAL' | 'CALENDAR' | 'INVENTORY' | 'FINANCE' | 'NOTIFICATIONS';
+export type DashboardDomain = 'LEGAL' | 'CALENDAR' | 'CATALOGUE' | 'INVENTORY' | 'FINANCE' | 'NOTIFICATIONS';
 export type DashboardSeverity = 'DANGER' | 'WARNING' | 'INFO';
 
 export type DashboardOperationType =
@@ -9,6 +9,7 @@ export type DashboardOperationType =
     | 'EVENT_PREPARATION_BLOCKED'
     | 'EVENT_PREPARATION_ATTENTION'
     | 'EVENT_FOLLOW_UP_REQUIRED'
+    | 'CATALOGUE_UPLOADS_FAILED'
     | 'INVENTORY_DECISION_REQUIRED'
     | 'INVENTORY_DECISIONS_PENDING'
     | 'INVENTORY_SIGNATURE_REQUIRED'
@@ -16,7 +17,9 @@ export type DashboardOperationType =
     | 'INVENTORY_ASSIGNMENTS_EXPIRING'
     | 'INVENTORY_UNSAFE_ISSUES'
     | 'INVENTORY_LIMITING_ISSUES'
+    | 'INVENTORY_ERASURES_PENDING'
     | 'FINANCE_MOVEMENTS_UNRECONCILED'
+    | 'FINANCE_EVENTS_OPEN'
     | 'NOTIFICATION_DELIVERY_FAILED';
 
 export interface OperationalSummary {
@@ -50,6 +53,12 @@ export interface OperationalDashboard {
 
 /** Filtri del calendario che il server risolve con la stessa selezione delle righe della dashboard. */
 export type DashboardCalendarAttention = 'event-preparation' | 'event-follow-up';
+
+/** Filtro dell'elenco dei brani che il server risolve con la stessa selezione della riga dei caricamenti non riusciti. */
+export type DashboardTrackAttention = 'upload-failed';
+
+/** Filtro della scheda Eventi dell'economia: gli eventi contati dalla riga degli importi da saldare. */
+export type FinanceEventsAttention = 'open-positions';
 
 export type NotificationDeliveryStatus = 'PENDING' | 'DELIVERED' | 'FAILED' | 'SKIPPED';
 

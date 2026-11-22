@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { DashboardCalendarAttention, OperationalDashboard } from '../module';
+import { DashboardCalendarAttention, DashboardTrackAttention, OperationalDashboard } from '../module';
 
 @Injectable({ providedIn: 'root' })
 export class OperationalDashboardService {
@@ -15,5 +15,10 @@ export class OperationalDashboardService {
     /** Identificativi degli eventi contati da una riga di preparazione, ordinati per scadenza. */
     getAttentionEvents(attention: DashboardCalendarAttention): Observable<number[]> {
         return this.http.get<number[]>(`${environment.baseUrl}/dashboard/operations/calendar-events`, { params: { attention } });
+    }
+
+    /** Identificativi dei brani contati dalla riga dei caricamenti non riusciti, dal fallimento più recente. */
+    getAttentionTracks(attention: DashboardTrackAttention): Observable<number[]> {
+        return this.http.get<number[]>(`${environment.baseUrl}/dashboard/operations/tracks`, { params: { attention } });
     }
 }

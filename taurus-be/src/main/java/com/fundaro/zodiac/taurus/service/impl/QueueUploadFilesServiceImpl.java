@@ -140,6 +140,11 @@ public class QueueUploadFilesServiceImpl
     }
 
     @Override
+    public boolean archiveFailed(Long id, AbstractAuthenticationToken token) {
+        return getRepository().archive(id, UploadFileStatusEnum.ERROR, SecurityUtils.getUserIdFromAuthentication(token)) == 1;
+    }
+
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markUnpublished(Long id, AbstractAuthenticationToken token) {
         transitionStatus(id, UploadFileStatusEnum.TO_PROCESS, UploadFileStatusEnum.ERROR, token);

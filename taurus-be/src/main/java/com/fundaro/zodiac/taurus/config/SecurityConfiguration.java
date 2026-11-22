@@ -139,6 +139,8 @@ public class SecurityConfiguration {
                     .requestMatchers(HttpMethod.GET, "/api/dashboard/operations").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/dashboard/operations/calendar-events")
                     .hasAnyAuthority(RoleGroups.tenantManagers())
+                    .requestMatchers(HttpMethod.GET, "/api/dashboard/operations/tracks")
+                    .hasAnyAuthority(RoleGroups.catalogueManagers())
                     .requestMatchers("/api/dashboard/**").denyAll()
                     .requestMatchers(HttpMethod.POST, "/api/logout").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/legal/status").authenticated()

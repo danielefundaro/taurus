@@ -32,7 +32,10 @@ const BOARD = [
     'INVENTORY_RETURNS_PENDING',
     'INVENTORY_UNSAFE_ISSUES',
     'INVENTORY_LIMITING_ISSUES',
-    'FINANCE_MOVEMENTS_UNRECONCILED'
+    'INVENTORY_ERASURES_PENDING',
+    'FINANCE_MOVEMENTS_UNRECONCILED',
+    'FINANCE_EVENTS_OPEN',
+    'CATALOGUE_UPLOADS_FAILED'
 ];
 
 /** Le voci che ogni ruolo può ricevere, dalla matrice dei profili della specifica; un elenco vuoto ammette tutte le voci. */
@@ -40,10 +43,10 @@ const ALLOWED: Record<Role, string[]> = {
     superAdmin: [],
     admin: [],
     board: BOARD,
-    archivist: [...PERSONAL, 'CALENDAR_AVAILABILITY_REQUIRED'],
+    archivist: [...PERSONAL, 'CALENDAR_AVAILABILITY_REQUIRED', 'CATALOGUE_UPLOADS_FAILED'],
     user: [...PERSONAL, 'CALENDAR_AVAILABILITY_REQUIRED'],
     external: [...PERSONAL, 'CALENDAR_AVAILABILITY_REQUIRED'],
-    treasurer: [...PERSONAL, 'FINANCE_MOVEMENTS_UNRECONCILED']
+    treasurer: [...PERSONAL, 'FINANCE_MOVEMENTS_UNRECONCILED', 'FINANCE_EVENTS_OPEN']
 };
 
 const operationsResponse = (page: Page): Promise<Response> =>
@@ -107,8 +110,11 @@ test.describe('dashboard operativa', () => {
                 const url = new URL(page.url());
                 return `${url.pathname}${url.search}`;
             }).toBe(item.targetPath);
-            if (item.targetPath.startsWith('/calendar')) {
+            if (['/calendar', '/finance?tab=events', '/tracks'].some((prefix) => item.targetPath.startsWith(prefix))) {
                 await expect(page.getByText('Filtro attività applicato')).toBeVisible();
+            }
+            if (item.targetPath === '/inventory?attention=erasure-requests') {
+                await expect(page.getByRole('region', { name: 'Cancellazioni GDPR in attesa di riconsegna' })).toBeFocused();
             }
             const reloaded = operationsResponse(page);
             await page.goto('/');

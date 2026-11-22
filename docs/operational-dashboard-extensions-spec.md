@@ -169,8 +169,8 @@ La matrice vale con le funzionalità del tenant richieste da ciascuna voce.
 | Percorso | Comportamento |
 | --- | --- |
 | `/finance?tab=events&attention=open-positions` | scheda Eventi con i soli eventi contati dalla voce per chi la apre, paginati sul server |
-| `/inventory?attention=erasure-requests` | vista amministrativa con il riquadro «Cancellazioni GDPR in attesa di riconsegna» in evidenza e il focus sul suo titolo |
-| `/tracks?attention=upload-failed` | elenco dei brani con caricamenti contati dalla voce, paginati sul server |
+| `/inventory?attention=erasure-requests` | vista amministrativa con il riquadro «Cancellazioni GDPR in attesa di riconsegna» in evidenza e il focus sul riquadro; se nel frattempo le richieste sono state completate, un avviso lo dice |
+| `/tracks?attention=upload-failed` | elenco dei brani con caricamenti contati dalla voce, dal fallimento più recente |
 
 I tre percorsi entrano nell'allowlist per tipo di `OperationalDashboardService` e nella copia dell'allowlist in `operations-widget.component.ts`.
 
@@ -180,8 +180,8 @@ Le pagine mostrano che il filtro è attivo e offrono il comando per toglierlo. U
 
 Come per gli eventi della preparazione, le pagine non ricalcolano i criteri nel client:
 
-- **Economia**: `GET /api/finance/events` accetta `attention=open-positions` e applica la stessa selezione della voce, compresa la deduplicazione per il chiamante. L'endpoint resta riservato ai gestori economici con `FINANCE` e `CALENDAR`.
-- **Brani**: `GET /api/dashboard/operations/tracks?attention=upload-failed` restituisce gli identificativi dei brani contati, ordinati dal caricamento più recente. L'elenco li pagina con `id.in`. È riservato ai gestori del catalogo.
+- **Economia**: `GET /api/finance/events` accetta `attention=open-positions` e applica la stessa selezione della voce, compresa la deduplicazione per il chiamante, con le finestre calcolate nel fuso del tenant come la voce. L'endpoint resta riservato ai gestori economici con `FINANCE` e `CALENDAR`.
+- **Brani**: `GET /api/dashboard/operations/tracks?attention=upload-failed` restituisce gli identificativi dei brani contati, ordinati dal caricamento più recente. È riservato ai gestori del catalogo. L'elenco legge quei brani con una sola richiesta `id.in` e li pagina nel client, nell'ordine della voce: sono al più i brani con un caricamento non riuscito negli ultimi 30 giorni. In questa vista la ricerca per nome resta attiva, l'ordinamento scelto no.
 
 Un valore di `attention` diverso da quelli ammessi risponde `400 dashboard.attention.invalid`, la chiave già usata per gli eventi.
 
@@ -243,21 +243,21 @@ Ogni voce usa una sola query aggregata, che restituisce conteggi, importi e la d
 - **Cancellazioni**: conteggio e minimo `requested_at` sulle richieste in attesa.
 - **Caricamenti**: conteggio dei brani e dei job e brano del job più recente.
 
-Il bilancio sale di tre query: al più 15 per la richiesta completa con la preparazione spenta, più le 8 fisse della preparazione quando è attiva. Oggi la misura è di 11 query. `OperationalDashboardIT` aggiorna l'asserzione e il dataset:
+Il bilancio sale di tre query: al più 15 per la richiesta completa con la preparazione spenta, più le 8 fisse della preparazione quando è attiva. Prima delle nuove voci la misura era di 11 query. `OperationalDashboardIT` aggiorna l'asserzione e aggiunge al dataset realistico:
 
-- eventi con preventivo, costi e movimenti;
-- almeno 50 richieste di cancellazione;
-- 5.000 job di caricamento in stati diversi.
+- un compenso previsto su un evento ogni quattro;
+- 60 richieste di cancellazione, 40 delle quali in attesa;
+- 300 brani con 5.000 job di caricamento in stati diversi, uno su venticinque in errore e alcuni archiviati.
 
 Gli obiettivi restano quelli della specifica di base: p95 sotto 500 ms, provider sotto 200 ms, risposta sotto 32 kB.
 
-Indici candidati, da aggiungere solo se i piani generici li richiedono:
+Misura del 2026-11-20 su PostgreSQL in Docker, con quel dataset: 14 query per la richiesta completa, p95 di 178 ms, p95 del provider più lento (inventario) di 25 ms, risposta di 3,5 kB. Nei piani generici la query economica usa `idx_calendar_event_range` e `idx_financial_movement_event_date`; caricamenti e cancellazioni leggono le tabelle in sequenza, con costi trascurabili a questi volumi. Nessun indice nuovo è quindi necessario. Restano candidati, se i volumi crescono:
 
 - `upload_job(status, edit_date)` parziale sulle righe non cancellate;
 - `inventory_erasure_request(status, requested_at)`;
-- un indice su `financial_movement(event_id)`, se non già coperto.
+- `calendar_event_cost(event_id)`, oggi assente: la somma dei costi legge la tabella per ogni evento candidato.
 
-Un test di coerenza confronta, sullo stesso dataset, i residui calcolati dalla query con quelli di `FinanceService.economicStatus` evento per evento.
+Un test di coerenza confronta, su eventi con compenso, costi, incassi parziali e saldi, i residui calcolati dalla query con quelli del riepilogo economico dell'evento (`FinanceService.eventSummary`, che applica `economicStatus`), e controlla che la scheda Eventi filtrata elenchi gli stessi eventi.
 
 ## Contenuti e privacy
 
@@ -268,10 +268,10 @@ Un test di coerenza confronta, sullo stesso dataset, i residui calcolati dalla q
 
 ## Frontend
 
-- `module/operational-dashboard.ts`: nuovi tipi e dominio `CATALOGUE`, con la sua etichetta per i domini non disponibili.
+- `module/operational-dashboard.ts`: nuovi tipi e dominio `CATALOGUE`. Il widget non nomina i domini non disponibili, ma mostra un avviso generico: il nuovo dominio non richiede un'etichetta.
 - `operations-widget.component.ts`: nuovi percorsi nell'allowlist.
 - `finance.component.ts`: lettura di `tab=events&attention=open-positions`, filtro attivo con comando per toglierlo. Oggi i filtri della scheda Eventi non si leggono dall'URL.
-- `inventory.component.ts`: nuovo valore `erasure-requests` nell'elenco dei valori ammessi, con evidenza e focus sul riquadro.
+- `inventory.component.ts`: valore `erasure-requests` letto a parte dagli altri filtri, perché non filtra l'elenco: evidenza e focus sul riquadro, nella sola vista amministrativa.
 - Elenco dei brani: lettura di `attention=upload-failed` e paginazione degli identificativi ricevuti.
 - Dettaglio del brano: comando **Archivia** con conferma sui caricamenti in `ERROR`.
 

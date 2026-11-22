@@ -27,6 +27,7 @@ export class OperationsWidgetComponent {
         EVENT_PREPARATION_BLOCKED: ['/calendar?attention=event-preparation'],
         EVENT_PREPARATION_ATTENTION: ['/calendar?attention=event-preparation'],
         EVENT_FOLLOW_UP_REQUIRED: ['/calendar?attention=event-follow-up'],
+        CATALOGUE_UPLOADS_FAILED: ['/tracks?attention=upload-failed'],
         INVENTORY_DECISION_REQUIRED: ['/inventory?view=mine&attention=pending-decisions'],
         INVENTORY_DECISIONS_PENDING: ['/inventory?attention=pending-decisions'],
         INVENTORY_SIGNATURE_REQUIRED: ['/inventory?view=mine'],
@@ -34,7 +35,9 @@ export class OperationsWidgetComponent {
         INVENTORY_ASSIGNMENTS_EXPIRING: ['/inventory?attention=expiring', '/inventory?view=mine&attention=expiring'],
         INVENTORY_UNSAFE_ISSUES: ['/inventory?attention=issues-unsafe'],
         INVENTORY_LIMITING_ISSUES: ['/inventory?attention=issues-limiting'],
+        INVENTORY_ERASURES_PENDING: ['/inventory?attention=erasure-requests'],
         FINANCE_MOVEMENTS_UNRECONCILED: ['/finance?section=movements&reconciled=false'],
+        FINANCE_EVENTS_OPEN: ['/finance?tab=events&attention=open-positions'],
         NOTIFICATION_DELIVERY_FAILED: ['/admin/notification-delivery?status=FAILED']
     };
 

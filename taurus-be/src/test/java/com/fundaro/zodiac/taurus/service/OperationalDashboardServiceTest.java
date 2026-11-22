@@ -16,6 +16,7 @@ import com.fundaro.zodiac.taurus.multitenancy.TenantContext;
 import com.fundaro.zodiac.taurus.security.AuthoritiesConstants;
 import com.fundaro.zodiac.taurus.service.dashboard.CalendarOperationProvider;
 import com.fundaro.zodiac.taurus.service.dashboard.CalendarOperationProvider.CalendarAttention;
+import com.fundaro.zodiac.taurus.service.dashboard.CatalogueOperationProvider;
 import com.fundaro.zodiac.taurus.service.dashboard.DashboardOperationProvider;
 import com.fundaro.zodiac.taurus.service.dashboard.DashboardRequestContext;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardDomain;
@@ -357,6 +358,97 @@ class OperationalDashboardServiceTest {
 
         OperationalDashboardService.validate(unsafe, DashboardDomain.INVENTORY);
         OperationalDashboardService.validate(limiting, DashboardDomain.INVENTORY);
+    }
+
+    @Test
+    void acceptsTheEventsToSettleTheErasuresAndTheFailedUploadsWithTheirOwnTargets() {
+        OperationalDashboardService.validate(
+            item(DashboardOperationType.FINANCE_EVENTS_OPEN, DashboardDomain.FINANCE, DashboardSeverity.INFO, "/finance?tab=events&attention=open-positions"),
+            DashboardDomain.FINANCE
+        );
+        OperationalDashboardService.validate(
+            item(DashboardOperationType.INVENTORY_ERASURES_PENDING, DashboardDomain.INVENTORY, DashboardSeverity.DANGER, "/inventory?attention=erasure-requests"),
+            DashboardDomain.INVENTORY
+        );
+        OperationalDashboardService.validate(
+            item(DashboardOperationType.CATALOGUE_UPLOADS_FAILED, DashboardDomain.CATALOGUE, DashboardSeverity.WARNING, "/tracks?attention=upload-failed"),
+            DashboardDomain.CATALOGUE
+        );
+        assertThatThrownBy(() ->
+            OperationalDashboardService.validate(
+                item(DashboardOperationType.CATALOGUE_UPLOADS_FAILED, DashboardDomain.CATALOGUE, DashboardSeverity.WARNING, "/tracks"),
+                DashboardDomain.CATALOGUE
+            )
+        ).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void theCatalogueComesAfterTheCalendarAndDependsOnNoTenantFeature() {
+        assertThat(DashboardDomain.values()).containsExactly(
+            DashboardDomain.LEGAL,
+            DashboardDomain.CALENDAR,
+            DashboardDomain.CATALOGUE,
+            DashboardDomain.INVENTORY,
+            DashboardDomain.FINANCE,
+            DashboardDomain.NOTIFICATIONS
+        );
+        AtomicInteger asked = new AtomicInteger();
+        DashboardOperationProvider catalogue = new DashboardOperationProvider() {
+            @Override
+            public DashboardDomain domain() {
+                return DashboardDomain.CATALOGUE;
+            }
+
+            @Override
+            public List<OperationalItemDTO> getOperations(DashboardRequestContext context) {
+                asked.incrementAndGet();
+                return List.of();
+            }
+        };
+        when(timeZoneService.currentZoneId()).thenReturn(ZoneId.of("Europe/Rome"));
+        ApplicationProperties properties = new ApplicationProperties();
+        properties.getDashboard().setEnabled(true);
+        OperationalDashboardService service = new OperationalDashboardService(List.of(catalogue), timeZoneService, metrics, properties, tenantFeatureService, calendarOperations);
+
+        try (TenantContext.Scope ignored = TenantContext.use("tenant-a")) {
+            service.getOperations(authentication("tenant-a", AuthoritiesConstants.ARCHIVIST));
+        }
+        assertThat(asked).hasValue(1);
+        verifyNoInteractions(tenantFeatureService);
+    }
+
+    @Test
+    void theTrackFilterAsksTheCatalogueProviderWithTheIdentityOfTheToken() {
+        when(timeZoneService.currentZoneId()).thenReturn(ZoneId.of("Europe/Rome"));
+        CatalogueOperationProvider catalogue = org.mockito.Mockito.mock(CatalogueOperationProvider.class);
+        when(catalogue.attentionTrackIds(any(), eq("upload-failed"))).thenReturn(java.util.Optional.of(List.of(9L, 3L)));
+        OperationalDashboardService service = service(List.of());
+        service.setCatalogueOperations(catalogue);
+
+        try (TenantContext.Scope ignored = TenantContext.use("tenant-a")) {
+            assertThat(service.getAttentionTracks(authentication("tenant-a", AuthoritiesConstants.ARCHIVIST), "upload-failed")).containsExactly(9L, 3L);
+        }
+        ArgumentCaptor<DashboardRequestContext> context = ArgumentCaptor.forClass(DashboardRequestContext.class);
+        verify(catalogue).attentionTrackIds(context.capture(), eq("upload-failed"));
+        assertThat(context.getValue().subject()).isEqualTo("user-1");
+        assertThat(context.getValue().authorities()).containsExactly(AuthoritiesConstants.ARCHIVIST);
+    }
+
+    @Test
+    void theTrackFilterRefusesTheOtherAttentionValues() {
+        CatalogueOperationProvider catalogue = org.mockito.Mockito.mock(CatalogueOperationProvider.class);
+        OperationalDashboardService service = service(List.of());
+        service.setCatalogueOperations(catalogue);
+
+        try (TenantContext.Scope ignored = TenantContext.use("tenant-a")) {
+            for (String attention : java.util.Arrays.asList("event-preparation", "UPLOAD_FAILED", "", null)) {
+                assertThatThrownBy(() -> service.getAttentionTracks(authentication("tenant-a", AuthoritiesConstants.ADMIN), attention))
+                    .as(String.valueOf(attention))
+                    .isInstanceOf(RequestAlertException.class)
+                    .satisfies(error -> assertThat(((RequestAlertException) error).getErrorKey()).isEqualTo("dashboard.attention.invalid"));
+            }
+        }
+        verifyNoInteractions(catalogue);
     }
 
     @Test
