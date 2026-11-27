@@ -4,6 +4,7 @@ import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationAudienceType;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationOutboxAudience;
 import com.fundaro.zodiac.taurus.repository.UsersRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
 import com.fundaro.zodiac.taurus.utils.keycloak.domain.User;
 import com.fundaro.zodiac.taurus.utils.keycloak.service.KeycloakService;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,6 +50,18 @@ class NotificationRecipientResolverTest {
         );
 
         assertThat(recipients).containsExactly("user-1", "user-2");
+    }
+
+    @Test
+    void readsTheInviteesOfAnEventWhenTheNotificationLeaves() {
+        ConvocationRepository convocations = mock(ConvocationRepository.class);
+        when(convocations.activeInvitees(42L)).thenReturn(List.of("invitee-1", "admin-1"));
+        when(usersRepository.findActiveKeycloakIdsByRolesIn(anyCollection())).thenReturn(List.of("admin-1"));
+        NotificationRecipientResolver resolver = new NotificationRecipientResolver(usersRepository, keycloakService);
+        resolver.setConvocations(convocations);
+
+        assertThat(resolver.resolve(List.of(audience(NotificationAudienceType.ROLE, "ROLE_ADMIN"), audience(NotificationAudienceType.EVENT_INVITEES, "42"))))
+            .containsExactlyInAnyOrder("invitee-1", "admin-1");
     }
 
     @Test

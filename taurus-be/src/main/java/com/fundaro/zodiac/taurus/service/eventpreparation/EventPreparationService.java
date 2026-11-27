@@ -13,12 +13,14 @@ import com.fundaro.zodiac.taurus.domain.notification.NotificationPreferencePolic
 import com.fundaro.zodiac.taurus.domain.notification.NotificationSeverity;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationSource;
 import com.fundaro.zodiac.taurus.repository.*;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
 import com.fundaro.zodiac.taurus.repository.eventpreparation.*;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
 import com.fundaro.zodiac.taurus.repository.inventory.*;
 import com.fundaro.zodiac.taurus.security.RoleGroups;
 import com.fundaro.zodiac.taurus.security.SecurityUtils;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
+import com.fundaro.zodiac.taurus.service.dto.convocation.ConvocationDtos.Staffing;
 import com.fundaro.zodiac.taurus.service.eventpreparation.EventPreparationEvaluator.MaterialState;
 import com.fundaro.zodiac.taurus.service.eventpreparation.EventPreparationEvaluator.Reader;
 import com.fundaro.zodiac.taurus.service.eventpreparation.EventPreparationEvaluator.Result;
@@ -73,6 +75,7 @@ public class EventPreparationService {
     private NotificationOutboxPublisher notificationPublisher;
     private TenantFeatureService tenantFeatures;
     private EventPreparationMetrics metrics;
+    private ConvocationRepository convocations;
 
     public EventPreparationService(
         CalendarEventsRepository events,
@@ -108,6 +111,11 @@ public class EventPreparationService {
     }
 
     @Autowired(required = false)
+    void setConvocations(ConvocationRepository convocations) {
+        this.convocations = convocations;
+    }
+
+    @Autowired(required = false)
     void setMetrics(EventPreparationMetrics metrics) {
         this.metrics = metrics;
     }
@@ -131,7 +139,8 @@ public class EventPreparationService {
                 EventPreparationEvaluator.availability(snapshot),
                 inventory ? materials(snapshot, result.materials()) : List.of(),
                 inventory ? plan.getMaterialsVersion() : null,
-                confirmations(snapshot, enabled(TenantFeature.FINANCE), true)
+                confirmations(snapshot, enabled(TenantFeature.FINANCE), true),
+                staffing(snapshot)
             );
         });
     }
@@ -412,7 +421,8 @@ public class EventPreparationService {
 
     private List<PreparationSnapshot> load(String view, List<Subject> subjects, Set<String> areas) {
         try {
-            return loader.load(subjects, new Scope(areas, enabled(TenantFeature.INVENTORY_QR)));
+            ConvocationRepository source = convocations != null && enabled(TenantFeature.EVENT_CONVOCATIONS) ? convocations : null;
+            return loader.load(subjects, new Scope(areas, enabled(TenantFeature.INVENTORY_QR), source));
         } catch (RuntimeException exception) {
             LOG.error("event_preparation_evaluation_failed view={} events={} area=LOAD error={}", view, subjects.size(), exception.getClass().getName());
             throw exception;
@@ -534,11 +544,21 @@ public class EventPreparationService {
     private static Availability ownAvailability(PreparationSnapshot snapshot, String userId) {
         CalendarEventAvailability.Availability answer = snapshot.responses().get(userId);
         CalendarEvents event = snapshot.event();
+        // Who is not invited may still answer, but nobody expects it.
+        int expected = snapshot.convocation().selective() && !snapshot.convocation().invitees().containsKey(userId) ? 0 : 1;
         CalendarEventPreparation plan = snapshot.preparation();
         ZonedDateTime deadline = plan == null || event.getStartDate() == null ? null
             : ZonedDateTime.ofInstant(event.getStartDate().toInstant(), ZoneId.systemDefault()).minusMinutes(plan.getAvailabilityDeadlineMinutes());
-        return new Availability(1, answer == CalendarEventAvailability.Availability.AVAILABLE ? 1 : 0, answer == CalendarEventAvailability.Availability.UNAVAILABLE ? 1 : 0,
-            answer == null ? 1 : 0, null, deadline);
+        return new Availability(expected, answer == CalendarEventAvailability.Availability.AVAILABLE ? 1 : 0, answer == CalendarEventAvailability.Availability.UNAVAILABLE ? 1 : 0,
+            answer == null ? expected : 0, null, deadline);
+    }
+
+    /** The presences appear from the start of the event: before it nobody can have arrived. */
+    private static List<Staffing> staffing(PreparationSnapshot snapshot) {
+        boolean started = snapshot.event().getStartDate() != null && !snapshot.event().getStartDate().toInstant().isAfter(Instant.now());
+        return snapshot.staffing().stream()
+            .map(row -> new Staffing(row.instrumentId(), row.instrumentName(), row.required(), row.available(), row.unavailable(), row.missing(), started ? row.present() : null))
+            .toList();
     }
 
     private static Availability emptyAvailability() {

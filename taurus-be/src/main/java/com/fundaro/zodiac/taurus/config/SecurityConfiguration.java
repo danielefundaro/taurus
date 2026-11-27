@@ -279,6 +279,14 @@ public class SecurityConfiguration {
                         "/api/calendar-events/{eventId}/preparation/no-movements-confirmation"
                     )
                     .hasAnyAuthority(RoleGroups.tenantManagers())
+                    // Who is invited to an event is a matter of people, like the register of the presences: the
+                    // archivist, who reads every event, does not receive it.
+                    .requestMatchers(
+                        "/api/calendar-events/{eventId}/convocation",
+                        "/api/calendar-events/{eventId}/convocation/**",
+                        "/api/calendar-events/convocation/preview"
+                    )
+                    .hasAnyAuthority(RoleGroups.tenantManagers())
                     .requestMatchers(HttpMethod.PATCH, "/api/calendar-events/{id}/availability")
                     .hasAnyAuthority(RoleGroups.tenantManagersAnd(AuthoritiesConstants.ARCHIVIST))
                     .requestMatchers(HttpMethod.PATCH, "/api/calendar-events/{id}/availability/cancel")

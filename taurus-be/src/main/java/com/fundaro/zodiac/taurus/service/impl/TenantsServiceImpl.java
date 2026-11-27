@@ -203,6 +203,7 @@ public class TenantsServiceImpl extends CommonOpenSearchServiceImpl<Tenants, Ten
         if (dto.getEventPayoutsEnabled() == null) dto.setEventPayoutsEnabled(false);
         if (dto.getScoreWritingEnabled() == null) dto.setScoreWritingEnabled(false);
         if (dto.getMembershipFeesEnabled() == null) dto.setMembershipFeesEnabled(false);
+        if (dto.getEventConvocationsEnabled() == null) dto.setEventConvocationsEnabled(false);
     }
 
     private void preserveOmittedFeatureFlags(TenantsDTO dto, Tenants previous) {
@@ -228,6 +229,7 @@ public class TenantsServiceImpl extends CommonOpenSearchServiceImpl<Tenants, Ten
         if (dto.getEventPayoutsEnabled() == null) dto.setEventPayoutsEnabled(previous.getEventPayoutsEnabled());
         if (dto.getScoreWritingEnabled() == null) dto.setScoreWritingEnabled(previous.getScoreWritingEnabled());
         if (dto.getMembershipFeesEnabled() == null) dto.setMembershipFeesEnabled(previous.getMembershipFeesEnabled());
+        if (dto.getEventConvocationsEnabled() == null) dto.setEventConvocationsEnabled(previous.getEventConvocationsEnabled());
     }
 
     /**
@@ -270,7 +272,8 @@ public class TenantsServiceImpl extends CommonOpenSearchServiceImpl<Tenants, Ten
             Map.entry("calendar", Boolean.TRUE.equals(tenant.getCalendarEnabled())),
             Map.entry("eventPayouts", Boolean.TRUE.equals(tenant.getEventPayoutsEnabled())),
             Map.entry("scoreWriting", Boolean.TRUE.equals(tenant.getScoreWritingEnabled())),
-            Map.entry("membershipFees", Boolean.TRUE.equals(tenant.getMembershipFeesEnabled()))
+            Map.entry("membershipFees", Boolean.TRUE.equals(tenant.getMembershipFeesEnabled())),
+            Map.entry("eventConvocations", Boolean.TRUE.equals(tenant.getEventConvocationsEnabled()))
         );
     }
 
@@ -290,7 +293,8 @@ public class TenantsServiceImpl extends CommonOpenSearchServiceImpl<Tenants, Ten
             Map.entry("calendar", Boolean.TRUE.equals(tenant.getCalendarEnabled())),
             Map.entry("eventPayouts", Boolean.TRUE.equals(tenant.getEventPayoutsEnabled())),
             Map.entry("scoreWriting", Boolean.TRUE.equals(tenant.getScoreWritingEnabled())),
-            Map.entry("membershipFees", Boolean.TRUE.equals(tenant.getMembershipFeesEnabled()))
+            Map.entry("membershipFees", Boolean.TRUE.equals(tenant.getMembershipFeesEnabled())),
+            Map.entry("eventConvocations", Boolean.TRUE.equals(tenant.getEventConvocationsEnabled()))
         );
     }
 }

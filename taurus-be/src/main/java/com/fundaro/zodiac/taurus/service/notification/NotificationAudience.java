@@ -16,6 +16,10 @@ public record NotificationAudience(NotificationAudienceType type, String value) 
         return new NotificationAudience(NotificationAudienceType.ALL_ACTIVE_USERS, "*");
     }
 
+    public static NotificationAudience eventInvitees(Long eventId) {
+        return new NotificationAudience(NotificationAudienceType.EVENT_INVITEES, eventId.toString());
+    }
+
     public static NotificationAudience excludedUser(String userId) {
         return new NotificationAudience(NotificationAudienceType.EXCLUDED_USER, userId);
     }

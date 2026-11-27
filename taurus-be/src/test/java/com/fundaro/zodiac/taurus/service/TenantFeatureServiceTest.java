@@ -179,6 +179,28 @@ class TenantFeatureServiceTest {
     }
 
     @Test
+    void chainsTheConvocationsToTheCalendar() {
+        Tenants tenant = tenant("A", true, false);
+        when(repository.findByCodeAndDeletedFalse("A")).thenReturn(Optional.of(tenant));
+
+        TenantContext.run("A", () -> {
+            assertThat(service.current().eventConvocationsEnabled()).isFalse();
+            tenant.setCalendarEnabled(true);
+            tenant.setEventConvocationsEnabled(true);
+            assertThat(service.current().eventConvocationsEnabled()).isTrue();
+
+            tenant.setCalendarEnabled(false);
+            assertThat(service.isEnabled(TenantFeature.EVENT_CONVOCATIONS)).isFalse();
+            assertThatThrownBy(() -> service.requireEnabled(TenantFeature.EVENT_CONVOCATIONS))
+                .extracting(error -> ((RequestAlertException) error).getErrorKey())
+                .isEqualTo("tenantFeature.eventConvocations.disabled");
+        });
+
+        assertThat(service.capabilities().get(TenantFeature.EVENT_CONVOCATIONS).available()).isTrue();
+        assertThat(service.capabilities().get(TenantFeature.EVENT_CONVOCATIONS).dependencies()).containsExactly(TenantFeature.CALENDAR);
+    }
+
+    @Test
     void chainsTheMembershipFeesToTheFinance() {
         Tenants tenant = tenant("A", true, false);
         tenant.setMembershipFeesEnabled(true);

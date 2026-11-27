@@ -30,8 +30,9 @@ public class OperationalDashboardResource {
     }
 
     /**
-     * Identifiers of the events counted by a preparation row, for {@code /calendar?attention=event-preparation} and
-     * {@code /calendar?attention=event-follow-up}. Reserved to administrators by {@code SecurityConfiguration}.
+     * Identifiers of the events counted by a row of the calendar or of the preparation, for
+     * {@code /calendar?attention=missing-availability}, {@code staffing-incomplete}, {@code event-preparation} and
+     * {@code event-follow-up}. Reserved to administrators by {@code SecurityConfiguration}.
      */
     @GetMapping("/operations/calendar-events")
     @RequiresTenantFeature(TenantFeature.CALENDAR)

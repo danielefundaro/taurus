@@ -50,7 +50,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -277,13 +279,23 @@ class EventPreparationIT {
         assertThat(entries).allSatisfy(entry -> assertThat(entry.issueCodes()).doesNotContain("PROGRAM_MISSING", "SCORE_NOT_READY"));
         assertThat(many).as("query della valutazione di 15 eventi").hasSize(few.size()).hasSizeLessThanOrEqualTo(8);
 
-        // The whole operational dashboard: the preparation adds its fixed queries to the fifteen of the other rows.
-        enableFeatures(Set.of(TenantFeature.FINANCE, TenantFeature.INVENTORY, TenantFeature.INVENTORY_QR));
+        // Invitees and staffing come with the query of the participants: the evaluation of selective events costs the same.
+        sql(tenant, "UPDATE calendar_event SET convocation_mode = 'SELECTED'");
+        sql(tenant, "INSERT INTO calendar_event_invitee (event_id, user_id, instrument_id, origin, invited_at, invited_by)"
+            + " SELECT e.id, u.id, " + instrument + ", 'INSTRUMENT', now(), 'test' FROM calendar_event e CROSS JOIN app_user u WHERE u.keycloak_id LIKE '" + prefix("member") + "%'");
+        sql(tenant, "INSERT INTO calendar_event_staffing (event_id, instrument_id, required_count, insert_by) SELECT id, " + instrument + ", 9, 'test' FROM calendar_event");
+        enableFeatures(Stream.concat(ALL_FEATURES.stream(), Stream.of(TenantFeature.EVENT_CONVOCATIONS)).collect(Collectors.toSet()));
+        List<String> selective = statements(tenant, () -> preparationService.dashboardEntries(from, to));
+        assertThat(selective).as("query della valutazione con convocati e organico").hasSizeLessThanOrEqualTo(8);
+        assertThat(call(tenant, () -> preparationService.dashboardEntries(from, to))).hasSize(15).allSatisfy(entry -> assertThat(entry.issueCodes()).contains("AVAILABILITY_INCOMPLETE"));
+
+        // The whole operational dashboard: the preparation adds its fixed queries to the sixteen of the other rows.
+        enableFeatures(Set.of(TenantFeature.FINANCE, TenantFeature.INVENTORY, TenantFeature.INVENTORY_QR, TenantFeature.EVENT_CONVOCATIONS));
         List<String> withoutPreparation = statements(tenant, () -> dashboardService.getOperations(adminToken));
-        enableFeatures(ALL_FEATURES);
+        enableFeatures(Stream.concat(ALL_FEATURES.stream(), Stream.of(TenantFeature.EVENT_CONVOCATIONS)).collect(Collectors.toSet()));
         List<String> withPreparation = statements(tenant, () -> dashboardService.getOperations(adminToken));
         LOG.info("event_preparation_operational_dashboard without={} with={}", withoutPreparation.size(), withPreparation.size());
-        assertThat(withoutPreparation).hasSizeLessThanOrEqualTo(15);
+        assertThat(withoutPreparation).hasSizeLessThanOrEqualTo(16);
         assertThat(withPreparation.size() - withoutPreparation.size()).as("query aggiunte dalla preparazione").isLessThanOrEqualTo(8);
     }
 

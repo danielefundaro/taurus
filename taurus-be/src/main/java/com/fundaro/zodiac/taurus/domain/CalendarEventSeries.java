@@ -1,5 +1,6 @@
 package com.fundaro.zodiac.taurus.domain;
 
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.enumeration.RecurrenceEndType;
 import com.fundaro.zodiac.taurus.domain.enumeration.RecurrenceFrequency;
 import jakarta.persistence.CascadeType;
@@ -68,6 +69,19 @@ public class CalendarEventSeries extends StateFieldsOpenSearch {
     @JoinColumn(name = "series_id", nullable = false)
     @OrderColumn(name = "display_order")
     private List<CalendarEventSeriesCost> costs = new ArrayList<>();
+
+    /** Whom the series addresses. Read only: {@code ConvocationRepository} writes it together with the version of the convocation. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "convocation_mode", nullable = false, length = 16, insertable = false, updatable = false)
+    private ConvocationMode convocationMode = ConvocationMode.ALL;
+
+    public ConvocationMode getConvocationMode() {
+        return convocationMode;
+    }
+
+    public void setConvocationMode(ConvocationMode convocationMode) {
+        this.convocationMode = convocationMode;
+    }
 
     public String getIdempotencyKey() {
         return idempotencyKey;

@@ -14,6 +14,7 @@ import com.fundaro.zodiac.taurus.domain.inventory.InventoryAssignment;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryAssignmentStatus;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryCondition;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryItem;
+import com.fundaro.zodiac.taurus.service.convocation.StaffingCoverage;
 import com.fundaro.zodiac.taurus.service.eventpreparation.PreparationSnapshot.MaterialRow;
 import com.fundaro.zodiac.taurus.service.eventpreparation.PreparationSnapshot.Score;
 import com.fundaro.zodiac.taurus.service.impl.FinanceService;
@@ -133,7 +134,7 @@ final class EventPreparationEvaluator {
     static Availability availability(PreparationSnapshot snapshot) {
         CalendarEvents event = snapshot.event();
         CalendarEventPreparation plan = snapshot.preparation();
-        Set<String> expected = snapshot.participants().expected(event.getState());
+        Set<String> expected = snapshot.expected();
         int available = 0;
         int unavailable = 0;
         for (Map.Entry<String, CalendarEventAvailability.Availability> response : snapshot.responses().entrySet())
@@ -245,7 +246,8 @@ final class EventPreparationEvaluator {
             rows.isEmpty() ? "Il programma è vuoto: non ci sono spartiti da verificare" : "Completa gli spartiti e i relativi file", action, missing);
         if (!inReview.isEmpty())
             checks.flag("SCORE_ALTERNATIVE_IN_REVIEW", "SCORES", Severity.WARNING, "Alcune parti alternative sono ancora in revisione", action, inReview);
-        coverage(snapshot, checks, action);
+        // A required staffing says which instruments are needed: the estimate from the answers would only repeat it.
+        if (snapshot.convocation().staffing().isEmpty()) coverage(snapshot, checks, action);
     }
 
     /**
@@ -253,7 +255,7 @@ final class EventPreparationEvaluator {
      * parts has none. Only counts reach the details, never who plays what.
      */
     private void coverage(PreparationSnapshot snapshot, Checks checks, String action) {
-        Set<String> expected = snapshot.participants().expected(snapshot.event().getState());
+        Set<String> expected = snapshot.expected();
         Map<Long, String> names = new HashMap<>();
         Map<Long, Integer> players = new HashMap<>();
         snapshot.responses().forEach((participant, answer) -> {
@@ -283,11 +285,19 @@ final class EventPreparationEvaluator {
     private void availability(PreparationSnapshot snapshot, Reader reader, Checks checks) {
         area = "AVAILABILITY";
         Availability availability = availability(snapshot);
-        int minimum = snapshot.preparation().getMinimumAvailableParticipants() == null ? 1 : snapshot.preparation().getMinimumAvailableParticipants();
+        List<StaffingCoverage.Row> uncovered = snapshot.staffing().stream().filter(row -> row.shortfall() > 0).toList();
+        // The minimum adds to the staffing; without either of them at least one person has to come.
+        int implied = snapshot.convocation().staffing().isEmpty() ? 1 : 0;
+        int minimum = snapshot.preparation().getMinimumAvailableParticipants() == null ? implied : snapshot.preparation().getMinimumAvailableParticipants();
         boolean expired = availability.deadline() != null && !now.isBefore(availability.deadline().toInstant());
         List<IssueDetail> details = new ArrayList<>();
         if (availability.available() < minimum)
             details.add(new IssueDetail(null, "Disponibili", "BELOW_MINIMUM", availability.available() + " su " + minimum + " richiesti", null));
+        // The staffing is a matter of the managers: who prepares only the programme learns that it is not covered.
+        if (reader == Reader.ARCHIVIST && !uncovered.isEmpty())
+            details.add(new IssueDetail(null, "Organico", "BELOW_REQUIRED", "I disponibili non coprono ancora l’organico richiesto", null));
+        else uncovered.forEach(row -> details.add(new IssueDetail(row.instrumentId(), row.instrumentName(), "BELOW_REQUIRED",
+            row.available() + (row.available() == 1 ? " disponibile su " : " disponibili su ") + row.required(), null)));
         if (availability.missing() > 0)
             details.add(new IssueDetail(null, "Risposte mancanti", "RESPONSES_MISSING", availability.missing() + " partecipanti non hanno ancora risposto", null));
         checks.check("AVAILABILITY_INCOMPLETE", "AVAILABILITY", details.isEmpty(), expired ? Severity.BLOCKER : Severity.WARNING,

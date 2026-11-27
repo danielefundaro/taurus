@@ -478,7 +478,7 @@ class OperationalDashboardServiceTest {
         OperationalDashboardService service = service(List.of());
 
         try (TenantContext.Scope ignored = TenantContext.use("tenant-a")) {
-            for (String attention : java.util.Arrays.asList("missing-availability", "EVENT_PREPARATION", "", null)) {
+            for (String attention : java.util.Arrays.asList("my-missing-availability", "EVENT_PREPARATION", "", null)) {
                 assertThatThrownBy(() -> service.getAttentionEvents(authentication("tenant-a", AuthoritiesConstants.ADMIN), attention))
                     .as(String.valueOf(attention))
                     .isInstanceOf(RequestAlertException.class)

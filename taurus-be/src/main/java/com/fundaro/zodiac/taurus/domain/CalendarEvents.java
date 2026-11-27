@@ -1,10 +1,13 @@
 package com.fundaro.zodiac.taurus.domain;
 
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ManyToOne;
@@ -95,6 +98,11 @@ public class CalendarEvents extends StateFieldsOpenSearch {
 
     @Column(name = "series_excluded", nullable = false)
     private Boolean seriesExcluded = false;
+
+    /** Whom the event addresses. Read only: {@code ConvocationRepository} writes it together with the version of the convocation. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "convocation_mode", nullable = false, length = 16, insertable = false, updatable = false)
+    private ConvocationMode convocationMode = ConvocationMode.ALL;
 
     public Date getStartDate() {
         return startDate;
@@ -222,6 +230,14 @@ public class CalendarEvents extends StateFieldsOpenSearch {
 
     public void setSeriesExcluded(Boolean seriesExcluded) {
         this.seriesExcluded = seriesExcluded;
+    }
+
+    public ConvocationMode getConvocationMode() {
+        return convocationMode;
+    }
+
+    public void setConvocationMode(ConvocationMode convocationMode) {
+        this.convocationMode = convocationMode;
     }
 
     public UUID getCalendarUid() {

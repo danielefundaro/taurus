@@ -4,6 +4,7 @@ import com.fundaro.zodiac.taurus.domain.CalendarEventPresence;
 import com.fundaro.zodiac.taurus.domain.CalendarEvents;
 import com.fundaro.zodiac.taurus.domain.EventCost;
 import com.fundaro.zodiac.taurus.domain.Users;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.finance.EventPayoutAdjustment;
 import com.fundaro.zodiac.taurus.domain.finance.EventPayoutSettlement;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialCategory;
@@ -167,6 +168,16 @@ class PayoutServiceTest {
             .containsExactly(amount("135"), amount("135"), amount("135"), amount("135"), amount("65"));
         assertThat(result.lines().get(4).reason()).isEqualTo("Presente a metà serata");
         assertThat(result.dueTotal()).isEqualByComparingTo("605");
+    }
+
+    @Test
+    void sharesWithWhoeverWasPresentAlsoWhenTheEventInvitesOnlySome() {
+        movement(1L, FinancialDirection.INCOME, "1000");
+        EventPayoutDTO general = service.simulate(70L, null, null, authentication());
+
+        concert.setConvocationMode(ConvocationMode.SELECTED);
+
+        assertThat(service.simulate(70L, null, null, authentication())).usingRecursiveComparison().isEqualTo(general);
     }
 
     @Test

@@ -4,16 +4,22 @@ import com.fundaro.zodiac.taurus.domain.CalendarEventAvailability;
 import com.fundaro.zodiac.taurus.domain.CalendarEventPresence;
 import com.fundaro.zodiac.taurus.domain.CalendarEvents;
 import com.fundaro.zodiac.taurus.domain.Users;
+import com.fundaro.zodiac.taurus.domain.convocation.CalendarEventInvitee;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.criteria.CalendarEventsCriteria;
+import com.fundaro.zodiac.taurus.domain.criteria.CalendarEventsCriteria.ConvokedAudience;
 import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.rabbitmq.EventReminderProducer;
 import com.fundaro.zodiac.taurus.repository.CalendarEventsRepository;
 import com.fundaro.zodiac.taurus.repository.UsersRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository.OwnInvitation;
 import com.fundaro.zodiac.taurus.security.RoleGroups;
 import com.fundaro.zodiac.taurus.security.SecurityUtils;
 import com.fundaro.zodiac.taurus.service.CalendarEventsService;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
+import com.fundaro.zodiac.taurus.service.convocation.ConvocationService;
+import com.fundaro.zodiac.taurus.service.convocation.EventAudienceResolver;
 import com.fundaro.zodiac.taurus.service.dto.CalendarEventsDTO;
 import com.fundaro.zodiac.taurus.service.dto.EventPresentUserDTO;
 import com.fundaro.zodiac.taurus.service.dto.EventUserEntryDTO;
@@ -28,13 +34,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.jhipster.service.filter.LongFilter;
@@ -51,6 +62,7 @@ public class CalendarEventsServiceImpl
     private final EventReminderProducer reminderProducer;
     private final TenantFeatureService tenantFeatureService;
     private CalendarFeedEventLifecycle calendarFeedLifecycle;
+    private ConvocationService convocations;
 
     public CalendarEventsServiceImpl(
         CalendarEventsRepository repository,
@@ -70,6 +82,11 @@ public class CalendarEventsServiceImpl
         this.calendarFeedLifecycle = value;
     }
 
+    @Autowired
+    void setConvocations(ConvocationService value) {
+        this.convocations = value;
+    }
+
     @Override
     public CalendarEventsDTO save(CalendarEventsDTO dto, AbstractAuthenticationToken token) {
         applyDefaultEndDate(dto);
@@ -81,13 +98,19 @@ public class CalendarEventsServiceImpl
         entity.setAvailabilities(new ArrayList<>());
         entity.setPresences(new ArrayList<>());
         if (calendarFeedLifecycle != null) calendarFeedLifecycle.apply(entity, null);
-        return featureSafe(saveEntity(entity, token, true));
+        CalendarEventsDTO result = saveEntity(entity, token, true);
+        if (dto.getConvocation() != null && convocations != null) {
+            convocations.initialize(entity, dto.getConvocation(), token);
+            result.setConvocationMode(entity.getConvocationMode());
+        }
+        return featureSafe(personal(result, audienceOf(token)));
     }
 
     @Override
     public CalendarEventsDTO update(Long id, CalendarEventsDTO dto, AbstractAuthenticationToken token) {
         applyDefaultEndDate(dto);
         CalendarEvents entity = findEntity(id);
+        StateEnum previousState = entity.getState();
         CalendarFeedEventLifecycle.Snapshot feedBefore = calendarFeedLifecycle == null ? null : calendarFeedLifecycle.snapshot(entity);
         boolean financeEnabled = financeEnabled();
         java.math.BigDecimal persistedFee = entity.getFee();
@@ -102,7 +125,9 @@ public class CalendarEventsServiceImpl
         if (calendarFeedLifecycle != null) calendarFeedLifecycle.apply(entity, feedBefore);
         CalendarEventsDTO result = featureSafe(saveEntity(entity, token, false));
         reminderProducer.rescheduleForAvailableUsers(result, availableUsers(entity));
-        return result;
+        // After the reminders: whoever leaves the invitees with the new state loses the one just planned again.
+        if (convocations != null) convocations.stateChanged(entity, previousState, token);
+        return personal(result, audienceOf(token));
     }
 
     @Override
@@ -132,7 +157,11 @@ public class CalendarEventsServiceImpl
             own.setEquals(audience.ownId());
             criteria.setPresentUserId(own);
         }
-        return super.findEntitiesByCriteria(criteria, pageable, token).map(dto -> visibleTo(dto, audience));
+        criteria.convokedFor(Boolean.TRUE.equals(criteria.getConvokedOnly()) ? new ConvokedAudience(audience.subject(), audience.expectedStates(), audience.convocations()) : null);
+        Page<CalendarEventsDTO> page = super.findEntitiesByCriteria(criteria, pageable, token);
+        // The invitations of the page are read together, before each event is adapted to the caller.
+        personal(page.getContent(), audience);
+        return page.map(dto -> withoutOthersData(dto, audience));
     }
 
     @Override
@@ -148,6 +177,26 @@ public class CalendarEventsServiceImpl
                 query.distinct(true);
                 addFilter(predicates, cb, root.join("presences").join("user").get("id"), criteria.getPresentUserId());
             }
+            criteria.optionalConvokedAudience().ifPresent(audience -> {
+                Predicate expected = audience.expectedStates().isEmpty() ? cb.disjunction() : root.get("state").in(audience.expectedStates());
+                if (!audience.selective()) {
+                    predicates.add(expected);
+                    return;
+                }
+                Subquery<Long> invited = query.subquery(Long.class);
+                Root<CalendarEventInvitee> invitee = invited.from(CalendarEventInvitee.class);
+                Root<Users> person = invited.from(Users.class);
+                invited.select(invitee.get("id")).where(
+                    cb.equal(invitee.get("eventId"), root.get("id")),
+                    cb.isFalse(invitee.get("deleted")),
+                    cb.equal(person.get("id"), invitee.get("userId")),
+                    cb.equal(person.get("keycloakId"), audience.subject())
+                );
+                predicates.add(cb.or(
+                    cb.and(cb.equal(root.get("convocationMode"), ConvocationMode.ALL), expected),
+                    cb.and(cb.equal(root.get("convocationMode"), ConvocationMode.SELECTED), cb.exists(invited))
+                ));
+            });
             return cb.and(predicates.toArray(Predicate[]::new));
         });
     }
@@ -236,7 +285,7 @@ public class CalendarEventsServiceImpl
                 event.getPresences().add(presence);
             });
         }
-        return featureSafe(saveEntity(event, token, false));
+        return featureSafe(personal(saveEntity(event, token, false), audienceOf(token)));
     }
 
     @Override
@@ -304,7 +353,7 @@ public class CalendarEventsServiceImpl
         if (calendarFeedLifecycle != null) calendarFeedLifecycle.apply(event, feedBefore);
         CalendarEventsDTO result = getMapper().toDto(getRepository().save(event));
         reminderProducer.cancelAllPending(id);
-        return featureSafe(result);
+        return featureSafe(personal(result, audienceOf(token)));
     }
 
     private CalendarEvents findEntity(Long id) {
@@ -349,24 +398,63 @@ public class CalendarEventsServiceImpl
      * other participants without their identifiers, and no notes on presences. Their own identifier stays, so the
      * client can find its own answer, and the facade of the external members can keep only that.
      */
-    private record Audience(boolean manager, Long ownId) {
+    private record Audience(boolean manager, Long ownId, String subject, Set<StateEnum> expectedStates, boolean convocations) {
         boolean owns(Long userId) {
             return ownId != null && Objects.equals(userId, ownId);
         }
     }
 
     private Audience audienceOf(AbstractAuthenticationToken token) {
-        if (RoleGroups.isTenantManager(token)) return new Audience(true, null);
+        boolean manager = RoleGroups.isTenantManager(token);
         String keycloakId = token == null ? null : SecurityUtils.getUserIdFromAuthentication(token);
-        Long ownId = keycloakId == null ? null : usersRepository.findByKeycloakIdAndDeletedFalse(keycloakId).map(Users::getId).orElse(null);
-        return new Audience(false, ownId);
+        Long ownId = manager || keycloakId == null ? null : usersRepository.findByKeycloakIdAndDeletedFalse(keycloakId).map(Users::getId).orElse(null);
+        return audience(token, manager, ownId, keycloakId);
     }
 
     private Audience audienceOf(AbstractAuthenticationToken token, Users caller) {
-        return new Audience(RoleGroups.isTenantManager(token), caller.getId());
+        return audience(token, RoleGroups.isTenantManager(token), caller.getId(), caller.getKeycloakId());
+    }
+
+    private Audience audience(AbstractAuthenticationToken token, boolean manager, Long ownId, String subject) {
+        Set<String> authorities = token == null ? Set.of() : token.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toUnmodifiableSet());
+        return new Audience(manager, ownId, subject, EventAudienceResolver.expectedStates(authorities), convocations != null && convocations.enabled());
+    }
+
+    private CalendarEventsDTO personal(CalendarEventsDTO dto, Audience audience) {
+        personal(List.of(dto), audience);
+        return dto;
+    }
+
+    /**
+     * What the events ask of the caller: whether an answer is expected and, with a selective convocation, whether they
+     * are invited and for which instrument. Nobody learns here who else is invited.
+     */
+    private void personal(List<CalendarEventsDTO> events, Audience audience) {
+        List<Long> selective = !audience.convocations() ? List.of()
+            : events.stream().filter(dto -> dto.getConvocationMode() == ConvocationMode.SELECTED).map(CalendarEventsDTO::getId).toList();
+        Map<Long, OwnInvitation> own = selective.isEmpty() ? Map.of() : convocations.ownInvitations(selective, audience.subject());
+        for (CalendarEventsDTO dto : events) {
+            if (!audience.convocations()) dto.setConvocationMode(null);
+            if (dto.getConvocationMode() != ConvocationMode.SELECTED) {
+                dto.setExpectedToRespond(audience.expectedStates().contains(dto.getState()));
+                continue;
+            }
+            OwnInvitation invitation = own.get(dto.getId());
+            dto.setConvoked(invitation != null);
+            // A draft is invisible to its invitees: nobody can answer it yet.
+            dto.setExpectedToRespond(invitation != null && (dto.getState() == StateEnum.COMPLETE || dto.getState() == StateEnum.PUBLIC));
+            if (invitation != null) {
+                dto.setConvocationInstrumentId(invitation.instrumentId());
+                dto.setConvocationInstrumentName(invitation.instrumentName());
+            }
+        }
     }
 
     private CalendarEventsDTO visibleTo(CalendarEventsDTO dto, Audience audience) {
+        return withoutOthersData(personal(dto, audience), audience);
+    }
+
+    private CalendarEventsDTO withoutOthersData(CalendarEventsDTO dto, Audience audience) {
         featureSafe(dto);
         if (audience.manager()) return dto;
         dto.setFee(null);

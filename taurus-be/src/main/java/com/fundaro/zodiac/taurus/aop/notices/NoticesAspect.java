@@ -1,5 +1,6 @@
 package com.fundaro.zodiac.taurus.aop.notices;
 
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import com.fundaro.zodiac.taurus.domain.finance.AccountingYearStatus;
@@ -11,6 +12,7 @@ import com.fundaro.zodiac.taurus.domain.notification.NotificationSeverity;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationSource;
 import com.fundaro.zodiac.taurus.security.SecurityUtils;
 import com.fundaro.zodiac.taurus.service.*;
+import com.fundaro.zodiac.taurus.service.convocation.ConvocationService;
 import com.fundaro.zodiac.taurus.service.dto.*;
 import com.fundaro.zodiac.taurus.service.dto.finance.FinanceDtos.*;
 import com.fundaro.zodiac.taurus.service.dto.inventory.*;
@@ -33,6 +35,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
@@ -58,6 +61,7 @@ public class NoticesAspect {
     private final CalendarEventsService calendarEventsService;
     private final InventoryNoticeDataService inventoryNoticeDataService;
     private final FinanceNoticeDataService financeNoticeDataService;
+    private ConvocationService convocations;
 
     private static final Set<RoleEnum> FINANCE_NOTIFICATION_ROLES = Set.of(
         RoleEnum.ROLE_ADMIN,
@@ -90,6 +94,11 @@ public class NoticesAspect {
         this.financeNoticeDataService = financeNoticeDataService;
     }
 
+    @Autowired
+    void setConvocations(ConvocationService value) {
+        this.convocations = value;
+    }
+
     @Around("execution(public * com.fundaro.zodiac.taurus.service.impl.CommonOpenSearchServiceImpl.save(..))")
     private Object onSave(ProceedingJoinPoint joinPoint) throws Throwable {
         AbstractAuthenticationToken token = getAbstractAuthenticationToken(joinPoint);
@@ -119,7 +128,9 @@ public class NoticesAspect {
         } else if (dto instanceof CalendarEventsDTO calendarEventsDTO) {
             String name = "Evento: creato", message = actor + " ha creato l'evento " + quoted(dto.getName()) + ".";
 
-            if (calendarEventsDTO.getState() == StateEnum.PUBLIC) {
+            if (selective(calendarEventsDTO)) {
+                publishSelective(name, message, token, calendarEventsDTO, calendarEventsDTO.getState(), false);
+            } else if (calendarEventsDTO.getState() == StateEnum.PUBLIC) {
                 publishWholeTenant(name, message, token);
             } else {
                 publishEditorial(name, message, token);
@@ -251,7 +262,9 @@ public class NoticesAspect {
             CalendarEventsDTO oldCalendar = (CalendarEventsDTO) oldFinal;
             String name = "Evento: aggiornato", message = actor + " ha aggiornato l'evento " + quoted(dto.getName()) + ".";
 
-            if (oldCalendar.getState() != StateEnum.PUBLIC) {
+            if (selective(calendarEventsDTO)) {
+                publishSelectiveUpdate(oldCalendar, calendarEventsDTO, name, message, actor, token);
+            } else if (oldCalendar.getState() != StateEnum.PUBLIC) {
                 if (calendarEventsDTO.getState() != StateEnum.PUBLIC) {
                     publishEditorial(name, message, token);
                 } else {
@@ -316,7 +329,9 @@ public class NoticesAspect {
         } else if (dto instanceof CalendarEventsDTO calendarEventsDTO) {
             String name = "Evento: rimosso", message = actor + " ha rimosso l'evento " + quoted(dto.getName()) + ".";
 
-            if (calendarEventsDTO.getState() == StateEnum.PUBLIC) {
+            if (selective(calendarEventsDTO)) {
+                publishSelective(name, message, token, calendarEventsDTO, calendarEventsDTO.getState(), true);
+            } else if (calendarEventsDTO.getState() == StateEnum.PUBLIC) {
                 publishWholeTenant(name, message, token);
             } else {
                 publishEditorial(name, message, token);
@@ -1236,6 +1251,90 @@ public class NoticesAspect {
             FINANCE_NOTIFICATION_ROLES.stream().map(NotificationAudience::role).collect(java.util.stream.Collectors.toSet()),
             null
         ));
+    }
+
+    /** With the feature off the event reaches the service without a mode, and addresses the whole association. */
+    private static boolean selective(CalendarEventsDTO event) {
+        return event.getConvocationMode() == ConvocationMode.SELECTED;
+    }
+
+    private static boolean visible(StateEnum state) {
+        return state == StateEnum.COMPLETE || state == StateEnum.PUBLIC;
+    }
+
+    /**
+     * The changes of an event with a selective convocation never reach the whole tenant: its invitees, and who said they
+     * are coming, hear of it when it appears, disappears or changes date, place or state. The managers hear of everything.
+     */
+    private void publishSelectiveUpdate(
+        CalendarEventsDTO before,
+        CalendarEventsDTO after,
+        String title,
+        String message,
+        String actor,
+        AbstractAuthenticationToken token
+    ) {
+        boolean wasVisible = visible(before.getState());
+        if (!visible(after.getState())) {
+            if (wasVisible)
+                publishSelective(
+                    "Evento: rimosso",
+                    actor + " ha rimosso l'evento " + quoted(after.getName()) + " dai contenuti pubblicati.",
+                    token,
+                    after,
+                    before.getState(),
+                    true
+                );
+            else publishEditorial(title, message, token);
+            return;
+        }
+        if (!wasVisible || before.getState() != StateEnum.PUBLIC && after.getState() == StateEnum.PUBLIC) {
+            publishSelective(
+                "Evento: pubblicato",
+                actor + " ha pubblicato l'evento " + quoted(after.getName()) + ".",
+                token,
+                after,
+                after.getState(),
+                wasVisible
+            );
+            return;
+        }
+        boolean relevant =
+            before.getState() != after.getState() ||
+                !sameInstant(before.getStartDate(), after.getStartDate()) ||
+                !sameInstant(before.getEndDate(), after.getEndDate()) ||
+                !Objects.equals(trimToNull(before.getLocation()), trimToNull(after.getLocation()));
+        if (relevant) publishSelective(title, message, token, after, after.getState(), true);
+        else publishEditorial(title, message, token);
+    }
+
+    private static boolean sameInstant(Date first, Date second) {
+        return first == null || second == null ? first == second : first.getTime() == second.getTime();
+    }
+
+    /** The managers and, while the event is or was visible in {@code state}, its invitees and possibly who is coming. */
+    private void publishSelective(
+        String title,
+        String message,
+        AbstractAuthenticationToken token,
+        CalendarEventsDTO event,
+        StateEnum state,
+        boolean withAvailable
+    ) {
+        if (!visible(state)) {
+            publishEditorial(title, message, token);
+            return;
+        }
+        Set<NotificationAudience> audiences = new LinkedHashSet<>(Set.of(
+            NotificationAudience.role(RoleEnum.ROLE_ADMIN),
+            NotificationAudience.role(RoleEnum.ROLE_BOARD),
+            NotificationAudience.role(RoleEnum.ROLE_SUPER_ADMIN),
+            NotificationAudience.role(RoleEnum.ROLE_ARCHIVIST)
+        ));
+        audiences.add(NotificationAudience.eventInvitees(event.getId()));
+        if (withAvailable && convocations != null)
+            convocations.available(event.getId(), state).forEach(user -> audiences.add(NotificationAudience.user(user)));
+        publish(title, message, token, audiences);
     }
 
     private void publishAdmins(String title, String message, AbstractAuthenticationToken token) {

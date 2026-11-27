@@ -27,6 +27,11 @@ public interface CalendarEventsMapper extends EntityOpenSearchMapper<CalendarEve
     @Mapping(target = "unavailableUsers", ignore = true)
     @Mapping(target = "presentUsers", ignore = true)
     @Mapping(target = "seriesId", source = "series.id")
+    @Mapping(target = "expectedToRespond", ignore = true)
+    @Mapping(target = "convoked", ignore = true)
+    @Mapping(target = "convocationInstrumentId", ignore = true)
+    @Mapping(target = "convocationInstrumentName", ignore = true)
+    @Mapping(target = "convocation", ignore = true)
     CalendarEventsDTO toDto(CalendarEvents calendarEvents);
 
     @Mapping(target = "availabilities", ignore = true)
@@ -39,6 +44,7 @@ public interface CalendarEventsMapper extends EntityOpenSearchMapper<CalendarEve
     @Mapping(target = "seriesSequence", ignore = true)
     @Mapping(target = "seriesException", ignore = true)
     @Mapping(target = "seriesExcluded", ignore = true)
+    @Mapping(target = "convocationMode", ignore = true)
     CalendarEvents toEntity(CalendarEventsDTO dto);
 
     @Override
@@ -54,6 +60,7 @@ public interface CalendarEventsMapper extends EntityOpenSearchMapper<CalendarEve
     @Mapping(target = "seriesSequence", ignore = true)
     @Mapping(target = "seriesException", ignore = true)
     @Mapping(target = "seriesExcluded", ignore = true)
+    @Mapping(target = "convocationMode", ignore = true)
     void partialUpdate(@MappingTarget CalendarEvents entity, CalendarEventsDTO dto);
 
     EventCostDTO toCostDto(EventCost cost);

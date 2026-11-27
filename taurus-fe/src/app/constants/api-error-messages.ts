@@ -247,6 +247,7 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'tenantFeature.eventPayouts.disabled': 'La funzionalità Compensi ai presenti non è disponibile per questo tenant',
     'tenantFeature.scoreWriting.disabled': 'La funzionalità Scrittura musicale non è disponibile per questo tenant',
     'tenantFeature.membershipFees.disabled': 'La funzionalità Quote associative non è disponibile per questo tenant',
+    'tenantFeature.eventConvocations.disabled': 'La funzionalità Convocazioni agli eventi non è disponibile per questo tenant',
 
     // Users and tenants
     'user.limit.exceeded': 'Raggiunto il numero massimo di utenti del tenant ({maximum})',
@@ -580,6 +581,17 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'calendar.series.reminder.invalid': "Il promemoria deve essere compreso tra 0 e {maximum} minuti prima dell'evento",
     'calendar.reminder.invalid': "Il promemoria deve essere compreso tra 0 e {maximum} minuti prima dell'evento",
     'calendar.reminder.availabilityMissing': 'Confermare la propria disponibilità prima di impostare un promemoria',
+    'calendar.convocation.invalid': 'Criteri di convocazione non validi: scegli almeno uno strumento o una persona, senza ripetizioni',
+    'calendar.convocation.limit': 'I criteri di convocazione possono essere al massimo {maximum}',
+    'calendar.convocation.referenceNotFound': 'Uno strumento o una persona della convocazione non esiste più: ricarica la pagina',
+    'calendar.convocation.versionConflict': 'La convocazione è stata modificata da un altro utente: ricaricala prima di salvare',
+    'calendar.convocation.audienceInvalid': (args) =>
+        Number(args['count'] ?? 1) === 1
+            ? 'Una persona indicata per nome non vedrebbe l’evento in questo stato: toglila dai criteri o rendi pubblico l’evento'
+            : `${args['count']} persone indicate per nome non vedrebbero l’evento in questo stato: toglile dai criteri o rendi pubblico l’evento`,
+    'calendar.convocation.notInvited': 'La persona non è convocata: ricarica la convocazione',
+    'calendar.staffing.invalid': 'Organico non valido: ogni strumento compare una volta, con una quantità da 1 a {maximum}',
+    'calendar.staffing.limit': 'L’organico può avere al massimo {maximum} strumenti',
     'calendarFeed.notFound': 'Feed non trovato',
     'calendarFeed.limit': 'Raggiunto il numero massimo di {maximum} feed attivi',
     'calendarFeed.active': 'Revocare il feed prima di eliminarlo',

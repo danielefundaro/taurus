@@ -18,6 +18,7 @@ public record TenantFeaturesDTO(
     boolean calendarEnabled,
     boolean eventPayoutsEnabled,
     boolean scoreWritingEnabled,
-    boolean membershipFeesEnabled
+    boolean membershipFeesEnabled,
+    boolean eventConvocationsEnabled
 ) {
 }

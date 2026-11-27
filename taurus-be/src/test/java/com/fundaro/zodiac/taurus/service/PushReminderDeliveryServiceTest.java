@@ -17,6 +17,7 @@ import com.fundaro.zodiac.taurus.domain.notification.NotificationSource;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationStatus;
 import com.fundaro.zodiac.taurus.multitenancy.TenantContext;
 import com.fundaro.zodiac.taurus.repository.PushReminderRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
 import com.fundaro.zodiac.taurus.service.notification.NotificationPreferenceDecision;
 import com.fundaro.zodiac.taurus.service.notification.PushDeliveryResult;
 
@@ -125,6 +126,23 @@ class PushReminderDeliveryServiceTest {
         verifyNoInteractions(pushService);
         assertThat(reminder.getStatus()).isEqualTo(NotificationStatus.SKIPPED);
         assertThat(reminder.getSkipReason()).isEqualTo("REMINDERS_DISABLED");
+    }
+
+    @Test
+    void skipsAReminderOfSomebodyTakenOffTheInvitees() {
+        PushReminder reminder = ready(reminder());
+        TenantFeatureService features = mock(TenantFeatureService.class);
+        when(features.isEnabled(any())).thenReturn(true);
+        ConvocationRepository convocations = mock(ConvocationRepository.class);
+        when(convocations.uninvited(42L, "user-1")).thenReturn(true);
+        service.setTenantFeatureService(features);
+        service.setConvocations(convocations);
+
+        service.process(7L);
+
+        verifyNoInteractions(pushService);
+        assertThat(reminder.getStatus()).isEqualTo(NotificationStatus.SKIPPED);
+        assertThat(reminder.getSkipReason()).isEqualTo("NOT_INVITED");
     }
 
     /**

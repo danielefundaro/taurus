@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+  <changeSet id="20261123100000-1" author="taurus">
+    <comment>Per-tenant switch for the convocations and the staffing of the events: off for every tenant, so every event
+      keeps addressing the whole association.</comment>
+    <addColumn schemaName="public" tableName="tenant">
+      <column name="event_convocations_enabled" type="boolean" defaultValueBoolean="false">
+        <constraints nullable="false"/>
+      </column>
+    </addColumn>
+    <rollback>
+      <dropColumn schemaName="public" tableName="tenant" columnName="event_convocations_enabled"/>
+    </rollback>
+  </changeSet>
+</databaseChangeLog>

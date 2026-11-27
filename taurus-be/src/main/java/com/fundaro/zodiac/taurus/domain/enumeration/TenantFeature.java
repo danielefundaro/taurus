@@ -17,7 +17,8 @@ public enum TenantFeature {
     CALENDAR("calendar"),
     EVENT_PAYOUTS("eventPayouts"),
     SCORE_WRITING("scoreWriting"),
-    MEMBERSHIP_FEES("membershipFees");
+    MEMBERSHIP_FEES("membershipFees"),
+    EVENT_CONVOCATIONS("eventConvocations");
 
     private final String errorKey;
 
@@ -45,6 +46,8 @@ public enum TenantFeature {
             case SCORE_WRITING -> List.of(SCORE_PLAYBACK);
             // The payments of the fees are income movements of the finance.
             case MEMBERSHIP_FEES -> List.of(FINANCE);
+            // The invitees and the staffing belong to the events of the calendar.
+            case EVENT_CONVOCATIONS -> List.of(CALENDAR);
             default -> List.of();
         };
     }
