@@ -49,6 +49,14 @@ L'importazione resta additiva, validata per intero prima di scrivere, applicata 
 - Annullamento di un'importazione applicata.
 - Modifica o eliminazione di movimenti e assegnazioni esistenti.
 
+## Decisioni
+
+| Aspetto | Decisione |
+| --- | --- |
+| Presa visione | Ogni assegnazione importata attende la presa visione del socio, anche quando l'associazione ha un foglio firmato su carta |
+| Conti archiviati | Un conto archiviato blocca i movimenti e i trasferimenti che lo usano (`ACCOUNT_ARCHIVED`): va riattivato prima dell'importazione |
+| Saldi iniziali ripetuti | In una seconda importazione, un saldo iniziale uguale a quello già registrato viene saltato; uno diverso resta un errore |
+
 ## Nuove sezioni
 
 `OnboardingSection` riceve tre valori, applicati in quest'ordine dentro la sequenza esistente:
@@ -140,6 +148,8 @@ Alla validazione:
 | riferimento duplicato nel file | errore `DUPLICATE_IN_FILE` |
 
 «Stessi dati» significa: per i movimenti conto, data, direzione, importo e descrizione; per i trasferimenti conti, data e importo; per le assegnazioni oggetto, utente, quantità e data di consegna.
+
+La stessa logica vale per i saldi iniziali, che non hanno un riferimento persistito. Un saldo iniziale uguale a quello già registrato per il conto (`initial_balance = true`, stessa data, stessa direzione e stesso importo) viene saltato con `EXISTING_RECORD_WILL_BE_SKIPPED`. Un saldo diverso, oppure un conto con movimenti ma senza saldo iniziale, resta l'errore `OPENING_BALANCE_NOT_ALLOWED`.
 
 Grazie a questa regola uno storico troppo lungo per un solo file (5.000 righe) si importa in più job, e un file corretto dopo un errore si può caricare di nuovo per intero.
 
@@ -321,6 +331,7 @@ Autorizzazioni, tenant attivo e funzionalità `ONBOARDING_IMPORT` sono invariati
   - chiavi già usate con dati uguali, diversi o eliminate;
   - data precedente al saldo iniziale;
   - quantità oltre la disponibilità, anche sommando più righe;
+  - saldo iniziale uguale a quello registrato saltato, diverso in errore;
   - utente saltato che usa l'utente esistente.
 - `OnboardingDomainApplicationServiceTest`:
   - ordine di applicazione;
@@ -332,7 +343,7 @@ Autorizzazioni, tenant attivo e funzionalità `ONBOARDING_IMPORT` sono invariati
 - `OnboardingImportIT`:
   - saldi e aperture degli esercizi successivi uguali a quelli ottenuti inserendo gli stessi movimenti con `FinanceService`;
   - correzione dell'apertura mancante per un saldo iniziale in un anno con esercizi successivi;
-  - seconda importazione dello stesso file senza doppioni;
+  - seconda importazione dello stesso file, saldi iniziali compresi, senza doppioni né errori;
   - conflitto nato dopo la validazione rilevato dal preflight;
   - nessuna notifica per riga;
   - una notifica per assegnatario con l'opzione attiva e nessuna con l'opzione spenta;
@@ -366,14 +377,113 @@ Le nuove verifiche entrano nel [runbook di test](runbook-test.md) accanto a `ONB
 10. Movimenti e assegnazioni importati conservano il job di origine.
 11. Un errore in qualunque sezione annulla tutto il commit e avvia la compensazione delle identità.
 12. Le prestazioni restano entro gli obiettivi della specifica di base.
+13. Una seconda importazione dello stesso file, saldi iniziali compresi, supera la validazione e non crea righe nuove.
 
 ## Adozione e compatibilità
 
 - La migrazione aggiunge colonne con valori predefiniti e non modifica i dati esistenti.
 - Le nuove sezioni compaiono solo con le funzionalità richieste e con `ONBOARDING_IMPORT`.
 - I workbook preparati prima restano validi.
+- Cambia la ripetizione dei saldi iniziali: un saldo uguale a quello già registrato, che oggi blocca la validazione con `OPENING_BALANCE_NOT_ALLOWED`, viene saltato.
 - Il ricalcolo delle aperture dopo i saldi iniziali cambia un comportamento esistente: un'importazione futura di saldi iniziali in un anno con esercizi successivi creerà le aperture che oggi mancano. Le importazioni già applicate non vengono corrette automaticamente: un ricalcolo manuale dalla scheda Esercizi le allinea.
 - Rollback: la versione precedente ignora le nuove colonne. I job con le nuove sezioni non ancora applicati vanno annullati prima del rollback.
+
+## Piano di sviluppo
+
+Lo sviluppo procede in sei fasi, ciascuna su un ramo verificato e unibile da solo. Le nuove sezioni compaiono appena `OnboardingSection` le contiene. Per questo restano fuori da `OnboardingImportService.availableSections()` e dal template finché la fase 5 non è chiusa: le fasi intermedie non cambiano la procedura guidata.
+
+La specifica è approvata e non ha requisiti aperti: lo sviluppo può partire dalla fase 1.
+
+| Fase | Contenuto | Moduli | Dipende da | Dimensione |
+| ---: | --- | --- | --- | --- |
+| 1 | Ricalcolo delle aperture condiviso | BE | — | media |
+| 2 | Modello dati, sezioni e template | BE, FE | — | piccola |
+| 3 | Movimenti e trasferimenti: validazione e commit | BE | 1, 2 | alta |
+| 4 | Assegnazioni: validazione e commit | BE | 2, 3 | media |
+| 5 | Anteprima dell'impatto e procedura guidata | BE, FE | 3, 4 | media |
+| 6 | Provenienza nelle pagine e chiusura | BE, FE, documentazione | 5 | piccola |
+
+Le fasi 3 e 4 sono indipendenti nel contenuto, ma modificano gli stessi servizi (`OnboardingValidationService`, `OnboardingDomainApplicationService`): vanno in sequenza. La fase 1 si unisce subito, perché corregge un comportamento esistente.
+
+### Fase 1: ricalcolo delle aperture condiviso
+
+- `recalculateFollowingYears`, `recalculateOpening`, `balance` ed `ensureYear` escono da `FinanceService` e passano in un componente di `service/finance`. `NoticesAspect` non intercetta quel componente, quindi il ricalcolo non genera notifiche di riporto. `FinanceService` lo usa senza cambiare comportamento.
+- `balance` oggi legge tutti i movimenti dell'anno per ogni conto e filtra in memoria. Il componente somma per conto in SQL.
+- L'applicazione dei saldi iniziali usa `ensureYear` invece della propria copia e, dopo i saldi, ricalcola le aperture dal primo anno toccato.
+- Correzione del difetto esistente sul saldo iniziale indicato con il riferimento del conto (vedi i punti di attenzione).
+- Un saldo iniziale uguale a quello già registrato viene saltato invece di bloccare la validazione, come stabilisce la sezione [Riferimenti e ripetizione](#riferimenti-e-ripetizione). Il controllo usa lo stesso conto che risolve il commit, per nome o per riferimento.
+- Test:
+  - `FinanceServiceTest` invariato;
+  - nuovo test del componente;
+  - IT con un saldo iniziale importato in un anno che ha esercizi successivi;
+  - IT con una seconda importazione dello stesso file di saldi iniziali, che salta le righe uguali.
+
+### Fase 2: modello dati, sezioni e template
+
+- Migrazione tenant con le colonne di provenienza, `import_key` e `notify_assignees`; enum dell'origine delle assegnazioni e motivo `IMPORTED` in `InventoryRevisionReason`.
+- `OnboardingSection` riceve `ASSIGNMENTS`, `MOVEMENTS` e `TRANSFERS` con le loro colonne. Le sezioni sono salvate come stringhe, quindi l'ordine dell'enum non tocca i dati esistenti.
+- Gli switch esaustivi di `OnboardingValidationService` (`validateRequired`, `key`, `keyColumn`) e di `OnboardingTemplateService` (`example`, `addValidations`) ricevono i nuovi casi, ancora senza regole di dominio.
+- Foglio `Istruzioni` con le nuove regole.
+- Frontend: tipo `OnboardingSection` in `onboarding.module.ts`, etichette delle sezioni e dei codici in `onboarding.component.ts`.
+- Test: `OnboardingTemplateServiceTest` per fogli, esempi e convalide.
+
+### Fase 3: movimenti e trasferimenti
+
+- Chiavi di ripetizione: UUID di versione 5 con uno spazio dei nomi fisso per sezione. Java offre solo la versione 3 (`UUID.nameUUIDFromBytes`), quindi serve un piccolo metodo con SHA-1. Gli spazi dei nomi sono costanti che non cambiano più.
+- Validazione con un numero fisso di query:
+  - chiavi esistenti, eliminate comprese, lette a blocchi;
+  - conti, categorie e saldi iniziali letti una volta.
+- Regole e codici della sezione [Movimenti](#movimenti) e della sezione [Trasferimenti](#trasferimenti), ripetute nel preflight.
+- Commit: passi 8, 9 e 10 del [commit applicativo](#commit-applicativo).
+  - Le gambe dei trasferimenti seguono `FinanceService.createTransfer`.
+  - `riconciliato = SI` registra autore e istante dell'applicazione.
+  - Inserimenti a blocchi.
+  - Ricalcolo con il componente della fase 1.
+- I codici dei problemi diventano costanti condivise da validazione, rapporto e test.
+- Test:
+  - `OnboardingValidationServiceTest` e `OnboardingDomainApplicationServiceTest`;
+  - in `OnboardingImportIT`, saldi uguali a quelli dei movimenti inseriti con `FinanceService`, seconda importazione senza doppioni, conflitto nato dopo la validazione e misura con 5.000 movimenti su tre esercizi.
+
+### Fase 4: assegnazioni
+
+- Validazione:
+  - oggetto e utente, con l'e-mail normalizzata;
+  - quantità sommate su più righe e su quelle già in carico;
+  - gli avvisi `USER_INACTIVE`, `ITEM_UNSAFE_ISSUE`, `ASSIGNMENT_EXPIRED` e `ASSIGNMENT_NOT_IN_LOAN_SHEET`.
+- Commit al passo 4. Gli oggetti si bloccano in ordine di identificativo, per non andare in stallo con le assegnazioni manuali: serve una variante a insiemi di `InventoryItemRepository.findForUpdate`. Le quantità si ricontrollano dopo il blocco.
+- `assigned_at` viene dalla data di consegna nel fuso del tenant (`TenantTimeZoneService`).
+- La revisione 1 `IMPORTED`, senza decisione, si salva con `saveAll`. L'aspetto delle notifiche intercetta solo `save`.
+- Fase D: una notifica per assegnatario con la chiave `onboarding:{jobId}:ASSIGNMENTS_REVIEW:{userId}`, solo con `notifyAssignees`.
+- Test:
+  - unitari sulle regole;
+  - IT senza notifiche per riga e con una notifica per assegnatario solo se richiesta;
+  - IT con le prese visione in attesa contate dalla dashboard esistente.
+
+### Fase 5: anteprima dell'impatto e procedura guidata
+
+- `GET /api/onboarding/imports/{id}/impact`, calcolato dallo staging e dai dati correnti con letture aggregate, con `Cache-Control: no-store`.
+- `apply` accetta `notifyAssignees`; il CSV si scarica anche per le nuove sezioni.
+- Frontend:
+  - le nuove sezioni nel passo **Prepara**;
+  - il riepilogo dell'impatto nel passo **Controlla**;
+  - l'opzione sugli assegnatari nel passo **Conferma**;
+  - i conteggi nel comando **Avvia importazione**.
+- Le nuove sezioni entrano in `availableSections()`.
+- Test: `onboarding.component.spec.ts`, `onboarding.service.spec.ts` e IT dell'impatto senza scritture.
+
+### Fase 6: provenienza nelle pagine e chiusura
+
+- Filtro per job di origine nell'elenco dei movimenti e filtro per provenienza nella vista amministrativa dell'inventario. L'assegnazione mostra «Importata il gg/mm/aaaa». L'esito dell'importazione collega le due pagine già filtrate.
+- Voci `ONB-017` e successive nel [runbook dei test](runbook-test.md) per il collaudo manuale.
+- Aggiornamento della [specifica di base](tenant-onboarding-import-spec.md#evoluzioni-successive-compatibili). La [esportazione dei dati del tenant](tenant-data-export-spec.md) potrà produrre le nuove sezioni.
+- Catalogo: stato `implemented`, prove e soglie di copertura aggiornate.
+- Verifiche: `./mvnw verify -Dtaurus.test.requireDocker=true`, `npm run test:coverage`, `npm run build` e i validatori del catalogo.
+
+### Punti di attenzione
+
+- **Difetto esistente sul saldo iniziale.** La validazione cerca il conto del saldo iniziale solo per nome. Se la riga usa il `riferimento` di un conto del file che riutilizza un conto esistente con movimenti, la validazione passa. Il commit poi fallisce e avvia la compensazione delle identità. Il risultato viene dalla lettura del codice e va confermato con un test nella fase 1.
+- **Prestazioni del ricalcolo.** Senza la somma in SQL della fase 1, cinque anni di storico su più conti rallentano anche la gestione economica, che usa lo stesso calcolo.
+- **Notifiche delle revisioni.** `InventoryAssignmentRevisionRepository.save` notifica sempre l'assegnatario. Il commit deve usare solo `saveAll`, e un test lo verifica: un `save` aggiunto in seguito invierebbe una notifica per ogni assegnazione importata.
 
 ## Decisioni rinviate
 
@@ -384,5 +494,4 @@ Le nuove verifiche entrano nel [runbook di test](runbook-test.md) accanto a `ONB
 
 ## Requisiti aperti
 
-- Confermare che le assegnazioni importate debbano sempre attendere la presa visione del socio, anche quando l'associazione dispone di un foglio firmato su carta.
-- Confermare che un conto archiviato debba bloccare l'importazione dello storico, invece di accettare movimenti passati su conti chiusi.
+Nessuno: le decisioni sono raccolte nella sezione [Decisioni](#decisioni).

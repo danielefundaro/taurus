@@ -6,7 +6,7 @@ Fonte: [`docs/features.json`](features.json). Rigenerare con `node scripts/docs/
 | ID | Funzionalità | Tipo | Progettazione | Consegna | Moduli | Migrazioni | Test | Release | Verificata |
 | --- | --- | --- | --- | --- | --- | --- | ---: | --- | --- |
 | `application-errors-standard` | [Standard degli errori applicativi](application-errors-standard.md) | standard | approved | implemented | BE, FE, Repository | 0 | [5](#application-errors-standard-evidenze) | non rilasciata | 2026-10-26 |
-| `attendance-statistics` | [Statistiche delle presenze](attendance-statistics-spec.md) | feature | draft | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-11-20 |
+| `attendance-statistics` | [Statistiche delle presenze](attendance-statistics-spec.md) | feature | approved | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-11-20 |
 | `board-role` | [Ruolo direttivo](board-role-spec.md) | feature | approved | implemented | Keycloak, BE, FE | 0 | [12](#board-role-evidenze) | non rilasciata | 2026-11-05 |
 | `documentation-implementation-alignment` | [Governance e allineamento tra documentazione e implementazione](documentation-implementation-alignment-spec.md) | standard | approved | implemented | Repository | 0 | [1](#documentation-implementation-alignment-evidenze) | non rilasciata | 2026-10-23 |
 | `email-layout-standard` | [Aspetto unificato delle e-mail](email-layout-standard.md) | standard | approved | implemented | Keycloak, BE | 0 | [4](#email-layout-standard-evidenze) | non rilasciata | 2026-11-03 |
@@ -39,10 +39,10 @@ Fonte: [`docs/features.json`](features.json). Rigenerare con `node scripts/docs/
 | `score-preview-printing` | [Anteprima e stampa degli spartiti](score-preview-printing-spec.md) | feature | approved | implemented | FE | 0 | [2](#score-preview-printing-evidenze) | non rilasciata | 2026-10-24 |
 | `shared-user-account` | [Account di accesso condiviso fra tenant](shared-user-account-spec.md) | feature | approved | implemented | BE, FE | 0 | [2](#shared-user-account-evidenze) | non rilasciata | 2026-11-02 |
 | `taurus-layout-standard` | [Taurus Layout Standard](taurus-layout-standard.md) | standard | approved | implemented | FE | 0 | [7](#taurus-layout-standard-evidenze) | non rilasciata | 2026-11-17 |
-| `tenant-data-export` | [Esportazione dei dati del tenant](tenant-data-export-spec.md) | feature | draft | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-11-20 |
+| `tenant-data-export` | [Esportazione dei dati del tenant](tenant-data-export-spec.md) | feature | approved | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-11-20 |
 | `tenant-feature-flags` | [Funzionalità configurabili per tenant](tenant-feature-flags-spec.md) | feature | approved | implemented | BE, FE, Keycloak | [5](#tenant-feature-flags-evidenze) | [21](#tenant-feature-flags-evidenze) | non rilasciata | 2026-11-04 |
 | `tenant-onboarding-import` | [Onboarding guidato e importazione iniziale del tenant](tenant-onboarding-import-spec.md) | feature | approved | implemented | BE, FE | [4](#tenant-onboarding-import-evidenze) | [13](#tenant-onboarding-import-evidenze) | non rilasciata | 2026-11-17 |
-| `tenant-onboarding-movements-assignments` | [Importazione di movimenti economici e assegnazioni dell'inventario](tenant-onboarding-movements-assignments-spec.md) | feature | draft | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-11-20 |
+| `tenant-onboarding-movements-assignments` | [Importazione di movimenti economici e assegnazioni dell'inventario](tenant-onboarding-movements-assignments-spec.md) | feature | approved | not-planned | BE, FE | 0 | 0 | non rilasciata | 2026-11-20 |
 | `test-runbook` | [Runbook di test e qualificazione Taurus](runbook-test.md) | standard | approved | in-progress | Repository, BE, FE, Keycloak, Info | 0 | [10](#test-runbook-evidenze) | non rilasciata | 2026-11-17 |
 | `track-instrument-suggestions` | [Strumenti da aggiungere dai PDF delle tracce](track-instrument-suggestions-spec.md) | feature | approved | implemented | BE, FE | [1](#track-instrument-suggestions-evidenze) | [10](#track-instrument-suggestions-evidenze) | non rilasciata | 2026-11-01 |
 | `track-page-image-editing` | [Modifica e analisi delle immagini delle parti](track-page-image-editing-spec.md) | feature | approved | implemented | BE, FE | [2](#track-page-image-editing-evidenze) | [9](#track-page-image-editing-evidenze) | non rilasciata | 2026-11-06 |
@@ -68,7 +68,7 @@ Fonte: [`docs/features.json`](features.json). Rigenerare con `node scripts/docs/
 - Implementazione: nessuna
 - Migrazioni: nessuna
 - Test: nessuna
-- Note: Bozza del 2026-11-20 dalla voce 7 del report docs/reports/nuove-funzionalita-proposte.md. Gli eventi non hanno un tipo: si usa il profilo della preparazione. La regola dei partecipanti attesi, oggi ripetuta in CalendarOperationProvider, PreparationSnapshot e nel frontend del calendario, viene raccolta in EventAudienceResolver, condiviso con le convocazioni nominali.
+- Note: Bozza del 2026-11-20 dalla voce 7 del report docs/reports/nuove-funzionalita-proposte.md. Gli eventi non hanno un tipo: si usa il profilo della preparazione. La regola dei partecipanti attesi, oggi ripetuta in CalendarOperationProvider, PreparationSnapshot e nel frontend del calendario, viene raccolta in EventAudienceResolver, condiviso con le convocazioni nominali. Requisiti aperti chiusi: dialogo di attivazione confermato, limiti di 12 e 36 mesi, Tesoriere escluso dalla consultazione completa, data di creazione in Taurus come data d'ingresso con un solo periodo per socio, vista personale limitata agli eventi visibili nel calendario. Specifica approvata, con il piano di sviluppo in sei fasi.
 
 <a id="board-role-evidenze"></a>
 ### Ruolo direttivo
@@ -330,7 +330,7 @@ Fonte: [`docs/features.json`](features.json). Rigenerare con `node scripts/docs/
 - Implementazione: nessuna
 - Migrazioni: nessuna
 - Test: nessuna
-- Note: Bozza del 2026-11-20 dalla voce 9 del report docs/reports/nuove-funzionalita-proposte.md. Solo XLSX: nel CSV la neutralizzazione delle formule cambierebbe i dati reimportati. Oggi non esiste un job generico di esportazione con scadenza; i modelli più vicini sono OnboardingWorker e l'incisione delle partiture.
+- Note: Bozza del 2026-11-20 dalla voce 9 del report docs/reports/nuove-funzionalita-proposte.md. Solo XLSX: nel CSV la neutralizzazione delle formule cambierebbe i dati reimportati. Oggi non esiste un job generico di esportazione con scadenza; i modelli più vicini sono OnboardingWorker e l'incisione delle partiture. Requisiti aperti chiusi: Direttivo escluso, file conservato 7 giorni con download senza limite di numero, informativa a carico del tenant, voce Esportazione dati nel menu di amministrazione per Super Admin e Admin, inventario nei workbook successivi quando il primo supera i limiti dell'importazione. Specifica approvata, con il piano di sviluppo in sei fasi.
 
 <a id="tenant-feature-flags-evidenze"></a>
 ### Funzionalità configurabili per tenant
@@ -354,7 +354,7 @@ Fonte: [`docs/features.json`](features.json). Rigenerare con `node scripts/docs/
 - Implementazione: nessuna
 - Migrazioni: nessuna
 - Test: nessuna
-- Note: Bozza del 2026-11-20 dalla voce 12 del report docs/reports/nuove-funzionalita-proposte.md. Rilevato nel codice: l'importazione dei saldi iniziali non ricalcola le aperture degli esercizi successivi, e ogni InventoryAssignmentRevisionRepository.save pubblica la notifica di presa visione anche senza utente autenticato.
+- Note: Bozza del 2026-11-20 dalla voce 12 del report docs/reports/nuove-funzionalita-proposte.md. Rilevato nel codice: l'importazione dei saldi iniziali non ricalcola le aperture degli esercizi successivi, e ogni InventoryAssignmentRevisionRepository.save pubblica la notifica di presa visione anche senza utente autenticato. Requisiti aperti chiusi: le assegnazioni importate attendono sempre la presa visione, un conto archiviato blocca lo storico che lo usa, un saldo iniziale uguale a quello registrato viene saltato in una seconda importazione. Specifica approvata, con il piano di sviluppo in sei fasi; la validazione del saldo iniziale indicato con il riferimento del conto è un difetto esistente da confermare con un test.
 
 <a id="test-runbook-evidenze"></a>
 ### Runbook di test e qualificazione Taurus

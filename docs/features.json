@@ -42,7 +42,7 @@
       "id": "attendance-statistics",
       "title": "Statistiche delle presenze",
       "kind": "feature",
-      "designStatus": "draft",
+      "designStatus": "approved",
       "deliveryStatus": "not-planned",
       "spec": "docs/attendance-statistics-spec.md",
       "relatedDocs": ["docs/event-convocations-spec.md", "docs/event-preparation-spec.md", "docs/tenant-feature-flags-spec.md"],
@@ -54,7 +54,7 @@
       },
       "release": null,
       "lastVerifiedOn": "2026-11-20",
-      "notes": "Bozza del 2026-11-20 dalla voce 7 del report docs/reports/nuove-funzionalita-proposte.md. Gli eventi non hanno un tipo: si usa il profilo della preparazione. La regola dei partecipanti attesi, oggi ripetuta in CalendarOperationProvider, PreparationSnapshot e nel frontend del calendario, viene raccolta in EventAudienceResolver, condiviso con le convocazioni nominali."
+      "notes": "Bozza del 2026-11-20 dalla voce 7 del report docs/reports/nuove-funzionalita-proposte.md. Gli eventi non hanno un tipo: si usa il profilo della preparazione. La regola dei partecipanti attesi, oggi ripetuta in CalendarOperationProvider, PreparationSnapshot e nel frontend del calendario, viene raccolta in EventAudienceResolver, condiviso con le convocazioni nominali. Requisiti aperti chiusi: dialogo di attivazione confermato, limiti di 12 e 36 mesi, Tesoriere escluso dalla consultazione completa, data di creazione in Taurus come data d'ingresso con un solo periodo per socio, vista personale limitata agli eventi visibili nel calendario. Specifica approvata, con il piano di sviluppo in sei fasi."
     },
     {
       "id": "board-role",
@@ -1740,7 +1740,7 @@
       "id": "tenant-data-export",
       "title": "Esportazione dei dati del tenant",
       "kind": "feature",
-      "designStatus": "draft",
+      "designStatus": "approved",
       "deliveryStatus": "not-planned",
       "spec": "docs/tenant-data-export-spec.md",
       "relatedDocs": ["docs/tenant-onboarding-import-spec.md", "docs/tenant-onboarding-movements-assignments-spec.md"],
@@ -1752,7 +1752,7 @@
       },
       "release": null,
       "lastVerifiedOn": "2026-11-20",
-      "notes": "Bozza del 2026-11-20 dalla voce 9 del report docs/reports/nuove-funzionalita-proposte.md. Solo XLSX: nel CSV la neutralizzazione delle formule cambierebbe i dati reimportati. Oggi non esiste un job generico di esportazione con scadenza; i modelli più vicini sono OnboardingWorker e l'incisione delle partiture."
+      "notes": "Bozza del 2026-11-20 dalla voce 9 del report docs/reports/nuove-funzionalita-proposte.md. Solo XLSX: nel CSV la neutralizzazione delle formule cambierebbe i dati reimportati. Oggi non esiste un job generico di esportazione con scadenza; i modelli più vicini sono OnboardingWorker e l'incisione delle partiture. Requisiti aperti chiusi: Direttivo escluso, file conservato 7 giorni con download senza limite di numero, informativa a carico del tenant, voce Esportazione dati nel menu di amministrazione per Super Admin e Admin, inventario nei workbook successivi quando il primo supera i limiti dell'importazione. Specifica approvata, con il piano di sviluppo in sei fasi."
     },
     {
       "id": "tenant-feature-flags",
@@ -1874,7 +1874,7 @@
       "id": "tenant-onboarding-movements-assignments",
       "title": "Importazione di movimenti economici e assegnazioni dell'inventario",
       "kind": "feature",
-      "designStatus": "draft",
+      "designStatus": "approved",
       "deliveryStatus": "not-planned",
       "spec": "docs/tenant-onboarding-movements-assignments-spec.md",
       "relatedDocs": ["docs/tenant-onboarding-import-spec.md", "docs/financial-management-spec.md", "docs/inventory-management-spec.md", "docs/inventory-loan-sheet-spec.md"],
@@ -1886,7 +1886,7 @@
       },
       "release": null,
       "lastVerifiedOn": "2026-11-20",
-      "notes": "Bozza del 2026-11-20 dalla voce 12 del report docs/reports/nuove-funzionalita-proposte.md. Rilevato nel codice: l'importazione dei saldi iniziali non ricalcola le aperture degli esercizi successivi, e ogni InventoryAssignmentRevisionRepository.save pubblica la notifica di presa visione anche senza utente autenticato."
+      "notes": "Bozza del 2026-11-20 dalla voce 12 del report docs/reports/nuove-funzionalita-proposte.md. Rilevato nel codice: l'importazione dei saldi iniziali non ricalcola le aperture degli esercizi successivi, e ogni InventoryAssignmentRevisionRepository.save pubblica la notifica di presa visione anche senza utente autenticato. Requisiti aperti chiusi: le assegnazioni importate attendono sempre la presa visione, un conto archiviato blocca lo storico che lo usa, un saldo iniziale uguale a quello registrato viene saltato in una seconda importazione. Specifica approvata, con il piano di sviluppo in sei fasi; la validazione del saldo iniziale indicato con il riferimento del conto è un difetto esistente da confermare con un test."
     },
     {
       "id": "test-runbook",
