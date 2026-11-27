@@ -175,6 +175,7 @@ describe('OperationsWidgetComponent', () => {
     it('opens the filtered page of every extension row and refuses the target of another row', () => {
         spyOn(console, 'warn');
         const rows: Pick<OperationalItem, 'type' | 'domain' | 'targetPath'>[] = [
+            { type: 'CALENDAR_STAFFING_INCOMPLETE', domain: 'CALENDAR', targetPath: '/calendar?attention=staffing-incomplete' },
             { type: 'FINANCE_EVENTS_OPEN', domain: 'FINANCE', targetPath: '/finance?tab=events&attention=open-positions' },
             { type: 'MEMBERSHIP_FEES_OVERDUE', domain: 'FINANCE', targetPath: '/finance?tab=fees&attention=overdue' },
             { type: 'INVENTORY_ERASURES_PENDING', domain: 'INVENTORY', targetPath: '/inventory?attention=erasure-requests' },

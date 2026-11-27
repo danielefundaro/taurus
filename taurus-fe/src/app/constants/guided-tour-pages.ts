@@ -195,6 +195,7 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                 icon: 'pi pi-th-large',
                 title: 'Mese o elenco',
                 body: "Passa dal mese all'elenco; nel mese usa le frecce e «Oggi» per spostarti.",
+                points: [{ text: 'Filtra gli eventi con «Solo le mie convocazioni»', requires: [TenantFeature.EVENT_CONVOCATIONS] }],
                 introducedIn: 2
             },
             {
@@ -230,6 +231,16 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                     { text: 'Imposta il promemoria per chi partecipa', roles: MANAGERS, requires: [TenantFeature.WEB_PUSH_REMINDERS] }
                 ],
                 introducedIn: 2
+            },
+            {
+                id: 'page.event.convocation',
+                roles: MANAGERS,
+                requires: [TenantFeature.EVENT_CONVOCATIONS],
+                anchors: ['event.convocation'],
+                icon: 'pi pi-megaphone',
+                title: 'Convocazione e organico',
+                body: "Convoca strumenti o persone invece di tutta l'associazione; con «Organico richiesto» vedi quali parti mancano.",
+                introducedIn: 9
             },
             {
                 id: 'page.event.myAvailability',

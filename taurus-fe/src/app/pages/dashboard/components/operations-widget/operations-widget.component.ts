@@ -24,6 +24,7 @@ export class OperationsWidgetComponent {
         LEGAL_ACCEPTANCE_REQUIRED: ['/legal/accept'],
         CALENDAR_AVAILABILITY_REQUIRED: ['/calendar?attention=my-missing-availability'],
         CALENDAR_RESPONSES_MISSING: ['/calendar?attention=missing-availability'],
+        CALENDAR_STAFFING_INCOMPLETE: ['/calendar?attention=staffing-incomplete'],
         EVENT_PREPARATION_BLOCKED: ['/calendar?attention=event-preparation'],
         EVENT_PREPARATION_ATTENTION: ['/calendar?attention=event-preparation'],
         EVENT_FOLLOW_UP_REQUIRED: ['/calendar?attention=event-follow-up'],

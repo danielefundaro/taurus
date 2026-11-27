@@ -43,6 +43,13 @@ export class DetailComponent extends DetailPageBase implements OnInit {
             description: 'Workspace operativo, indicatori, materiali e follow-up.',
             dependencies: ['calendarEnabled']
         },
+        {
+            key: 'eventConvocationsEnabled',
+            feature: TenantFeature.EVENT_CONVOCATIONS,
+            label: 'Convocazioni agli eventi',
+            description: 'Convocazione di strumenti o persone per un evento, organico richiesto e copertura delle parti.',
+            dependencies: ['calendarEnabled']
+        },
         { key: 'inventoryQrEnabled', feature: TenantFeature.INVENTORY_QR, label: 'QR code inventario', description: 'Etichette, scansione, azioni rapide e segnalazioni.', dependencies: ['inventoryEnabled'] },
         {
             key: 'inventoryLoanSheetEnabled',
@@ -328,4 +335,5 @@ type TenantFeatureField =
     | 'calendarEnabled'
     | 'eventPayoutsEnabled'
     | 'scoreWritingEnabled'
-    | 'membershipFeesEnabled';
+    | 'membershipFeesEnabled'
+    | 'eventConvocationsEnabled';

@@ -7,6 +7,7 @@ export * from './children-entities.module';
 export * from './common-fields-open-search.module';
 export * from './common-fields.module';
 export * from './criteria/index';
+export * from './event-convocation.module';
 export * from './event-cost.module';
 export * from './event-preparation.module';
 export * from './event-present-user.module';

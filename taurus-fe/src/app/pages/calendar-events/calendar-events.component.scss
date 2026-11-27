@@ -85,6 +85,13 @@
     }
 }
 
+.calendar-event__convocation {
+    display: block;
+    font-size: 0.65rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .more-events {
     font-size: 0.65rem;
     color: var(--text-color-secondary);

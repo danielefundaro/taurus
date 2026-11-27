@@ -144,6 +144,13 @@ export const ACCESSIBLE_BADGE_LIGHT: Record<BadgeSeverity, string> = {
     danger: '{red.700}'
 };
 
+/**
+ * La tinta chiara delle voci non scelte di p-selectbutton e p-togglebutton, testo e icona. Aura le scrive
+ * con surface.500 sul fondo surface.100 del selettore, e si ferma a 4,34:1; surface.600 è la stessa del
+ * testo attenuato. Lara e Nora usano già il colore dei campi, più scuro, e tengono il proprio.
+ */
+export const ACCESSIBLE_TOGGLE_LIGHT = '{surface.600}';
+
 /** Le tavolozze con cui Aura e Lara colorano le severità di p-message e p-toast. */
 export const SEVERITY_PALETTES = { info: 'blue', success: 'green', warn: 'yellow', error: 'red' } as const;
 
@@ -187,6 +194,7 @@ type ButtonVariant = Record<ButtonSeverity, { color: string }>;
 export type AccessibleComponents = {
     button: { root: Record<FilledButtonSeverity, FilledButtonTokens>; outlined: ButtonVariant; text: ButtonVariant };
     badge: Record<BadgeSeverity, { background: string }>;
+    togglebutton?: { root: { color: string }; icon: { color: string } };
     message?: typeof ACCESSIBLE_MESSAGE;
     toast?: typeof ACCESSIBLE_TOAST;
 };
@@ -196,6 +204,12 @@ function accessibleBadge(preset: ThemePreset): AccessibleComponents['badge'] {
     const badge = preset.components?.['badge'] ?? {};
     const entries = (Object.keys(ACCESSIBLE_BADGE_LIGHT) as BadgeSeverity[]).map((severity) => [severity, { background: withLight(ACCESSIBLE_BADGE_LIGHT[severity], badge[severity]?.background) }]);
     return Object.fromEntries(entries) as AccessibleComponents['badge'];
+}
+
+/** Le voci non scelte dei selettori, con le metà scure del preset. */
+function accessibleToggle(preset: ThemePreset): NonNullable<AccessibleComponents['togglebutton']> {
+    const toggle = preset.components?.['togglebutton'] ?? {};
+    return { root: { color: withLight(ACCESSIBLE_TOGGLE_LIGHT, toggle.root?.color) }, icon: { color: withLight(ACCESSIBLE_TOGGLE_LIGHT, toggle.icon?.color) } };
 }
 
 /** I pulsanti pieni delle severità e le varianti «outlined» e «text», con le metà scure del preset. */
@@ -221,5 +235,6 @@ export function accessibleComponents(name: string | undefined, preset: ThemePres
     const button = accessibleButton(preset);
     const badge = accessibleBadge(preset);
     if (name === 'Nora') return { button, badge };
-    return { button, badge, message: ACCESSIBLE_MESSAGE, toast: ACCESSIBLE_TOAST };
+    const shared = { button, badge, message: ACCESSIBLE_MESSAGE, toast: ACCESSIBLE_TOAST };
+    return name === 'Lara' ? shared : { ...shared, togglebutton: accessibleToggle(preset) };
 }

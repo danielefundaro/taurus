@@ -1,0 +1,84 @@
+<div class="flex flex-col gap-4">
+    <div class="flex flex-wrap gap-3 items-end">
+        <app-form-field class="grow basis-64 min-w-0" label="Strumento" forId="staffingInstrument">
+            <p-select
+                inputId="staffingInstrument"
+                class="w-full"
+                [options]="selectable"
+                optionLabel="name"
+                optionValue="id"
+                [filter]="true"
+                filterBy="name"
+                placeholder="Scegli lo strumento"
+                emptyFilterMessage="Nessuno strumento trovato"
+                emptyMessage="Nessuno strumento da aggiungere"
+                appendTo="body"
+                [disabled]="full"
+                [(ngModel)]="selectedInstrumentId"
+            />
+        </app-form-field>
+        <app-form-field class="basis-36" label="Persone richieste" forId="staffingCount">
+            <p-inputnumber inputId="staffingCount" [(ngModel)]="requiredCount" [min]="1" [max]="maxRequired" [showButtons]="true" />
+        </app-form-field>
+        <p-button class="basis-32" label="Aggiungi" icon="pi pi-plus" severity="secondary" [disabled]="!selectedInstrumentId || !requiredCount || full" (onClick)="add()" />
+    </div>
+
+    @if (problem) {
+        <small class="text-orange-600 dark:text-orange-300" role="alert">{{ problem }}</small>
+    }
+
+    @if (rows.length) {
+        <p-table [value]="rows" [rowHover]="true" dataKey="instrumentId">
+            <ng-template #header>
+                <tr>
+                    <th scope="col">Strumento</th>
+                    <th scope="col" class="w-40">Richiesti</th>
+                    @if (coverage) {
+                        <th scope="col" class="text-right">Disponibili</th>
+                        <th scope="col" class="text-right">Non disponibili</th>
+                        <th scope="col" class="text-right">Senza risposta</th>
+                        @if (started) {
+                            <th scope="col" class="text-right">Presenti</th>
+                        }
+                        <th scope="col">Copertura</th>
+                    }
+                    <th scope="col" class="w-12"><span class="sr-only">Azioni</span></th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-row>
+                <tr>
+                    <td>{{ row.instrumentName }}</td>
+                    <td>
+                        <p-inputnumber
+                            [inputId]="'staffing-' + row.instrumentId"
+                            [ngModel]="row.requiredCount"
+                            [min]="1"
+                            [max]="maxRequired"
+                            [ariaLabel]="'Persone richieste per ' + row.instrumentName"
+                            [showButtons]="true"
+                            (ngModelChange)="changeCount(row, $event)"
+                        />
+                    </td>
+                    @if (coverage) {
+                        @if (coverageOf(row); as saved) {
+                            <td class="text-right">{{ saved.available }}</td>
+                            <td class="text-right">{{ saved.unavailable }}</td>
+                            <td class="text-right">{{ saved.missing }}</td>
+                            @if (started) {
+                                <td class="text-right">{{ saved.present ?? 0 }}</td>
+                            }
+                            <td><p-tag [value]="stateLabel(saved)" [severity]="isCovered(saved) ? 'success' : 'warn'" [rounded]="true" /></td>
+                        } @else {
+                            <td [attr.colspan]="started ? 5 : 4" class="text-muted-color">Si calcola dopo il salvataggio</td>
+                        }
+                    }
+                    <td>
+                        <p-button icon="pi pi-trash" severity="danger" text rounded [ariaLabel]="'Rimuovi ' + row.instrumentName + ' dall’organico'" (onClick)="remove(row)" />
+                    </td>
+                </tr>
+            </ng-template>
+        </p-table>
+    } @else {
+        <app-empty-state compact icon="pi pi-sitemap" heading="Nessun organico richiesto" message="Indica quante persone servono per ogni strumento: la copertura si calcola dalle risposte." />
+    }
+</div>

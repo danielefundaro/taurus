@@ -54,6 +54,15 @@ Le prove sono in `specs`:
   che chiama soltanto `/api/finance/**`, axe-core e nessuno scorrimento orizzontale a 320 pixel. Le
   prove non salvano nulla e si saltano senza `E2E_PREPARATION_EVENT_ID`; isolamento fra tenant,
   limiti, conflitti di versione e prestazioni sono in `EventPreparationIT` del backend.
+- `event-convocations.spec.ts`: le convocazioni agli eventi — un amministratore crea una prova di
+  sezione per due strumenti con l'anteprima del numero di convocati, la pubblica e trova il socio
+  fra i convocati; il socio riceve l'avviso, legge «Convocato» con il proprio strumento e risponde;
+  l'utente esterno vede l'evento segnato «Non convocato»; la dashboard conta la risposta mancante
+  finché il socio non risponde. I riquadri del dettaglio passano axe-core e non scorrono in
+  orizzontale a 320 pixel. Ogni prova crea un evento `e2e-sezione-…` e alla fine lo elimina:
+  l'eliminazione è logica. Si saltano senza `E2E_CONVOCATION_INSTRUMENTS` o con la funzionalità
+  spenta; criteri, isolamento fra tenant, serie, conflitti e tempi sono in `ConvocationIT` e
+  `CalendarEventSeriesConvocationIT` del backend.
 - `legal-documents.spec.ts`: i documenti legali dentro l'applicativo — visitatore senza sessione
   che legge i termini in vigore senza passare da Keycloak, con `Cache-Control` della risposta
   pubblica, apre una versione precedente con l'avviso e il `noindex` e torna a quella in vigore,
@@ -117,6 +126,11 @@ Le prove sull'elenco delle tracce vogliono almeno una traccia nel primo tenant; 
 aprono la prima traccia dell'elenco che ha parti, e si saltano se non ne ha due: le parti nascono
 solo dall'elaborazione di un PDF.
 
+Un utente nuovo riceve a ogni accesso il benvenuto della guida introduttiva, che copre la dashboard e
+intercetta i clic: prima della suite va disattivato per ogni utente di prova con «Non avviare più la
+guida automaticamente». Il nome di ogni tenant contiene il suo codice, perché la prova sulla topbar
+lo cerca lì.
+
 ## Variabili d'ambiente
 
 Nessuna credenziale vive nel repository: la suite legge utenti e password dall'ambiente e si salta
@@ -132,6 +146,7 @@ quando non sono configurati.
 | `E2E_INVENTORY_QR_CODE` | Identificatore pubblico del QR di un oggetto del primo tenant con `INVENTORY_QR` attivo, letto dall'etichetta stampata; senza di esso le prove sull'oggetto si saltano |
 | `E2E_SECOND_INVENTORY_QR_CODE` | Identificatore di un oggetto del secondo tenant, per provare che dal primo risponde come un codice sconosciuto; facoltativo |
 | `E2E_PREPARATION_EVENT_ID` | Evento del primo tenant con `EVENT_PREPARATION` attivo, piano configurato e programma richiesto, possibilmente con almeno due brani e una criticità; senza di esso le prove della preparazione si saltano |
+| `E2E_CONVOCATION_INSTRUMENTS` | Due strumenti del primo tenant separati da virgola, con `EVENT_CONVOCATIONS` attivo: l'utente ne suona almeno uno ed è il solo socio attivo a suonarne, l'utente esterno nessuno dei due. Servono amministratore, utente ed esterno; senza di essa le prove delle convocazioni si saltano |
 | `E2E_LEGAL_PUBLISH` | `true` per pubblicare una versione dei termini nello scenario dei documenti legali; servono il super amministratore e un utente del primo tenant. Senza di essa lo scenario si salta |
 | `E2E_SCORE_WRITING_TRACK_ID` | Traccia del primo tenant con `SCORE_PLAYBACK` e `SCORE_WRITING` attivi, dove le prove della scrittura creano e poi rimuovono le loro parti; servono un archivista e, per la sola lettura, un amministratore. Senza di essa quelle prove si saltano |
 | `E2E_LARGE_TRACK_ID` | Traccia del primo tenant con 200 parti e 1.000 pagine, per il gate prestazionale del workspace; senza di essa quella prova si salta |
@@ -162,7 +177,8 @@ saltate, nessuna fallita** in 5,3 minuti sui profili desktop e mobile. Le prove 
 dati che l'ambiente non ha — una traccia con due parti e pagine, un oggetto con QR, un evento con
 programma, la traccia grande della prova prestazionale — e le variabili che le abilitano.
 
-La calibrazione ha riguardato sette punti, utili a chi scriverà nuove prove:
+La calibrazione ha riguardato otto punti, utili a chi scriverà nuove prove; quello sul campo data è del
+2026-11-23, con le prove delle convocazioni:
 
 - l'host `<app-topbar>` non ha un riquadro proprio, perché la barra è a posizione fissa: l'ingresso
   nell'applicazione si aspetta dal landmark del menu, `navigation` con nome «Menu principale»;
@@ -179,6 +195,9 @@ La calibrazione ha riguardato sette punti, utili a chi scriverà nuove prove:
   principale: una misura letta subito vede la pagina sporgere di quanto resta all'animazione, e
   `expectNoHorizontalOverflow` ripete la lettura finché si assesta — era la causa dei 212 pixel
   attribuiti allo stepper della configurazione iniziale, che in realtà non sporge;
+- `p-datepicker` legge i tasti, non il valore: `fill` lascia la data vuota, quindi si scrive con
+  `pressSequentially` e si chiude il calendario con Tab. In un dialogo con modifiche Esc chiede se
+  scartarle, tranne quando il focus è su un elenco aperto, che Esc chiude;
 - axe va lanciato su una pagina ferma: subito dopo `goto` l'analisi muore con «Execution context
   was destroyed», perché il router sta ancora navigando.
 

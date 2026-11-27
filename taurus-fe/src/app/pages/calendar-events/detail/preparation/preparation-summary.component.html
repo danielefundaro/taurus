@@ -44,6 +44,11 @@
                 risposte mancanti</span>
         </div>
         }
+        @if (staffing?.length) {
+        <div>
+            <small class="text-muted-color block">Organico</small><strong>{{ staffingText }}</strong>
+        </div>
+        }
         @if (configuration.programRequired) {
         <div>
             <small class="text-muted-color block">Programma</small><strong>{{ programCount }} {{ programCount === 1 ?

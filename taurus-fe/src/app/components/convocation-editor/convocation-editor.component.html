@@ -1,0 +1,168 @@
+<div class="flex flex-col gap-4">
+    <div>
+        <span id="convocationMode" class="block text-sm font-medium mb-2">A chi si rivolge l’evento</span>
+        <p-selectbutton ariaLabelledBy="convocationMode" [options]="modes" optionLabel="label" optionValue="value" [allowEmpty]="false" [ngModel]="draft.mode" (ngModelChange)="change({ mode: $event })" />
+    </div>
+
+    @if (draft.mode === 'ALL') {
+        <p class="m-0 text-sm text-muted-color">L’evento si rivolge a tutti i soci e, se pubblico, anche agli utenti esterni.</p>
+    } @else {
+        <p class="m-0 text-sm text-muted-color">L’evento resta visibile a tutti, ma solo i convocati ricevono la convocazione e sono attesi.</p>
+
+        @if (families.length) {
+            <div role="group" aria-label="Aggiungi una famiglia di strumenti" class="flex flex-wrap gap-2">
+                @for (shortcut of families; track shortcut.family) {
+                    <button pButton type="button" size="small" severity="secondary" [outlined]="!familySelected(shortcut)" [attr.aria-pressed]="familySelected(shortcut)" (click)="toggleFamily(shortcut)">
+                        <i [class]="familySelected(shortcut) ? 'pi pi-check' : 'pi pi-plus'" pButtonIcon aria-hidden="true"></i><span pButtonLabel>{{ shortcut.label }}</span>
+                    </button>
+                }
+            </div>
+        }
+
+        <div class="grid grid-cols-1 gap-4" [class.lg:grid-cols-3]="!stacked">
+            <div class="flex flex-col gap-2 min-w-0">
+                <app-form-field label="Strumenti" forId="convocationInstruments" hint="Chi suona uno di questi strumenti.">
+                    <p-select
+                        #instrumentSelect
+                        inputId="convocationInstruments"
+                        class="w-full"
+                        [options]="instruments"
+                        optionLabel="name"
+                        optionValue="id"
+                        [multiple]="true"
+                        [filter]="true"
+                        filterBy="name"
+                        placeholder="Scegli gli strumenti"
+                        emptyFilterMessage="Nessuno strumento trovato"
+                        appendTo="body"
+                        [ngModel]="draft.instrumentIds"
+                        (ngModelChange)="change({ instrumentIds: $event ?? [] })"
+                        (onChange)="keepFocus(instrumentSelect)"
+                    >
+                        <ng-template #selectedItem>{{ draft.instrumentIds.length }} {{ draft.instrumentIds.length === 1 ? 'strumento' : 'strumenti' }}</ng-template>
+                    </p-select>
+                </app-form-field>
+                <div class="flex flex-wrap gap-1">
+                    @for (id of orderedInstrumentIds; track id) {
+                        <ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ label: instrumentLabel(id), key: 'instrumentIds', id }" />
+                    }
+                </div>
+            </div>
+            <div class="flex flex-col gap-2 min-w-0">
+                <app-form-field label="Persone" forId="convocationMembers" hint="In aggiunta agli strumenti scelti.">
+                    <p-select
+                        #memberSelect
+                        inputId="convocationMembers"
+                        class="w-full"
+                        [options]="members"
+                        optionLabel="label"
+                        optionValue="id"
+                        [multiple]="true"
+                        [filter]="true"
+                        filterBy="label,instruments"
+                        placeholder="Cerca una persona"
+                        emptyFilterMessage="Nessuna persona trovata"
+                        appendTo="body"
+                        [ngModel]="draft.userIds"
+                        (ngModelChange)="change({ userIds: $event ?? [] })"
+                        (onChange)="keepFocus(memberSelect)"
+                    >
+                        <ng-template #selectedItem>{{ draft.userIds.length }} {{ draft.userIds.length === 1 ? 'persona' : 'persone' }}</ng-template>
+                        <ng-template let-member #item>
+                            <ng-container [ngTemplateOutlet]="memberItem" [ngTemplateOutletContext]="{ $implicit: member }" />
+                        </ng-template>
+                    </p-select>
+                </app-form-field>
+                <div class="flex flex-wrap gap-1">
+                    @for (id of draft.userIds; track id) {
+                        <ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ label: memberLabel(id), key: 'userIds', id }" />
+                    }
+                </div>
+            </div>
+            <div class="flex flex-col gap-2 min-w-0">
+                <app-form-field label="Esclusioni" forId="convocationExclusions" hint="Non convocate anche se suonano uno degli strumenti.">
+                    <p-select
+                        #exclusionSelect
+                        inputId="convocationExclusions"
+                        class="w-full"
+                        [options]="members"
+                        optionLabel="label"
+                        optionValue="id"
+                        [multiple]="true"
+                        [filter]="true"
+                        filterBy="label,instruments"
+                        placeholder="Cerca una persona"
+                        emptyFilterMessage="Nessuna persona trovata"
+                        appendTo="body"
+                        [ngModel]="draft.excludedUserIds"
+                        (ngModelChange)="change({ excludedUserIds: $event ?? [] })"
+                        (onChange)="keepFocus(exclusionSelect)"
+                    >
+                        <ng-template #selectedItem>{{ draft.excludedUserIds.length }} {{ draft.excludedUserIds.length === 1 ? 'esclusione' : 'esclusioni' }}</ng-template>
+                        <ng-template let-member #item>
+                            <ng-container [ngTemplateOutlet]="memberItem" [ngTemplateOutletContext]="{ $implicit: member }" />
+                        </ng-template>
+                    </p-select>
+                </app-form-field>
+                <div class="flex flex-wrap gap-1">
+                    @for (id of draft.excludedUserIds; track id) {
+                        <ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ label: memberLabel(id), key: 'excludedUserIds', id }" />
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div aria-live="polite" class="text-sm">
+            @if (problem) {
+                <span class="text-orange-600 dark:text-orange-300">{{ problem }}</span>
+            } @else if (previewing) {
+                <span class="text-muted-color">Calcolo dei convocati…</span>
+            } @else if (preview) {
+                <strong>{{ previewLabel }}</strong>
+            }
+        </div>
+        @if (!problem && preview) {
+            @if (incompatibleLabel) {
+                <app-inline-alert severity="warn" heading="Persone non convocabili" [detail]="incompatibleLabel" />
+            }
+            @if (preview.invitees.length) {
+                <details class="text-sm">
+                    <summary class="cursor-pointer font-medium">Mostra chi corrisponde ai criteri</summary>
+                    <ul class="list-none p-0 mt-2 mb-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1">
+                        @for (person of preview.invitees; track person.userId) {
+                            <li>
+                                {{ personName(person) }}<span class="text-muted-color">{{ person.instrumentName ? ' · ' + person.instrumentName : '' }}</span>
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        }
+    }
+</div>
+
+<!-- La X di p-chip è nascosta ai lettori di schermo pur prendendo il focus: il chip porta un pulsante vero, con il nome di ciò che toglie. -->
+<ng-template #choice let-label="label" let-key="key" let-id="id">
+    <p-chip class="py-0! text-sm"
+        ><span>{{ label }}</span
+        ><button
+            type="button"
+            class="grid place-items-center w-7 h-7 -mr-2 p-0 border-0 rounded-full bg-transparent text-inherit cursor-pointer hover:bg-surface-200 dark:hover:bg-surface-700 focus-visible:outline-2 focus-visible:outline-primary"
+            [attr.aria-label]="'Togli ' + label"
+            (click)="removeChoice(key, id)"
+        >
+            <i class="pi pi-times-circle" aria-hidden="true"></i></button
+    ></p-chip>
+</ng-template>
+
+<ng-template #memberItem let-member>
+    <div class="flex w-full items-center justify-between gap-3 min-w-0">
+        <span class="truncate"
+            >{{ member.label }}
+            @if (member.external) {
+                <span class="text-muted-color"> · esterno</span>
+            }
+        </span>
+        <small class="text-muted-color truncate">{{ member.instruments }}</small>
+    </div>
+</ng-template>

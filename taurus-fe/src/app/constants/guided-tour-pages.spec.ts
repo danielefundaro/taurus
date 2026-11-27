@@ -28,7 +28,7 @@ const STEP_COUNTS: Record<string, [number[], number[]]> = {
         [0, 0, 0, 0, 0, 0, 0]
     ],
     '/calendar/:id': [
-        [8, 8, 8, 2, 5, 4, 4],
+        [9, 9, 9, 2, 5, 4, 4],
         [0, 0, 0, 0, 0, 0, 0]
     ],
     '/tracks': [

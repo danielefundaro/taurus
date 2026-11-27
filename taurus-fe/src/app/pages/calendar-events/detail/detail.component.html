@@ -13,6 +13,9 @@
             <p-tag icon="pi pi-sync" [value]="event.seriesException ? 'Eccezione della serie' : 'Evento ricorrente'"
                 severity="info" [rounded]="true" />
             }
+            @if (ownConvocation; as tag) {
+            <p-tag [icon]="tag.icon" [value]="tag.label" [severity]="tag.severity" [rounded]="true" />
+            }
         </div>
         <div pageActions class="flex gap-2" *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD]">
             @if (event.seriesId) {
@@ -44,7 +47,8 @@
             @if (preparation.evaluation) {
             <app-preparation-summary [evaluation]="preparation.evaluation" [configuration]="preparation.configuration"
                 [availability]="preparation.availability" [programCount]="preparation.program.length"
-                [materialsCount]="preparation.materials.length" [administrator]="isAdmin" />
+                [materialsCount]="preparation.materials.length" [staffing]="preparation.staffing"
+                [administrator]="isAdmin" />
             }
             <div *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD]"
                 class="border-t border-surface-200 dark:border-surface-700 pt-5">
@@ -228,6 +232,18 @@
         </div>
     </app-detail-section>
 
+    @if (eventConvocationsEnabled() && isAdmin) {
+    @if (convocationLoadFailed) {
+    <app-inline-alert severity="error" heading="Convocazione non disponibile"
+        detail="Non è stato possibile caricare convocazione e organico dell’evento." actionLabel="Riprova"
+        (action)="loadConvocation()" />
+    } @else if (convocation) {
+    <app-event-convocation [eventId]="event.id" [convocation]="convocation" [state]="savedState" [started]="started"
+        [seriesId]="event.seriesId" [otherExceptions]="otherSeriesExceptions" (changed)="onConvocationChanged($event)"
+        (reload)="reloadConvocation()" (dirtyChange)="setConvocationUnitDirty($event)" />
+    }
+    }
+
     @if (financeEnabled()) {
     <app-detail-section appTourAnchor="event.costs" *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD]" heading="Costi"
         [count]="event.costs?.length"
@@ -335,6 +351,11 @@
     <app-detail-section appTourAnchor="event.myAvailability" *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD, RolesEnum.ARCHIVIST, RolesEnum.USER, RolesEnum.USER_EXTERNAL]" heading="La tua disponibilità"
         description="La risposta si registra subito: è un’operazione autonoma.">
         <div class="flex flex-col gap-3">
+            @if (event.convoked === true) {
+            <p class="m-0">Sei tra i convocati{{ event.convocationInstrumentName ? ' per ' + event.convocationInstrumentName : '' }}: la tua risposta è attesa.</p>
+            } @else if (ownConvocation) {
+            <p class="m-0 text-muted-color">Non sei tra i convocati: se vuoi partecipare puoi comunque dire che ci sarai.</p>
+            }
             @if (event.seriesId) {
             <label class="flex items-center gap-2 text-sm cursor-pointer">
                 <input type="checkbox" [(ngModel)]="applyAvailabilityToFuture" />
@@ -487,7 +508,12 @@
                         <p-checkbox [(ngModel)]="row.present" [binary]="true" (onChange)="onPresenceToggle(row)" />
                     </td>
                     <td>{{ row.name }}</td>
-                    <td>{{ row.lastName }}</td>
+                    <td>
+                        {{ row.lastName }}
+                        @if (selectiveConvocation && row.present && !row.invited) {
+                        <p-tag class="ml-2" value="Non convocato" severity="secondary" [rounded]="true" />
+                        }
+                    </td>
                     <td>
                         <p-datepicker [(ngModel)]="row.arrivalTime" [timeOnly]="true" [disabled]="!row.present"
                             appendTo="body" inputId="arrivalTime-{{ row.id }}" class="w-full"

@@ -1,0 +1,164 @@
+<div class="sr-only" aria-live="polite">{{ announcement }}</div>
+
+<app-detail-section
+    id="convocation"
+    appTourAnchor="event.convocation"
+    heading="Convocazione"
+    [count]="selective ? convocation.invitees.length : undefined"
+    [dirty]="criteriaDirty"
+    description="A chi si rivolge l’evento. Si salva per conto proprio: i nuovi convocati ricevono una notifica."
+>
+    <div class="flex flex-col gap-5">
+        <app-convocation-editor [draft]="draft" [instruments]="instruments" [members]="members" [state]="state" (draftChange)="changeDraft($event)" />
+
+        <div class="flex flex-wrap justify-end gap-2">
+            @if (criteriaDirty) {
+                <p-button label="Annulla modifiche" icon="pi pi-undo" severity="secondary" [text]="true" [disabled]="!!running" (onClick)="discard('convocazione')" />
+            }
+            @if (seriesId) {
+                <p-button
+                    label="Convoca da questo evento in poi"
+                    icon="pi pi-sync"
+                    severity="secondary"
+                    [outlined]="true"
+                    [loading]="running === 'serie-convocazione'"
+                    [disabled]="!canSaveSeries || !!criteriaProblem"
+                    (onClick)="saveSeries('convocazione')"
+                />
+            }
+            <p-button [label]="seriesId ? 'Convoca solo per questo evento' : 'Salva convocazione'" icon="pi pi-check" [loading]="running === 'convocazione'" [disabled]="!criteriaDirty || !!criteriaProblem || !!running" (onClick)="saveCriteria()" />
+        </div>
+
+        @if (selective) {
+            @if (mismatch) {
+                <app-inline-alert severity="warn" heading="L’elenco non corrisponde ai criteri" [detail]="mismatch" [actionLabel]="criteriaDirty ? undefined : 'Aggiorna convocati'" (action)="refresh()" />
+            }
+
+            <section aria-labelledby="convocation-invitees">
+                <h3 id="convocation-invitees" class="text-base font-semibold mt-0 mb-2">Convocati</h3>
+                <p class="mt-0 mb-3 text-sm text-muted-color">{{ inviteesLabel }}</p>
+                <p-table [value]="convocation.invitees" [rowHover]="true" [paginator]="convocation.invitees.length > 12" [rows]="12" [rowsPerPageOptions]="[12, 24, 48]" dataKey="userId">
+                    <ng-template #header>
+                        <tr>
+                            <th scope="col">Persona</th>
+                            <th scope="col">Strumento</th>
+                            <th scope="col">Risposta</th>
+                            @if (started) {
+                                <th scope="col">Presenza</th>
+                            }
+                        </tr>
+                    </ng-template>
+                    <ng-template #body let-invitee>
+                        <tr>
+                            <td>
+                                {{ personName(invitee) }}
+                                @if (!invitee.active) {
+                                    <p-tag value="Non più attivo" severity="warn" [rounded]="true" />
+                                }
+                            </td>
+                            <td>
+                                <div class="flex items-center gap-1">
+                                    <p-select
+                                        class="w-full max-w-56"
+                                        [options]="instruments"
+                                        optionLabel="name"
+                                        optionValue="id"
+                                        [filter]="true"
+                                        filterBy="name"
+                                        placeholder="Nessuno strumento"
+                                        appendTo="body"
+                                        [ariaLabel]="'Strumento di ' + personName(invitee)"
+                                        [disabled]="!!running"
+                                        [ngModel]="invitee.instrumentId"
+                                        (ngModelChange)="changeInstrument(invitee, $event)"
+                                    />
+                                    @if (invitee.instrumentOverridden) {
+                                        <p-button
+                                            icon="pi pi-replay"
+                                            severity="secondary"
+                                            text
+                                            rounded
+                                            [disabled]="!!running"
+                                            pTooltip="Scelto a mano: torna allo strumento dei criteri"
+                                            [ariaLabel]="'Torna allo strumento dei criteri per ' + personName(invitee)"
+                                            (onClick)="changeInstrument(invitee, null)"
+                                        />
+                                    }
+                                </div>
+                            </td>
+                            <td><p-tag [value]="answerLabel(invitee)" [severity]="answerSeverity(invitee)" [rounded]="true" /></td>
+                            @if (started) {
+                                <td>{{ invitee.present ? 'Presente' : 'Non registrata' }}</td>
+                            }
+                        </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                        <tr>
+                            <td [attr.colspan]="started ? 4 : 3">
+                                <app-empty-state compact icon="pi pi-users" heading="Nessun convocato" message="Nessuna persona attiva corrisponde ai criteri salvati." />
+                            </td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </section>
+
+            @if (convocation.availableNotInvited.length) {
+                <section aria-labelledby="convocation-available">
+                    <h3 id="convocation-available" class="text-base font-semibold mt-0 mb-2">Disponibili non convocati</h3>
+                    @if (criteriaDirty) {
+                        <p class="mt-0 mb-2 text-sm text-muted-color" role="note">Salva o annulla le modifiche ai criteri prima di convocare una persona.</p>
+                    }
+                    <ul class="list-none p-0 m-0 flex flex-col gap-2">
+                        @for (person of convocation.availableNotInvited; track person.userId) {
+                            <li class="flex flex-wrap items-center justify-between gap-3 rounded border border-surface-200 dark:border-surface-700 px-3 py-2">
+                                <span
+                                    >{{ personName(person) }}<span class="text-muted-color">{{ person.instrumentName ? ' · ' + person.instrumentName : '' }}</span></span
+                                >
+                                <p-button
+                                    label="Convoca"
+                                    icon="pi pi-user-plus"
+                                    size="small"
+                                    severity="secondary"
+                                    [outlined]="true"
+                                    [ariaLabel]="'Convoca ' + personName(person)"
+                                    [loading]="running === 'invite-' + person.userId"
+                                    [disabled]="criteriaDirty || !!running"
+                                    (onClick)="invite(person)"
+                                />
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+    </div>
+</app-detail-section>
+
+<app-detail-section id="staffing" appTourAnchor="event.staffing" heading="Organico richiesto" [dirty]="staffingDirty" description="Quante persone servono per ogni strumento, confrontate con le risposte e, a evento iniziato, con le presenze.">
+    <div class="flex flex-col gap-4">
+        @if (convocation.staffing.length) {
+            <div class="flex items-center gap-2">
+                <i [class]="staffingComplete ? 'pi pi-check-circle text-green-500' : 'pi pi-exclamation-triangle text-orange-500'" aria-hidden="true"></i>
+                <strong>{{ staffingState }}</strong>
+            </div>
+        }
+        <app-staffing-editor [rows]="staffing" [instruments]="instruments" [coverage]="convocation.staffing" (rowsChange)="changeStaffing($event)" />
+        <div class="flex flex-wrap justify-end gap-2">
+            @if (staffingDirty) {
+                <p-button label="Annulla modifiche" icon="pi pi-undo" severity="secondary" [text]="true" [disabled]="!!running" (onClick)="discard('organico')" />
+            }
+            @if (seriesId) {
+                <p-button
+                    label="Salva organico da questo evento in poi"
+                    icon="pi pi-sync"
+                    severity="secondary"
+                    [outlined]="true"
+                    [loading]="running === 'serie-organico'"
+                    [disabled]="!canSaveSeries || staffingInvalid"
+                    (onClick)="saveSeries('organico')"
+                />
+            }
+            <p-button [label]="seriesId ? 'Salva organico solo per questo evento' : 'Salva organico'" icon="pi pi-check" [loading]="running === 'organico'" [disabled]="!staffingDirty || staffingInvalid || !!running" (onClick)="saveStaffing()" />
+        </div>
+    </div>
+</app-detail-section>
