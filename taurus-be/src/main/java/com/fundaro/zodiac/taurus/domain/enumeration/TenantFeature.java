@@ -16,7 +16,8 @@ public enum TenantFeature {
     INVENTORY_SIGNATURE("inventorySignature"),
     CALENDAR("calendar"),
     EVENT_PAYOUTS("eventPayouts"),
-    SCORE_WRITING("scoreWriting");
+    SCORE_WRITING("scoreWriting"),
+    MEMBERSHIP_FEES("membershipFees");
 
     private final String errorKey;
 
@@ -42,6 +43,8 @@ public enum TenantFeature {
             case EVENT_PAYOUTS -> List.of(FINANCE, CALENDAR);
             // The written parts are versions of the score playback, listened to and corrected in the same pages.
             case SCORE_WRITING -> List.of(SCORE_PLAYBACK);
+            // The payments of the fees are income movements of the finance.
+            case MEMBERSHIP_FEES -> List.of(FINANCE);
             default -> List.of();
         };
     }

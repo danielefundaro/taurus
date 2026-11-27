@@ -5,6 +5,7 @@ import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.domain.finance.AccountingYearStatus;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialMovementNature;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
+import com.fundaro.zodiac.taurus.repository.finance.MembershipFeePositionRepository;
 import com.fundaro.zodiac.taurus.repository.projection.FinanceUnreconciledProjection;
 import com.fundaro.zodiac.taurus.security.RoleGroups;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
@@ -37,6 +38,7 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
     private final ApplicationProperties.DashboardProperties properties;
     private EventOpenPositions eventOpenPositions;
     private TenantFeatureService tenantFeatureService;
+    private MembershipFeePositionRepository feePositionRepository;
 
     public FinanceOperationProvider(FinancialMovementRepository repository, ApplicationProperties applicationProperties) {
         this.repository = repository;
@@ -53,6 +55,11 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
         tenantFeatureService = value;
     }
 
+    @Autowired(required = false)
+    void setFeePositionRepository(MembershipFeePositionRepository value) {
+        feePositionRepository = value;
+    }
+
     @Override
     public DashboardDomain domain() {
         return DashboardDomain.FINANCE;
@@ -67,6 +74,7 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
         List<OperationalItemDTO> result = new ArrayList<>();
         unreconciled(context).ifPresent(result::add);
         openEvents(context).ifPresent(result::add);
+        overdueFees(context).ifPresent(result::add);
         return result;
     }
 
@@ -142,6 +150,36 @@ public class FinanceOperationProvider implements DashboardOperationProvider {
             oldestEnd,
             "Apri eventi",
             "/finance?tab=events&attention=open-positions"
+        ));
+    }
+
+    /**
+     * The membership fee positions still to pay after the due date of their plan (docs/membership-fees-spec.md): one
+     * aggregate query, only with the fees enabled.
+     */
+    private java.util.Optional<OperationalItemDTO> overdueFees(DashboardRequestContext context) {
+        if (feePositionRepository == null || tenantFeatureService == null || !tenantFeatureService.isEnabled(TenantFeature.MEMBERSHIP_FEES))
+            return java.util.Optional.empty();
+        LocalDate today = context.generatedAt().toLocalDate();
+        List<Object[]> rows = feePositionRepository.summarizeOverdue(today);
+        Object[] row = rows.isEmpty() ? null : rows.getFirst();
+        long count = row == null || row[0] == null ? 0 : ((Number) row[0]).longValue();
+        if (count == 0) return java.util.Optional.empty();
+        LocalDate oldest = row[1] instanceof LocalDate value ? value : today;
+        return java.util.Optional.of(new OperationalItemDTO(
+            DashboardOperationType.MEMBERSHIP_FEES_OVERDUE.name(),
+            DashboardOperationType.MEMBERSHIP_FEES_OVERDUE,
+            DashboardDomain.FINANCE,
+            DashboardSeverity.WARNING,
+            count,
+            null,
+            "Quote associative scadute",
+            count == 1
+                ? "Una posizione è ancora da versare: la scadenza era il " + DATE.format(oldest) + "."
+                : count + " posizioni sono ancora da versare; la scadenza più vecchia è del " + DATE.format(oldest) + ".",
+            oldest.atStartOfDay(context.zoneId()),
+            "Apri quote",
+            "/finance?tab=fees&attention=overdue"
         ));
     }
 

@@ -49,6 +49,10 @@ import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryAssignmentReques
 import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryItemDTO;
 import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryItemRequest;
 import com.fundaro.zodiac.taurus.service.finance.EventOpenPositions;
+import com.fundaro.zodiac.taurus.service.dto.finance.MembershipFeeDtos.PlanDTO;
+import com.fundaro.zodiac.taurus.service.dto.finance.MembershipFeeDtos.PlanRequest;
+import com.fundaro.zodiac.taurus.service.dto.finance.MembershipFeeDtos.RateRequest;
+import com.fundaro.zodiac.taurus.service.finance.MembershipFeeService;
 import com.fundaro.zodiac.taurus.service.impl.FinanceService;
 import com.fundaro.zodiac.taurus.service.impl.InventoryService;
 import com.fundaro.zodiac.taurus.test.DockerRequirement;
@@ -155,6 +159,8 @@ class OperationalDashboardIT {
     TenantTimeZoneService timeZoneService;
     @Autowired
     FinanceService financeService;
+    @Autowired
+    MembershipFeeService membershipFeeService;
     @Autowired
     EventOpenPositions eventOpenPositions;
     @Autowired
@@ -435,7 +441,7 @@ class OperationalDashboardIT {
     @Test
     @Timeout(value = 10, unit = TimeUnit.MINUTES)
     void meetsThePerformanceTargetsOnARealisticDataset() throws IOException {
-        enableFeatures(TenantFeature.FINANCE, TenantFeature.INVENTORY);
+        enableFeatures(TenantFeature.FINANCE, TenantFeature.INVENTORY, TenantFeature.MEMBERSHIP_FEES);
         String tenant = tenant("dashboard-load");
         String admin = seedRealisticTenant(tenant);
         JwtAuthenticationToken adminToken = token(tenant, admin, AuthoritiesConstants.ADMIN);
@@ -476,6 +482,7 @@ class OperationalDashboardIT {
             DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED,
             DashboardOperationType.NOTIFICATION_DELIVERY_FAILED,
             DashboardOperationType.FINANCE_EVENTS_OPEN,
+            DashboardOperationType.MEMBERSHIP_FEES_OVERDUE,
             DashboardOperationType.INVENTORY_ERASURES_PENDING,
             DashboardOperationType.CATALOGUE_UPLOADS_FAILED
         );
@@ -641,6 +648,20 @@ class OperationalDashboardIT {
                 );
             }
             if (year - 2 > 0) financeService.rollover(year - 2, adminToken);
+        });
+
+        // Le quote dell'anno scorso, scadute: una posizione per socio, un terzo già versato.
+        transactionExecutor.execute(tenant, () -> {
+            Long category = ((Number) entityManager.createNativeQuery("SELECT id FROM financial_category WHERE name = 'Quote associative' AND deleted = FALSE").getSingleResult()).longValue();
+            PlanDTO plan = membershipFeeService.createPlan(
+                new PlanRequest(year - 1, "Quota associativa " + (year - 1), null, LocalDate.of(year - 1, 3, 31), category, List.of(new RateRequest(null, "Ordinaria", new BigDecimal("30"), true)), null),
+                adminToken
+            );
+            membershipFeeService.generatePositions(plan.id(), adminToken);
+            entityManager.createNativeQuery(
+                "INSERT INTO membership_fee_payment (position_id, movement_id, amount) SELECT p.id, (SELECT MIN(id) FROM financial_movement), 30"
+                    + " FROM membership_fee_position p WHERE p.id % 3 = 0"
+            ).executeUpdate();
         });
 
         transactionExecutor.execute(tenant, () -> {

@@ -179,6 +179,32 @@ class TenantFeatureServiceTest {
     }
 
     @Test
+    void chainsTheMembershipFeesToTheFinance() {
+        Tenants tenant = tenant("A", true, false);
+        tenant.setMembershipFeesEnabled(true);
+        when(repository.findByCodeAndDeletedFalse("A")).thenReturn(Optional.of(tenant));
+
+        TenantContext.run("A", () -> {
+            assertThat(service.current().membershipFeesEnabled()).isTrue();
+
+            tenant.setFinanceEnabled(false);
+            assertThat(service.current().membershipFeesEnabled()).isFalse();
+            assertThatThrownBy(() -> service.requireEnabled(TenantFeature.MEMBERSHIP_FEES))
+                .extracting(error -> ((RequestAlertException) error).getErrorKey())
+                .isEqualTo("tenantFeature.membershipFees.disabled");
+
+            tenant.setFinanceEnabled(true);
+            tenant.setMembershipFeesEnabled(false);
+            assertThat(service.isEnabled(TenantFeature.MEMBERSHIP_FEES)).isFalse();
+            assertThat(service.isEnabled(TenantFeature.FINANCE)).isTrue();
+        });
+
+        assertThat(service.capabilities().get(TenantFeature.MEMBERSHIP_FEES).available()).isTrue();
+        assertThat(service.capabilities().get(TenantFeature.MEMBERSHIP_FEES).dependencies())
+            .containsExactly(TenantFeature.FINANCE);
+    }
+
+    @Test
     void offersTheWritingEditorOnlyWithTheScorePlaybackAndItsInstallation() {
         Tenants tenant = tenant("A", false, false);
         tenant.setScorePlaybackEnabled(true);
@@ -265,6 +291,7 @@ class TenantFeatureServiceTest {
         assertThat(tenant.getCalendarEnabled()).isFalse();
         assertThat(tenant.getEventPayoutsEnabled()).isFalse();
         assertThat(tenant.getScoreWritingEnabled()).isFalse();
+        assertThat(tenant.getMembershipFeesEnabled()).isFalse();
     }
 
     private static Tenants tenant(String code, boolean finance, boolean inventory) {

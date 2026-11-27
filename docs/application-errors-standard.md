@@ -510,6 +510,7 @@ Le chiavi sono riportate senza il prefisso `error.` che il backend aggiunge nel 
 | `tenantFeature.calendar.disabled` | 403 | Il calendario è disattivato: eventi, serie, presenze, eventi del profilo e dell'utente, voci della dashboard ed economia degli eventi | — | «La funzionalità Calendario non è disponibile per questo tenant» |
 | `tenantFeature.eventPayouts.disabled` | 403 | I compensi ai presenti sono disattivati, direttamente o perché lo sono l'Economia o il Calendario | — | «La funzionalità Compensi ai presenti non è disponibile per questo tenant» |
 | `tenantFeature.scoreWriting.disabled` | 403 | La scrittura musicale è disattivata, direttamente, perché non è installata o perché lo è l'Ascolto delle parti: bozze e versioni scritte | — | «La funzionalità Scrittura musicale non è disponibile per questo tenant» |
+| `tenantFeature.membershipFees.disabled` | 403 | Le quote associative sono disattivate, direttamente o perché lo è l'Economia | — | «La funzionalità Quote associative non è disponibile per questo tenant» |
 
 ### Utenti e tenant
 
@@ -770,6 +771,7 @@ Codici dell'elenco `issues` restituito dalla verifica del modello del foglio e d
 | `finance.movement.categoryDirection` | 400 | La categoria ammette solo entrate o solo uscite, e il movimento ha la direzione opposta | — | «La categoria non è compatibile con la direzione del movimento» |
 | `finance.movement.versionConflict` | 409 | Modifica di un movimento con una versione diversa da quella corrente | — | «Il movimento è stato modificato da un altro utente: ricaricalo prima di salvare» |
 | `finance.movement.payoutSettlement` | 409 | Modifica dell'importo o della direzione di un movimento che liquida compensi ai presenti | — | «Il movimento liquida compensi ai presenti: per cambiarne importo o direzione eliminalo e genera una nuova liquidazione» |
+| `finance.movement.feePayment` | 409 | Modifica dell'importo o della direzione di un movimento che paga quote associative | — | «Il movimento paga quote associative: per cambiarne importo o direzione scollegalo, correggilo e collegalo di nuovo» |
 | `finance.event.notFound` | 404 | Riepilogo economico o compensi di un evento inesistente, o movimento collegato a un evento inesistente | — | «Evento non trovato» |
 | `finance.year.notFound` | 404 | Esercizio contabile inesistente | — | «Esercizio non trovato» |
 | `finance.transfer.sameAccount` | 400 | Trasferimento con lo stesso conto di origine e di destinazione | — | «Il conto di origine e quello di destinazione devono essere diversi» |
@@ -783,6 +785,30 @@ Codici dell'elenco `issues` restituito dalla verifica del modello del foglio e d
 | `finance.report.invalidPeriod` | 400 | Rendiconto o riepilogo con data iniziale successiva alla finale | — | «La data iniziale deve precedere la data finale» |
 | `finance.report.unsupportedFormat` | 400 | Esportazione in un formato diverso da PDF e XLSX | — | «Formato di esportazione non supportato» |
 | `finance.report.generationFailed` | 500 | Generazione del file XLSX o PDF non riuscita | — | «Impossibile generare il rendiconto: riprovare» |
+
+### Quote associative
+
+| Chiave | HTTP | Quando si verifica | Parametri | Messaggio |
+| --- | --- | --- | --- | --- |
+| `finance.feePlan.invalid` | 400 | Piano senza nome, esercizio, scadenza o categoria | — | «Nome, esercizio, scadenza e categoria del piano sono obbligatori» |
+| `finance.feePlan.notFound` | 404 | Piano delle quote inesistente o eliminato | — | «Piano delle quote non trovato» |
+| `finance.feePlan.yearExists` | 409 | Creazione o modifica di un piano nell'esercizio di un altro piano | — | «Esiste già un piano delle quote per questo esercizio» |
+| `finance.feePlan.locked` | 409 | Eliminazione di un piano con posizioni che hanno pagamenti | — | «Il piano ha posizioni con pagamenti: scollegali prima di eliminarlo» |
+| `finance.feePlan.versionConflict` | 409 | Modifica di un piano con una versione diversa da quella corrente | — | «Il piano è stato modificato da un altro utente: ricaricalo prima di salvare» |
+| `finance.feePlan.categoryDirection` | 422 | Piano con una categoria che ammette soltanto uscite | — | «La categoria delle quote deve ammettere le entrate» |
+| `finance.feeRate.required` | 400 | Piano senza tariffe o senza tariffa predefinita, anche alla generazione delle posizioni | — | «Il piano deve avere almeno una tariffa e una tariffa predefinita» |
+| `finance.feeRate.invalid` | 400 | Tariffa senza nome o con importo negativo, più tariffe predefinite, tariffa di un altro piano o importo dovuto negativo | — | «Tariffa non valida» |
+| `finance.feeRate.nameExists` | 409 | Due tariffe del piano con lo stesso nome | — | «Esiste già una tariffa con questo nome» |
+| `finance.feeRate.inUse` | 409 | Eliminazione di una tariffa usata da alcune posizioni | — | «La tariffa è usata da alcune posizioni: puoi rinominarla, ma non eliminarla» |
+| `finance.feePosition.notFound` | 404 | Posizione inesistente o eliminata | — | «Posizione non trovata» |
+| `finance.feePosition.userNotFound` | 404 | Posizione aggiunta per un utente inesistente o eliminato | — | «Utente non trovato» |
+| `finance.feePosition.exists` | 409 | Posizione per un utente che ne ha già una nel piano | — | «Il socio ha già una posizione nel piano» |
+| `finance.feePosition.locked` | 409 | Eliminazione di una posizione con pagamenti | — | «La posizione ha pagamenti: scollegali prima di eliminarla» |
+| `finance.feePosition.versionConflict` | 409 | Modifica di una posizione con una versione diversa da quella corrente | — | «La posizione è stata modificata da un altro utente: ricaricala prima di salvare» |
+| `finance.feePayment.invalid` | 400 | Pagamento senza conto, data o posizioni, con importi non positivi o con posizioni di piani diversi | — | «Pagamento non valido: controlla conto, data, posizioni e importi» |
+| `finance.feePayment.exists` | 409 | Collegamento di un movimento già collegato con un'altra ripartizione, o che liquida compensi ai presenti | — | «Il movimento è già collegato a quote o liquida compensi ai presenti» |
+| `finance.feePayment.amountMismatch` | 422 | Collegamento la cui somma differisce dall'importo del movimento | — | «La somma degli importi deve essere uguale all'importo del movimento» |
+| `finance.feePayment.directionInvalid` | 422 | Collegamento di un movimento che non è un'entrata ordinaria | — | «Si collegano soltanto entrate ordinarie» |
 
 ### Compensi ai presenti
 

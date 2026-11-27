@@ -146,6 +146,16 @@ public class SecurityConfiguration {
                     .requestMatchers(HttpMethod.GET, "/api/legal/status").authenticated()
                     .requestMatchers(HttpMethod.POST, "/api/legal/acceptances").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/users/me", "/api/users/me/calendar-events").authenticated()
+                    // Own membership fees: every member, not the external users (docs/membership-fees-spec.md).
+                    .requestMatchers(HttpMethod.GET, "/api/users/me/membership-fees")
+                    .hasAnyAuthority(
+                        AuthoritiesConstants.SUPER_ADMIN,
+                        AuthoritiesConstants.ADMIN,
+                        AuthoritiesConstants.BOARD,
+                        AuthoritiesConstants.TREASURER,
+                        AuthoritiesConstants.ARCHIVIST,
+                        AuthoritiesConstants.USER
+                    )
                     .requestMatchers(HttpMethod.PATCH, "/api/users/me").authenticated()
                     .requestMatchers(HttpMethod.DELETE, "/api/users/me").authenticated()
                     .requestMatchers(HttpMethod.DELETE, "/api/users/me/gdpr").authenticated()

@@ -42,6 +42,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import com.fundaro.zodiac.taurus.repository.calendarfeed.CalendarFeedTokenRegistryRepository;
 import com.fundaro.zodiac.taurus.repository.guidedtour.GuidedTourProfileRepository;
 import com.fundaro.zodiac.taurus.service.calendarfeed.CalendarFeedOwnerRevocationService;
+import com.fundaro.zodiac.taurus.service.finance.MembershipFeeErasure;
 import com.fundaro.zodiac.taurus.repository.signature.SignatureLinkRegistryRepository;
 import com.fundaro.zodiac.taurus.repository.TenantsRepository;
 
@@ -76,6 +77,7 @@ public class DataErasureService {
     private TenantsRepository tenantsRepository;
     private ScoreErrorReportRepository scoreErrorReportRepository;
     private GuidedTourProfileRepository guidedTourProfileRepository;
+    private MembershipFeeErasure membershipFeeErasure;
     private ApplicationEventPublisher events;
 
     public DataErasureService(
@@ -153,6 +155,11 @@ public class DataErasureService {
     @Autowired
     void setGuidedTourProfileRepository(GuidedTourProfileRepository guidedTourProfileRepository) {
         this.guidedTourProfileRepository = guidedTourProfileRepository;
+    }
+
+    @Autowired(required = false)
+    void setMembershipFeeErasure(MembershipFeeErasure membershipFeeErasure) {
+        this.membershipFeeErasure = membershipFeeErasure;
     }
 
     public boolean requestInventoryAwareErasure(
@@ -259,6 +266,8 @@ public class DataErasureService {
                 changed |= event.getPresences().removeIf(entry -> entry.getUser().getId().equals(user.getId()));
                 if (changed) calendarRepository.save(event);
             }
+            // Before the anonymization: the name written by the payments is looked for in their descriptions.
+            if (membershipFeeErasure != null) membershipFeeErasure.erase(user);
             user.setDeleted(true);
             user.setActive(false);
             user.setName("Utente");

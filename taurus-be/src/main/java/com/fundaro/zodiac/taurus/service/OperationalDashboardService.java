@@ -230,6 +230,7 @@ public class OperationalDashboardService {
         paths.put(DashboardOperationType.INVENTORY_ERASURES_PENDING, Set.of("/inventory?attention=erasure-requests"));
         paths.put(DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED, Set.of("/finance?section=movements&reconciled=false"));
         paths.put(DashboardOperationType.FINANCE_EVENTS_OPEN, Set.of("/finance?tab=events&attention=open-positions"));
+        paths.put(DashboardOperationType.MEMBERSHIP_FEES_OVERDUE, Set.of("/finance?tab=fees&attention=overdue"));
         paths.put(DashboardOperationType.NOTIFICATION_DELIVERY_FAILED, Set.of("/admin/notification-delivery?status=FAILED"));
         return Map.copyOf(paths);
     }

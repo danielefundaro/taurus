@@ -23,6 +23,8 @@ public class NotificationFeaturePolicy {
         if ("SIGNATURE_ACT".equals(aggregateType)) result.add(TenantFeature.INVENTORY_SIGNATURE);
         // Parameters, factors, fixed payments and settlements of the shares of the participants.
         if ("EVENT_PAYOUT".equals(aggregateType)) result.add(TenantFeature.EVENT_PAYOUTS);
+        // Plans, positions, payments and reminders of the annual membership fees.
+        if ("MEMBERSHIP_FEE".equals(aggregateType)) result.add(TenantFeature.MEMBERSHIP_FEES);
         if ("EVENT_PREPARATION".equals(aggregateType)) {
             result.add(TenantFeature.EVENT_PREPARATION);
             if ("FINANCE_FOLLOW_UP".equals(operation)) result.add(TenantFeature.FINANCE);
