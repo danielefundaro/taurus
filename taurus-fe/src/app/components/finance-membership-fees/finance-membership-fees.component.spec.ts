@@ -183,6 +183,36 @@ describe('FinanceMembershipFeesComponent', () => {
         expect(changed).toHaveBeenCalled();
     });
 
+    it('reads payments and states again keeping the plan, the filters and the selection', () => {
+        const { component, service } = create();
+        component.ngOnInit();
+        component['selectPlan'](3);
+        component['filters'].text = 'Anna';
+        component['selection'] = [{ ...position, status: 'PAID', paid: 30, remaining: 0 }];
+        const released = { ...plan(3, currentYear - 1), totals: { ...plan(3, currentYear - 1).totals, paid: 0 } };
+        service.getPlans.and.returnValue(of([plan(4, currentYear), released]));
+        service.getPositions.and.returnValue(of({ items: [position], totalItems: 1 }));
+        service.getPositions.calls.reset();
+
+        component.refresh();
+
+        expect(component['plan']).toBe(released);
+        expect(service.getPositions).toHaveBeenCalledOnceWith(3, jasmine.objectContaining({ text: 'Anna' }));
+        expect(component['positions'][0].status).toBe('UNPAID');
+        expect(component['selection'].map((item) => item.id)).toEqual([18]);
+    });
+
+    it('opens the plan of the current year when the chosen plan is gone', () => {
+        const { component, service } = create();
+        component.ngOnInit();
+        component['selectPlan'](3);
+        service.getPlans.and.returnValue(of([plan(4, currentYear)]));
+
+        component.refresh();
+
+        expect(component['plan']?.id).toBe(4);
+    });
+
     it('adds a member, external or inactive, and labels them', () => {
         const { component, service, toast } = create();
         service.getAvailableMembers.and.returnValue(of([{ id: 7, name: 'Elena Ferri', active: false, external: true }]));

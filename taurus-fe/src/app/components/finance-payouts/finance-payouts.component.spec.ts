@@ -341,6 +341,20 @@ describe('FinancePayoutsComponent', () => {
             expect(payoutService.updateSetting).not.toHaveBeenCalled();
         }));
 
+        it('simulates the open event again with the preview in progress when the tab is read again', fakeAsync(() => {
+            const { component, payoutService } = create();
+            component.ngOnInit();
+            component['selectEvent'](70);
+            component['onStepPreview'](20);
+            tick(300);
+            payoutService.getEvent.calls.reset();
+
+            component.refresh();
+
+            expect(payoutService.getEvent).toHaveBeenCalledOnceWith(70, { sharePercent: null, roundingStep: 20 }, jasmine.anything());
+            expect(payoutService.getMembers).not.toHaveBeenCalled();
+        }));
+
         it('saves a preview only as an explicit new version', () => {
             const { component, dialogService, payoutService } = create({ request: { validFrom: '2026-11-13', associationSharePercent: 15, roundingStep: 10 } });
             component.ngOnInit();
@@ -524,6 +538,27 @@ describe('FinancePayoutsComponent', () => {
             expect(payoutService.settle).not.toHaveBeenCalled();
         });
 
+        it('reads the member again keeping the chosen lines and the amounts whose residual did not change', () => {
+            const { component, payoutService } = create();
+            component.ngOnInit();
+            component['changeView']('members');
+            component['openMember'](1);
+            component['selectAllDue']();
+            component['rows'][0].amount = 75;
+            component['rows'][1].amount = 40;
+            // Eliminato il movimento della liquidazione, la seconda riga torna dovuta per intero.
+            const released = { ...member, lines: member.lines.map((item) => (item.eventId === 71 ? { ...item, settled: 0, due: 150 } : item)) };
+            payoutService.getMember.and.returnValue(of(released));
+            payoutService.getMembers.calls.reset();
+
+            component.refresh();
+
+            expect(payoutService.getMembers).toHaveBeenCalledTimes(1);
+            expect(component['rows'].map((row) => row.amount)).toEqual([75, 150, null]);
+            expect(component['selectedRows'].map((row) => row.line.eventId)).toEqual([70, 71]);
+            expect(payoutService.getEvent).not.toHaveBeenCalled();
+        });
+
         it('labels each line by what is left to do', () => {
             const { component } = create();
             const [due, partial, settled] = member.lines;
@@ -561,6 +596,28 @@ describe('FinancePayoutsComponent', () => {
             edited.component['openSetting']({ id: 4, ...request });
             expect(edited.payoutService.updateSetting).toHaveBeenCalledWith(4, request, jasmine.anything());
             expect(edited.toastService.success).toHaveBeenCalledWith('Parametri salvati', 'Valgono dal 01/01/2026.');
+        });
+
+        it('reads the shares of the members again after a version is saved or deleted', () => {
+            const request = { validFrom: '2026-01-01', associationSharePercent: 20, roundingStep: 5 };
+            const { component, payoutService, confirmService } = create({ request });
+            component.ngOnInit();
+            component['changeView']('members');
+            component['openMember'](1);
+            component['selectAllDue']();
+            component['changeView']('settings');
+            payoutService.getMembers.calls.reset();
+            payoutService.getMember.calls.reset();
+
+            component['openSetting']();
+            expect(payoutService.getMembers).toHaveBeenCalledTimes(1);
+            expect(payoutService.getMember).toHaveBeenCalledOnceWith(1, jasmine.objectContaining({ status: 'ALL' }));
+            expect(component['selectedRows'].map((row) => row.line.eventId)).toEqual([70, 71]);
+
+            component['deleteSetting']({ id: 4, validFrom: '2026-01-01', associationSharePercent: 20, roundingStep: 5 });
+            confirmService.confirmDestructive.calls.mostRecent().args[0].accept();
+            expect(payoutService.getMembers).toHaveBeenCalledTimes(2);
+            expect(payoutService.getMember).toHaveBeenCalledTimes(2);
         });
 
         it('deletes a version only after the confirmation', () => {

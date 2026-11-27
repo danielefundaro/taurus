@@ -1,4 +1,4 @@
-import { Component, effect, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, inject, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DialogService } from 'primeng/dynamicdialog';
 import { TableLazyLoadEvent } from 'primeng/table';
@@ -57,10 +57,12 @@ export class FinanceComponent implements OnInit {
     protected eventsLoading = false;
     /** The payouts tab is built the first time it is opened and then kept, so that switching tab keeps its state. */
     protected payoutsOpened = false;
+    @ViewChild(FinancePayoutsComponent) private payoutsTab?: FinancePayoutsComponent;
     /** Event, member or view of the payouts named by the link that opened the page (notifications, event detail). */
     protected payoutRoute: { view?: PayoutView; eventId?: number; userId?: number } = {};
     /** The membership fees tab, built the first time it is opened like the payouts tab. */
     protected feesOpened = false;
+    @ViewChild(FinanceMembershipFeesComponent) private feesTab?: FinanceMembershipFeesComponent;
     /** The filter named by the dashboard row of the overdue fees. */
     protected feesAttention?: MembershipFeesAttention;
     private currentTab = 'movements';
@@ -152,9 +154,17 @@ export class FinanceComponent implements OnInit {
     }
 
     protected set activeTab(tab: string) {
+        const returning = tab !== this.currentTab;
         this.currentTab = tab;
-        if (tab === 'payouts') this.payoutsOpened = true;
-        if (tab === 'fees') this.feesOpened = true;
+        // Back on a kept tab, its data are read again: a deleted or edited movement changes payments and settlements.
+        if (tab === 'payouts') {
+            if (this.payoutsOpened && returning) this.payoutsTab?.refresh();
+            this.payoutsOpened = true;
+        }
+        if (tab === 'fees') {
+            if (this.feesOpened && returning) this.feesTab?.refresh();
+            this.feesOpened = true;
+        }
     }
 
     ngOnInit(): void {

@@ -101,12 +101,36 @@ export class FinanceMembershipFeesComponent implements OnInit {
                 next: (plans) => {
                     this.plans = plans;
                     this.plansLoading = false;
-                    const currentYear = new Date().getFullYear();
-                    const chosen = plans.find((plan) => plan.id === (selectId ?? this.plan?.id)) ?? plans.find((plan) => plan.year === currentYear) ?? plans[0];
-                    this.selectPlan(chosen?.id);
+                    this.selectPlan(this.planToOpen(plans, selectId ?? this.plan?.id)?.id);
                 },
                 error: () => (this.plansLoading = false)
             });
+    }
+
+    /**
+     * Rilegge piani e posizioni restando su piano, filtri e selezione correnti. La pagina la chiama quando si torna
+     * sulla scheda: eliminare o modificare un movimento nella scheda Movimenti libera o cambia i pagamenti.
+     */
+    refresh(): void {
+        this.feesService
+            .getPlans()
+            .pipe(first())
+            .subscribe((plans) => {
+                this.plans = plans;
+                const current = plans.find((plan) => plan.id === this.plan?.id);
+                if (!current) {
+                    this.selectPlan(this.planToOpen(plans)?.id);
+                    return;
+                }
+                this.plan = current;
+                this.loadPositions();
+            });
+    }
+
+    /** Il piano richiesto, se c'è, altrimenti quello dell'anno in corso o il primo. */
+    private planToOpen(plans: MembershipFeePlan[], planId?: number): MembershipFeePlan | undefined {
+        const currentYear = new Date().getFullYear();
+        return plans.find((plan) => plan.id === planId) ?? plans.find((plan) => plan.year === currentYear) ?? plans[0];
     }
 
     protected selectPlan(planId?: number): void {

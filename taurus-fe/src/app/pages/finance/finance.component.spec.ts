@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DialogService } from 'primeng/dynamicdialog';
 import { of } from 'rxjs';
+import { FinanceMembershipFeesComponent } from '../../components/finance-membership-fees/finance-membership-fees.component';
+import { FinancePayoutsComponent } from '../../components/finance-payouts/finance-payouts.component';
 import {
     FinancialAccount,
     FinancialAttachment,
@@ -305,6 +307,38 @@ describe('FinanceComponent', () => {
         expect(component['activeTab']).toBe('fees');
         expect(component['feesOpened']).toBeTrue();
         expect(component['feesAttention']).toBe('overdue');
+    });
+
+    it('reads the fees again only when the user comes back to their tab', () => {
+        membershipFeesEnabled.set(true);
+        const { component } = create();
+        component.ngOnInit();
+        const refresh = jasmine.createSpy('refresh');
+        component['feesTab'] = { refresh } as unknown as FinanceMembershipFeesComponent;
+
+        component['activeTab'] = 'fees';
+        expect(refresh).not.toHaveBeenCalled();
+
+        component['activeTab'] = 'movements';
+        component['activeTab'] = 'fees';
+        component['activeTab'] = 'fees';
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the shares again only when the user comes back to their tab', () => {
+        eventPayoutsEnabled.set(true);
+        const { component } = create();
+        component.ngOnInit();
+        const refresh = jasmine.createSpy('refresh');
+        component['payoutsTab'] = { refresh } as unknown as FinancePayoutsComponent;
+
+        component['activeTab'] = 'payouts';
+        expect(refresh).not.toHaveBeenCalled();
+
+        component['activeTab'] = 'movements';
+        component['activeTab'] = 'payouts';
+        component['activeTab'] = 'payouts';
+        expect(refresh).toHaveBeenCalledTimes(1);
     });
 
     it('offers no fees tab without the feature and leaves it when switched off', () => {
