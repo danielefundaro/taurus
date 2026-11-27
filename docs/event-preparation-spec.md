@@ -251,11 +251,11 @@ Media `MIGRATION_PENDING`, `PROCESSING`, `FAILED`, `INVALID` o `DELETED` non sod
 
 `SCORE_NOT_READY` compare quando almeno una voce non ha nessuno spartito pronto, o quando in un evento `PUBLIC` la traccia non è `PUBLIC`; il dettaglio dice quanti spartiti sono in revisione, senza strumenti, da impaginare o senza file pronti. Una parte è da impaginare quando ha una versione corrente e nessuna pagina, per esempio una parte scritta nell'[editor](music-writing-editor-spec.md#parti-da-impaginare) e non ancora impaginata; una parte con le pagine ancora in elaborazione resta tra quelle senza file pronti. Uno spartito senza strumenti o in revisione non blocca se la traccia ha un'alternativa pronta, ma non conta come pronto: le alternative ancora in revisione producono l'avviso `SCORE_ALTERNATIVE_IN_REVIEW`, con una riga per parte.
 
-`INSTRUMENT_NOT_COVERED` (`INFO`) è una stima, non un organico: per ogni strumento dei partecipanti attesi che hanno risposto “disponibile”, conta i brani con parti pronte che non hanno una parte pronta per quello strumento. Il dettaglio riporta soltanto conteggi (“3 brani su 8 senza una parte pronta · 2 disponibili”), mai chi suona cosa, e la criticità non cambia stato né percentuale.
+`INSTRUMENT_NOT_COVERED` (`INFO`) è una stima, non un organico: per ogni strumento dei partecipanti attesi che hanno risposto “disponibile”, conta i brani con parti pronte che non hanno una parte pronta per quello strumento. Il dettaglio riporta soltanto conteggi (“3 brani su 8 senza una parte pronta · 2 disponibili”), mai chi suona cosa, e la criticità non cambia stato né percentuale. Quando l'evento ha un [organico richiesto](event-convocations-spec.md#organico-richiesto) la stima non si calcola: l'organico dice già quali strumenti servono.
 
 ### Disponibilità
 
-Il pubblico atteso usa la stessa regola deterministica della dashboard operativa finché non esisteranno inviti espliciti:
+Il pubblico atteso è quello di `EventAudienceResolver`, la stessa regola della dashboard operativa e del calendario. Per un evento con una [convocazione selettiva](event-convocations-spec.md) sono i convocati; per ogni altro evento, e per tutti quelli di un tenant senza `EVENT_CONVOCATIONS`:
 
 - evento `COMPLETE`: utenti attivi con ruolo partecipante interno;
 - evento `PUBLIC`: utenti attivi interni ed esterni;
@@ -266,6 +266,7 @@ Se la disponibilità è richiesta:
 
 - la verifica produce un'unica criticità `AVAILABILITY_INCOMPLETE`;
 - `availableCount` deve raggiungere `minimumAvailableParticipants`;
+- con un organico richiesto, i disponibili devono anche coprire ogni strumento: ogni strumento scoperto aggiunge un dettaglio `BELOW_REQUIRED`, per esempio «2 disponibili su 4», e vale come la soglia non raggiunta. All'archivista arriva un solo dettaglio senza strumenti né conteggi, perché l'organico è dei gestori;
 - prima della scadenza, soglia non raggiunta e risposte mancanti sono `WARNING`;
 - dalla scadenza, soglia non raggiunta è `BLOCKER`;
 - dalla scadenza, almeno una risposta mancante è `BLOCKER`;
@@ -605,11 +606,14 @@ Risposta esemplificativa abbreviata:
     "noMovementsAt": null,
     "noMovementsCurrent": false,
     "noMovementsReason": null
-  }
+  },
+  "staffing": [
+    { "instrumentId": 4, "instrumentName": "Clarinetto", "required": 4, "available": 2, "unavailable": 1, "missing": 1, "present": null }
+  ]
 }
 ```
 
-La vista (`View`) contiene `configuration`, `evaluation`, `program` con la sua versione, `availability`, `materials` con la loro versione e `confirmations`, cioè quando sono state date le conferme di preventivo, presenze e assenza di movimenti e se corrispondono ancora ai dati correnti. Le versioni compaiono soltanto nelle viste che possono salvare quella sezione; le conferme soltanto nella vista amministrativa (tutte) e in quella economica (preventivo e assenza di movimenti). Dati dell'evento, economia e presenze restano nelle API già esistenti del dettaglio evento.
+La vista (`View`) contiene `configuration`, `evaluation`, `program` con la sua versione, `availability`, `materials` con la loro versione, `staffing`, cioè l'[organico richiesto](event-convocations-spec.md#organico-richiesto) con disponibili, non disponibili, senza risposta e, dall'inizio dell'evento, presenti per strumento, e `confirmations`, cioè quando sono state date le conferme di preventivo, presenze e assenza di movimenti e se corrispondono ancora ai dati correnti. Le versioni compaiono soltanto nelle viste che possono salvare quella sezione; l'organico soltanto nella vista amministrativa, dove il riepilogo lo mostra nel riquadro **Organico**; le conferme soltanto nella vista amministrativa (tutte) e in quella economica (preventivo e assenza di movimenti). Dati dell'evento, economia e presenze restano nelle API già esistenti del dettaglio evento.
 
 Se il tenant non ha la funzionalità Inventario o Finanza, le relative aree escono dalla valutazione e i requisiti corrispondenti (materiali, preventivo, chiusura economica) vengono restituiti come non richiesti; i materiali sono una lista vuota. La valutazione non diventa `UNKNOWN`: quando il piano richiedeva una di quelle aree, `excludedAreas` la elenca e la pagina avvisa l'amministratore che l'area non è valutata finché il modulo resta disattivato. `UNKNOWN` resta riservato alle date dell'evento non valutabili.
 
@@ -835,7 +839,7 @@ La dashboard mostra conteggio eventi ed evento più vicino, senza il numero di r
 
 Le righe sulle disponibilità mancanti vengono deduplicate: un evento esce da `CALENDAR_RESPONSES_MISSING` solo quando una riga di preparazione lo conta già con la criticità `AVAILABILITY_INCOMPLETE`, cioè un blocco entro la finestra o un avviso entro 7 giorni. Un evento tra 7 e 14 giorni con il solo avviso sulle disponibilità resta quindi nelle risposte mancanti.
 
-La dashboard valuta tutti gli eventi candidati con le stesse letture e la stessa valutazione della vista completa, ma con un numero fisso di query qualunque sia il numero di eventi: `EventPreparationLoader` legge programma, parti, materiali, risposte, partecipanti, movimenti e presenze di tutti gli eventi insieme. Il bilancio è separato da quello della [dashboard](operational-dashboard-spec.md#prestazioni): al più 15 query per le altre righe, misurate con la preparazione spenta, più al più 8 query fisse della preparazione. `EventPreparationIT` misura 8 query sia con 2 sia con 15 eventi; prima delle [nuove voci della dashboard](operational-dashboard-extensions-spec.md) il limite delle altre righe era 12 e la richiesta completa passava da 11 a 19 query.
+La dashboard valuta tutti gli eventi candidati con le stesse letture e la stessa valutazione della vista completa, ma con un numero fisso di query qualunque sia il numero di eventi: `EventPreparationLoader` legge programma, parti, materiali, risposte, partecipanti, movimenti e presenze di tutti gli eventi insieme. Il bilancio è separato da quello della [dashboard](operational-dashboard-spec.md#prestazioni): al più 16 query per le altre righe, misurate con la preparazione spenta, più al più 8 query fisse della preparazione. `EventPreparationIT` misura 8 query sia con 2 sia con 15 eventi, anche quando ogni evento ha convocati e organico, che si leggono insieme alle risposte; prima delle [nuove voci della dashboard](operational-dashboard-extensions-spec.md) il limite delle altre righe era 12 e la richiesta completa passava da 11 a 19 query.
 
 ## Sicurezza e privacy
 
@@ -1117,7 +1121,6 @@ Il rollback non modifica eventi, tracce, spartiti, assegnazioni, presenze o movi
 
 ## Decisioni rinviate
 
-- convocazioni nominali e organico per parte, progettati in [Convocazioni nominali e organico per parte](event-convocations-spec.md);
 - copia del piano verso occorrenze future e template riutilizzabili di programma e preparazione, progettati in [Copia della preparazione e modelli riutilizzabili](event-preparation-reuse-spec.md);
 - prenotazioni esclusive di stock libero;
 - pacchetto ZIP/PDF dell'evento;

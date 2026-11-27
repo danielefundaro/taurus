@@ -5,7 +5,7 @@
 ID catalogo: `tenant-feature-flags`.
 Lo stato corrente è pubblicato nel [Catalogo funzionalità](features.md).
 
-I flag tenant descritti in questo documento sono quindici; `notification-delivery-generalization` resta esplicitamente fuori perimetro.
+I flag tenant descritti in questo documento sono sedici; `notification-delivery-generalization` resta esplicitamente fuori perimetro.
 
 ## Obiettivo
 
@@ -23,7 +23,8 @@ Consentire a un super amministratore di attivare o disattivare dalla pagina di d
 - **Fogli di affidamento** e **Firma elettronica**, aggiunti dopo la prima versione (vedi [Fogli di affidamento e firma elettronica](#fogli-di-affidamento-e-firma-elettronica));
 - **Calendario**, aggiunto dopo la prima versione (vedi [Comportamento del Calendario](#comportamento-del-calendario));
 - **Compensi ai presenti**, aggiunto dopo la prima versione (vedi [Compensi ai presenti](#compensi-ai-presenti));
-- **Quote associative**, aggiunto dopo la prima versione (vedi [Quote associative](#quote-associative)).
+- **Quote associative**, aggiunto dopo la prima versione (vedi [Quote associative](#quote-associative));
+- **Convocazioni agli eventi**, aggiunto dopo la prima versione (vedi [Convocazioni agli eventi](#convocazioni-agli-eventi)).
 
 `notification-delivery-generalization` è esclusa da questa evolutiva: è un'infrastruttura trasversale autorevole e non una funzionalità tenant disattivabile.
 
@@ -80,6 +81,7 @@ calendar_enabled                   BOOLEAN NOT NULL DEFAULT FALSE
 event_payouts_enabled              BOOLEAN NOT NULL DEFAULT FALSE
 score_writing_enabled              BOOLEAN NOT NULL DEFAULT FALSE
 membership_fees_enabled            BOOLEAN NOT NULL DEFAULT FALSE
+event_convocations_enabled         BOOLEAN NOT NULL DEFAULT FALSE
 ```
 
 Il valore predefinito è `FALSE`: nessuna funzionalità opzionale viene concessa implicitamente a un nuovo tenant. La creazione richiede quindi un'abilitazione esplicita da parte del super amministratore, oltre alla disponibilità applicativa e alle eventuali dipendenze.
@@ -93,6 +95,8 @@ La migration non deve sovrascrivere i valori `finance_enabled` e `inventory_enab
 `20261114000000_tenant_score_writing_flag.xml` aggiunge `score_writing_enabled` con `DEFAULT FALSE`, per la stessa ragione: l'editor di scrittura è nuovo e nessun tenant lo riceve senza una scelta esplicita.
 
 `20261122100000_tenant_membership_fees_flag.xml` aggiunge `membership_fees_enabled` con `DEFAULT FALSE`: le quote associative sono nuove e nessun tenant le riceve senza una scelta esplicita.
+
+`20261123100000_tenant_event_convocations_flag.xml` aggiunge `event_convocations_enabled` con `DEFAULT FALSE`: senza la funzionalità ogni evento si rivolge a tutta l'associazione, come prima del rilascio.
 
 Non è necessario modificare gli schemi tenant: la configurazione è globale rispetto all'istanza del tenant e risiede nel catalogo pubblico.
 
@@ -127,6 +131,7 @@ calendarEnabled: boolean = false;
 eventPayoutsEnabled: boolean = false;
 scoreWritingEnabled: boolean = false;
 membershipFeesEnabled: boolean = false;
+eventConvocationsEnabled: boolean = false;
 ```
 
 I nuovi tenant nascono con tutti i flag configurati a `false`. La pagina di creazione può consentire al super amministratore di abilitarli esplicitamente prima del salvataggio; in assenza di scelta rimangono disabilitati.
@@ -140,7 +145,7 @@ Ogni checkbox usa `[binary]="true"`, un `inputId` stabile e una `label` semantic
 I controlli, nell'ordine della pagina, sono:
 
 - **Moduli principali**: Calendario; Economia; Inventario; Onboarding e importazione iniziale; Ascolto delle parti; Preferenze notifiche.
-- **Estensioni**: Feed calendario esterno; Preparazione evento; QR code inventario; Fogli di affidamento; Firma elettronica; Compensi ai presenti; Quote associative; Promemoria eventi Web Push.
+- **Estensioni**: Feed calendario esterno; Preparazione evento; Convocazioni agli eventi; QR code inventario; Fogli di affidamento; Firma elettronica; Compensi ai presenti; Quote associative; Promemoria eventi Web Push.
 
 Una funzionalità può dipendere da più moduli: Promemoria eventi Web Push richiede sia Preferenze notifiche sia Calendario, e Compensi ai presenti sia Economia sia Calendario; ciascuna risulta **Richiede un'altra funzionalità** finché uno dei due è spento.
 
@@ -183,7 +188,8 @@ Esempio di risposta:
   "calendarEnabled": true,
   "eventPayoutsEnabled": false,
   "scoreWritingEnabled": false,
-  "membershipFeesEnabled": false
+  "membershipFeesEnabled": false,
+  "eventConvocationsEnabled": false
 }
 ```
 
@@ -234,7 +240,8 @@ public record TenantFeaturesDTO(
     boolean calendarEnabled,
     boolean eventPayoutsEnabled,
     boolean scoreWritingEnabled,
-    boolean membershipFeesEnabled
+    boolean membershipFeesEnabled,
+    boolean eventConvocationsEnabled
 ) {}
 ```
 
@@ -258,7 +265,8 @@ public enum TenantFeature {
     CALENDAR,
     EVENT_PAYOUTS,
     SCORE_WRITING,
-    MEMBERSHIP_FEES
+    MEMBERSHIP_FEES,
+    EVENT_CONVOCATIONS
 }
 ```
 
@@ -298,6 +306,7 @@ Non deve utilizzare uno stato statico condiviso tra tenant. Può leggere la conf
 | `EVENT_PAYOUTS` | sempre disponibile dopo il deploy | `FINANCE`, `CALENDAR` | `event_payouts_enabled` AND `finance_enabled` AND `calendar_enabled` |
 | `SCORE_WRITING` | `application.score-writing.enabled` e capacità dell'ascolto | `SCORE_PLAYBACK` | globale AND `score_writing_enabled` AND ascolto effettivo |
 | `MEMBERSHIP_FEES` | sempre disponibile dopo il deploy | `FINANCE` | `membership_fees_enabled` AND `finance_enabled` |
+| `EVENT_CONVOCATIONS` | sempre disponibile dopo il deploy | `CALENDAR` | `event_convocations_enabled` AND `calendar_enabled` |
 
 Economia non dipende dal Calendario e il Calendario non dipende da Economia: con il calendario spento Economia resta attiva e perde soltanto le informazioni economiche degli eventi (vedi [Comportamento del Calendario](#comportamento-del-calendario)). Economia e Inventario non sono prerequisiti dell'intera Preparazione evento. Quando sono disabilitati, soltanto le aree dipendenti escono dalla valutazione, come descritto nella [specifica di preparazione](event-preparation-spec.md#contratto-della-vista-completa).
 
@@ -595,6 +604,22 @@ Quando la funzionalità non è effettiva, per il flag spento o per Economia spen
 - la dashboard operativa non mostra la voce `MEMBERSHIP_FEES_OVERDUE`;
 - le notifiche dell'aggregato `MEMBERSHIP_FEE` non vengono prodotte né consegnate;
 - piani, tariffe, posizioni e collegamenti restano nello schema del tenant; i movimenti collegati restano normali movimenti di Economia e conservano il blocco di importo e direzione, perché la regola appartiene al modulo economico.
+
+## Convocazioni agli eventi
+
+`eventConvocationsEnabled` (checkbox **Convocazioni agli eventi**, gruppo **Estensioni**) governa la convocazione selettiva di eventi e serie e l'organico richiesto per strumento, descritti in [Convocazioni nominali e organico per parte](event-convocations-spec.md). Non ha capacità applicativa; dipende dal Calendario, perché convocati e organico appartengono agli eventi.
+
+Quando la funzionalità non è effettiva, per il flag spento o per il Calendario spento:
+
+- ogni evento si rivolge a tutta l'associazione: attesi, conteggi della dashboard, preparazione e destinatari delle notifiche seguono la regola basata sui ruoli, anche per gli eventi con una convocazione selettiva salvata;
+- il riquadro **Convocazione** del dettaglio e del dialogo di creazione, le etichette «Convocato» e «Non convocato» e il filtro **Solo le mie convocazioni** non compaiono;
+- le guide di pagina del calendario e del dettaglio evento saltano il punto sul filtro e la tappa `page.event.convocation`;
+- gli endpoint `/api/calendar-events/{id}/convocation/**`, `/api/calendar-events/convocation/preview` e `/api/calendar-event-series/{id}/convocation` rispondono `403 tenantFeature.eventConvocations.disabled`, come la creazione di un evento o di una serie che porta con sé una convocazione;
+- la dashboard operativa non mostra la voce `CALENDAR_STAFFING_INCOMPLETE`;
+- le notifiche dell'aggregato `EVENT_CONVOCATION` non vengono prodotte né consegnate;
+- modalità, criteri, convocati e organico restano nello schema del tenant. Le modifiche di una serie continuano a copiarli sulle occorrenze, senza avvisare nessuno, così i dati restano allineati.
+
+Alla riattivazione gli eventi con una convocazione selettiva tornano a rivolgersi ai convocati salvati. Chi nel frattempo è entrato nell'associazione non viene convocato: lo fa il gestore con **Aggiorna convocati**.
 
 ## Ascolto delle parti
 

@@ -715,7 +715,7 @@ Le guide di pagina non salvano nulla. Le ragioni:
 - registrare le tappe viste farebbe crescere `seen_steps` oltre il limite di 100 per gli amministratori, che hanno molte pagine;
 - senza scritture il backend resta com'è e la guida non aggiunge dati personali.
 
-Ogni tappa ha comunque `introducedIn`, che vale 2 per le tappe di questa fase, così la [fase 3](#fase-3--novità) potrà segnalare le tappe nuove di una pagina dopo un rilascio. `GUIDED_TOUR_CATALOG_REVISION` passa a 2 con il rilascio della fase 2, a 3 con le tappe del dettaglio dei documenti legali, a 4 con la tappa Compensi della guida di Economia, a 5 con la tappa Organico della guida degli strumenti, a 6 con la tappa Partitura della guida della traccia, a 7 con la guida della pagina Riconoscimento e a 8 con la tappa Quote della guida di Economia: sale a ogni tappa aggiunta o che cambia significato.
+Ogni tappa ha comunque `introducedIn`, che vale 2 per le tappe di questa fase, così la [fase 3](#fase-3--novità) potrà segnalare le tappe nuove di una pagina dopo un rilascio. `GUIDED_TOUR_CATALOG_REVISION` passa a 2 con il rilascio della fase 2, a 3 con le tappe del dettaglio dei documenti legali, a 4 con la tappa Compensi della guida di Economia, a 5 con la tappa Organico della guida degli strumenti, a 6 con la tappa Partitura della guida della traccia, a 7 con la guida della pagina Riconoscimento, a 8 con la tappa Quote della guida di Economia e a 9 con la tappa Convocazione e organico della guida del dettaglio evento: sale a ogni tappa aggiunta o che cambia significato.
 
 ### Catalogo, ancore e caricamento
 
@@ -775,7 +775,7 @@ Le sezioni Notifiche e Guida esistono solo con la relativa funzionalità o con l
 | Ordine | ID | Ruoli | Condizioni | Ancora | Testo e punti |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | `page.calendar.create` | Gestori | — | `calendar.create`* | «Crea una prova o un concerto; nel dettaglio scegli date, luogo e, se serve, la ricorrenza.» Punto: «In elenco selezioni più eventi per eliminarli insieme» |
-| 2 | `page.calendar.views` | tutti | — | `calendar.views` | «Passa dal mese all'elenco; nel mese usa le frecce e «Oggi» per spostarti.» |
+| 2 | `page.calendar.views` | tutti | — | `calendar.views` | «Passa dal mese all'elenco; nel mese usa le frecce e «Oggi» per spostarti.» Punto: «Filtra gli eventi con «Solo le mie convocazioni»» con `EVENT_CONVOCATIONS` |
 | 3 | `page.calendar.open` | tutti | — | `calendar.events` | «Apri un evento per vederne i dettagli e dire se ci sarai.» Variante gestori: «…per modificarlo, vedere le risposte e segnare le presenze.» Variante UE: «Trovi gli eventi pubblici: aprine uno…» |
 
 #### Dettaglio evento — `/calendar/:id`, tutti i ruoli; `CALENDAR`
@@ -783,15 +783,18 @@ Le sezioni Notifiche e Guida esistono solo con la relativa funzionalità o con l
 | Ordine | ID | Ruoli | Condizioni | Ancora | Testo e punti |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | `page.event.data` | tutti tranne TE | — | `event.data` | Gestori: «Date, luogo e compenso dell'evento: modifica e salva con «Salva evento» in alto.» Variante AR, UT, UE: «Data, orario e luogo dell'evento.» Punti per i gestori: «In una serie scegli se cambiare anche gli eventi successivi»; «Imposta il promemoria per chi partecipa» con `WEB_PUSH_REMINDERS` |
-| 2 | `page.event.myAvailability` | tutti tranne TE | — | `event.myAvailability` | «Rispondi «Sono disponibile» o «Non sono disponibile»: la risposta si registra subito e puoi annullarla.» Punti: «In una serie puoi rispondere anche per le date future»; «Scegli quando ricevere il promemoria» con `WEB_PUSH_REMINDERS` |
-| 3 | `page.event.answers` | tutti tranne TE | — | `event.availability` | «Chi ha risposto: disponibili e non disponibili, aggiornati a ogni risposta.» Variante UE: «La tua risposta, aggiornata a ogni modifica: le risposte degli altri partecipanti restano riservate.» |
-| 4 | `page.event.preparation` | Gestori, AR, TE | `EVENT_PREPARATION` | `event.preparation` | Gestori: «Scegli cosa serve all'evento, come programma, materiali e preventivo, e segui nel riepilogo cosa manca.» Variante AR e TE: «Il riepilogo mostra cosa manca all'evento: programma, materiali, preventivo e chiusure.» |
-| 5 | `page.event.program` | tutti tranne TE | `EVENT_PREPARATION` | `event.program` | Gestori e AR: «Collega un album o aggiungi i brani: diventano la scaletta che i musicisti vedono qui.» Variante UT e UE: «La scaletta dell'evento, con i brani nell'ordine in cui si suonano.» |
-| 6 | `page.event.materials` | Gestori | `EVENT_PREPARATION` | `event.materials` | «Elenca gli oggetti dell'inventario che servono all'evento e salva: il riepilogo segnala quelli da risolvere.» |
-| 7 | `page.event.economics` | Gestori, TE | `FINANCE` | `event.costs`, `event.finance` | Gestori: «Prevedi i costi dell'evento; il consuntivo li confronta con i movimenti registrati in Economia.» Variante TE: «Il consuntivo confronta i costi previsti con i movimenti: da qui li vedi o ne registri uno nuovo.» Punto: «Conferma il preventivo quando la preparazione lo chiede» con `EVENT_PREPARATION` |
-| 8 | `page.event.presence` | Gestori | — | `event.presence` | «Dopo l'evento segna chi c'era e premi «Salva presenze»: l'evento compare tra quelli a cui ciascuno ha partecipato.» Punto: «Chiudi le presenze quando la preparazione lo chiede» con `EVENT_PREPARATION` |
+| 2 | `page.event.convocation` | Gestori | `EVENT_CONVOCATIONS` | `event.convocation` | «Convoca strumenti o persone invece di tutta l'associazione; con «Organico richiesto» vedi quali parti mancano.» |
+| 3 | `page.event.myAvailability` | tutti tranne TE | — | `event.myAvailability` | «Rispondi «Sono disponibile» o «Non sono disponibile»: la risposta si registra subito e puoi annullarla.» Punti: «In una serie puoi rispondere anche per le date future»; «Scegli quando ricevere il promemoria» con `WEB_PUSH_REMINDERS` |
+| 4 | `page.event.answers` | tutti tranne TE | — | `event.availability` | «Chi ha risposto: disponibili e non disponibili, aggiornati a ogni risposta.» Variante UE: «La tua risposta, aggiornata a ogni modifica: le risposte degli altri partecipanti restano riservate.» |
+| 5 | `page.event.preparation` | Gestori, AR, TE | `EVENT_PREPARATION` | `event.preparation` | Gestori: «Scegli cosa serve all'evento, come programma, materiali e preventivo, e segui nel riepilogo cosa manca.» Variante AR e TE: «Il riepilogo mostra cosa manca all'evento: programma, materiali, preventivo e chiusure.» |
+| 6 | `page.event.program` | tutti tranne TE | `EVENT_PREPARATION` | `event.program` | Gestori e AR: «Collega un album o aggiungi i brani: diventano la scaletta che i musicisti vedono qui.» Variante UT e UE: «La scaletta dell'evento, con i brani nell'ordine in cui si suonano.» |
+| 7 | `page.event.materials` | Gestori | `EVENT_PREPARATION` | `event.materials` | «Elenca gli oggetti dell'inventario che servono all'evento e salva: il riepilogo segnala quelli da risolvere.» |
+| 8 | `page.event.economics` | Gestori, TE | `FINANCE` | `event.costs`, `event.finance` | Gestori: «Prevedi i costi dell'evento; il consuntivo li confronta con i movimenti registrati in Economia.» Variante TE: «Il consuntivo confronta i costi previsti con i movimenti: da qui li vedi o ne registri uno nuovo.» Punto: «Conferma il preventivo quando la preparazione lo chiede» con `EVENT_PREPARATION` |
+| 9 | `page.event.presence` | Gestori | — | `event.presence` | «Dopo l'evento segna chi c'era e premi «Salva presenze»: l'evento compare tra quelli a cui ciascuno ha partecipato.» Punto: «Chiudi le presenze quando la preparazione lo chiede» con `EVENT_PREPARATION` |
 
 Il Tesoriere apre solo il dettaglio, dalle notifiche economiche: la sua guida ha al massimo preparazione e consuntivo.
+
+La tappa 2 è stata aggiunta il 2026-11-23 con la revisione 9 del catalogo (`introducedIn: 9`), insieme al riquadro delle [convocazioni](event-convocations-spec.md). `EVENT_CONVOCATIONS` è lo stato effettivo, che include già il Calendario: senza la funzionalità il riquadro non c'è e la tappa non viene composta.
 
 #### Tracce — `/tracks`, SA, AD, DI, AR, UT, UE
 
