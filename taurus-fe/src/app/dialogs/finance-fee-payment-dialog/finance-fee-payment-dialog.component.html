@@ -3,18 +3,18 @@
         <section class="fee-candidates" aria-label="Movimenti collegabili">
             <div class="fee-candidates__filters">
                 <app-form-field label="Dal" forId="fee-candidates-from">
-                    <p-datepicker inputId="fee-candidates-from" [(ngModel)]="candidateFilters.from" dateFormat="dd/mm/yy" appendTo="body" />
+                    <p-datepicker inputId="fee-candidates-from" [(ngModel)]="candidateFilters.from" dateFormat="dd/mm/yy" appendTo="body" [fluid]="true" />
                 </app-form-field>
                 <app-form-field label="Al" forId="fee-candidates-to">
-                    <p-datepicker inputId="fee-candidates-to" [(ngModel)]="candidateFilters.to" dateFormat="dd/mm/yy" appendTo="body" />
+                    <p-datepicker inputId="fee-candidates-to" [(ngModel)]="candidateFilters.to" dateFormat="dd/mm/yy" appendTo="body" [fluid]="true" />
                 </app-form-field>
                 <app-form-field label="Importo" forId="fee-candidates-amount">
-                    <p-inputnumber inputId="fee-candidates-amount" [(ngModel)]="candidateFilters.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [showClear]="true" />
+                    <p-inputnumber inputId="fee-candidates-amount" [(ngModel)]="candidateFilters.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [placeholder]="amountPlaceholder" [showClear]="true" [fluid]="true" />
                 </app-form-field>
                 <app-form-field label="Controparte o descrizione" forId="fee-candidates-text">
-                    <input id="fee-candidates-text" pInputText [(ngModel)]="candidateFilters.text" (keyup.enter)="searchCandidates()" />
+                    <input id="fee-candidates-text" pInputText [(ngModel)]="candidateFilters.text" (keyup.enter)="searchCandidates()" [fluid]="true" />
                 </app-form-field>
-                <p-button label="Cerca" icon="pi pi-search" severity="secondary" [outlined]="true" [loading]="candidatesLoading" (onClick)="searchCandidates()" />
+                <p-button class="fee-candidates__search" label="Cerca" icon="pi pi-search" severity="secondary" [outlined]="true" [loading]="candidatesLoading" (onClick)="searchCandidates()" />
             </div>
             <p-table [value]="candidates" [loading]="candidatesLoading" dataKey="movementId" [scrollable]="true" scrollHeight="14rem" size="small">
                 <ng-template #header>
@@ -77,7 +77,7 @@
                 >
                     <ng-template #item let-position>{{ positionLabel(position) }}</ng-template>
                 </p-select>
-                <p-inputnumber [(ngModel)]="row.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [ariaLabel]="'Importo della posizione ' + (index + 1)" [inputStyle]="{ width: '8rem' }" />
+                <p-inputnumber [(ngModel)]="row.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [placeholder]="amountPlaceholder" [ariaLabel]="'Importo della posizione ' + (index + 1)" [inputStyle]="{ width: '8rem' }" />
                 <p-button icon="pi pi-trash" severity="secondary" [text]="true" [rounded]="true" [disabled]="rows.length === 1" [ariaLabel]="'Togli la posizione ' + (index + 1)" (onClick)="removeRow(index)" />
                 @if (shell.validationAttempted && rowError(index)) {
                     <small class="fee-error fee-allocation__error">{{ rowError(index) }}</small>

@@ -33,6 +33,11 @@ const newRequestKey = (): string => {
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 
+const euro = (value: number): string => value.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+
+/** Cifra d'esempio degli importi quando il piano non ha tariffe con un importo. */
+const SAMPLE_AMOUNT = 10;
+
 /**
  * Registra un'entrata ordinaria ripartita su una o più posizioni del piano, oppure collega alle posizioni un'entrata già
  * registrata. Il dialogo salva da sé: un errore lo lascia aperto con gli stessi dati e la stessa chiave del comando.
@@ -51,6 +56,8 @@ export class FinanceFeePaymentDialogComponent implements OnInit {
     protected readonly plan: MembershipFeePlan;
     protected readonly accounts: FinancialAccount[];
     protected readonly requestKey = newRequestKey();
+    /** Segnaposto degli importi (filtro e posizioni): la prima tariffa del piano con un importo, altrimenti una cifra d'esempio. */
+    protected readonly amountPlaceholder: string;
     protected positions: MembershipFeePosition[] = [];
     protected rows: FeeAllocationRow[];
     protected accountId?: number;
@@ -71,6 +78,8 @@ export class FinanceFeePaymentDialogComponent implements OnInit {
         const data = this.config.inputValues!;
         this.mode = data.mode;
         this.plan = data.plan;
+        const firstRate = [...(this.plan.rates ?? [])].sort((a, b) => a.displayOrder - b.displayOrder).find((rate) => rate.amount > 0);
+        this.amountPlaceholder = euro(firstRate?.amount ?? SAMPLE_AMOUNT);
         this.accounts = (data.accounts ?? []).filter((account) => account.active !== false);
         if (this.accounts.length === 1) this.accountId = this.accounts[0].id;
         this.positions = [data.position];
@@ -95,9 +104,7 @@ export class FinanceFeePaymentDialogComponent implements OnInit {
     }
 
     protected get subtitle(): string {
-        return this.mode === 'register'
-            ? `Un’entrata nella categoria «${this.plan.categoryName}», ripartita sulle posizioni.`
-            : 'Un’entrata già registrata, ripartita sulle posizioni con la somma esatta.';
+        return this.mode === 'register' ? `Un’entrata nella categoria «${this.plan.categoryName}», ripartita sulle posizioni.` : 'Un’entrata già registrata, ripartita sulle posizioni con la somma esatta.';
     }
 
     protected get total(): number {

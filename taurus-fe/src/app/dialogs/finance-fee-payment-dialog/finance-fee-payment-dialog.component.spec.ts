@@ -44,13 +44,13 @@ const accounts: FinancialAccount[] = [{ id: 3, name: 'Cassa', accountType: 'CASH
 const payment: MembershipFeePayment = { movementId: 600, bookingDate: '2027-02-14', accountName: 'Cassa', amount: 45, allocations: [] };
 
 describe('FinanceFeePaymentDialogComponent', () => {
-    function create(mode: FeePaymentMode = 'register'): { component: FinanceFeePaymentDialogComponent; close: jasmine.Spy; service: jasmine.SpyObj<MembershipFeesService> } {
+    function create(mode: FeePaymentMode = 'register', dialogPlan: MembershipFeePlan = plan): { component: FinanceFeePaymentDialogComponent; close: jasmine.Spy; service: jasmine.SpyObj<MembershipFeesService> } {
         const close = jasmine.createSpy('close');
         const service = jasmine.createSpyObj<MembershipFeesService>('MembershipFeesService', ['getPositions', 'getCandidates', 'registerPayment', 'linkMovement']);
         service.getPositions.and.returnValue(of({ items: [anna, bruno], totalItems: 2 }));
         service.getCandidates.and.returnValue(of([] as MembershipFeeCandidate[]));
         const injector = Injector.create({ providers: [{ provide: MembershipFeesService, useValue: service }] });
-        const inputValues: FeePaymentDialogData = { mode, plan, position: anna, accounts };
+        const inputValues: FeePaymentDialogData = { mode, plan: dialogPlan, position: anna, accounts };
         const component = runInInjectionContext(
             injector,
             () => new FinanceFeePaymentDialogComponent({ close } as unknown as DynamicDialogRef<FinanceFeePaymentDialogComponent>, { inputValues } as unknown as DynamicDialogConfig<never, FeePaymentDialogData>)
@@ -68,6 +68,23 @@ describe('FinanceFeePaymentDialogComponent', () => {
         expect(component['positions'].length).toBe(2);
     });
 
+    it('suggests the amount of the first rate of the plan with an amount', () => {
+        const rates = [
+            { id: 2, name: 'Ridotta', amount: 15, defaultRate: false, displayOrder: 2, inUse: false },
+            { id: 3, name: 'Esente', amount: 0, defaultRate: false, displayOrder: 0, inUse: false },
+            { id: 1, name: 'Ordinaria', amount: 30, defaultRate: true, displayOrder: 1, inUse: true }
+        ];
+
+        expect(create('link', { ...plan, rates }).component['amountPlaceholder']).toBe((30).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }));
+    });
+
+    it('suggests a sample amount when the plan has no rate with an amount', () => {
+        const { component } = create('link', { ...plan, rates: [] });
+
+        expect(component['amountPlaceholder']).toBe((10).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }));
+        expect(component['amountPlaceholder']).toContain('10,00');
+    });
+
     it('adds the other positions of the plan and sums the amounts', () => {
         const { component } = create();
 
@@ -82,7 +99,10 @@ describe('FinanceFeePaymentDialogComponent', () => {
 
     it('keeps the same request key when a failed payment is sent again', () => {
         const { component, close, service } = create();
-        service.registerPayment.and.returnValues(throwError(() => new Error('rete')), of(payment));
+        service.registerPayment.and.returnValues(
+            throwError(() => new Error('rete')),
+            of(payment)
+        );
 
         component['save']();
         expect(close).not.toHaveBeenCalled();

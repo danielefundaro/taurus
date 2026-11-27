@@ -32,7 +32,7 @@
             <div class="fee-rate">
                 <p-radiobutton [inputId]="'fee-rate-default-' + index" name="fee-rate-default" [value]="index" [(ngModel)]="defaultIndex" [ariaLabel]="'Predefinita: ' + (rate.name || 'tariffa ' + (index + 1))" />
                 <input pInputText [(ngModel)]="rate.name" maxlength="255" placeholder="Nome" [attr.aria-label]="'Nome della tariffa ' + (index + 1)" />
-                <p-inputnumber [(ngModel)]="rate.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [ariaLabel]="'Importo della tariffa ' + (index + 1)" [inputStyle]="{ width: '8rem' }" />
+                <p-inputnumber [(ngModel)]="rate.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" placeholder="10,00 €" [ariaLabel]="'Importo della tariffa ' + (index + 1)" [inputStyle]="{ width: '8rem' }" />
                 <p-button icon="pi pi-trash" severity="secondary" [text]="true" [rounded]="true" [disabled]="rate.inUse || rates.length === 1" [ariaLabel]="'Elimina la tariffa ' + (rate.name || index + 1)" (onClick)="removeRate(index)" />
                 @if (shell.validationAttempted && rateError(index)) {
                     <small class="fee-rate__error">{{ rateError(index) }}</small>
