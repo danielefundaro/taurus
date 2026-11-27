@@ -327,6 +327,18 @@ Severita:
 
 Collegamento: `/finance?section=movements&reconciled=false`.
 
+### Quote associative: `MEMBERSHIP_FEES_OVERDUE`
+
+Destinatari: Super Admin, Admin, Consiglio direttivo e Tesoriere, con la funzionalità `MEMBERSHIP_FEES` effettiva (vedi [Quote associative annuali](membership-fees-spec.md)).
+
+Regola: posizioni non cancellate e non esenti di un piano non cancellato, con la scadenza del piano passata e un importo dovuto maggiore della somma dei pagamenti collegati. Una sola query aggregata conta le posizioni e legge la scadenza più vecchia.
+
+Conteggio principale: posizioni scadute. La descrizione riporta la scadenza più vecchia, senza nomi di soci né importi.
+
+Severita: sempre `WARNING`.
+
+Collegamento: `/finance?tab=fees&attention=overdue`.
+
 ### Consegna notifiche: `NOTIFICATION_DELIVERY_FAILED`
 
 Destinatari: Super Admin e Admin del tenant attivo.
@@ -371,6 +383,7 @@ Le attivita sono l'unione delle autorita presenti nel token, non il risultato di
 | Scadenze inventario personali | se assegnatario | se assegnatario | se assegnatario | se assegnatario | si | se assegnatario |
 | Guasti inventario non sicuri o limitanti | si | si | no | no | no | no |
 | Movimenti non riconciliati | si | si | si | no | no | no |
+| Quote associative scadute | si | si | si | no | no | no |
 | Consegne tecniche fallite | si | si | no | no | no | no |
 | Accettazione legale | si | si | si | si | si | si |
 
@@ -754,7 +767,7 @@ Se un provider supera stabilmente 200 ms, deve essere ottimizzato o reso facolta
 | Query per richiesta | al massimo 12 | 11 |
 | Dimensione della risposta | sotto 32 kB | circa 2,4 kB |
 
-Con le [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni) il limite sale a 15 query e il dataset aggiunge compensi previsti, richieste di cancellazione e 5.000 job di caricamento. Al 2026-11-20, in una esecuzione: 14 query, `p95` di 178 ms, provider più lento (Inventario) a 25 ms, risposta di circa 3,5 kB.
+Con le [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni) il limite sale a 15 query e il dataset aggiunge compensi previsti, richieste di cancellazione e 5.000 job di caricamento. Al 2026-11-20, in una esecuzione: 14 query, `p95` di 178 ms, provider più lento (Inventario) a 25 ms, risposta di circa 3,5 kB. Dal 2026-11-22 il dataset contiene anche il piano delle [quote associative](membership-fees-spec.md) dell'anno precedente, scaduto, con una posizione per socio e un terzo dei pagamenti: la voce `MEMBERSHIP_FEES_OVERDUE` aggiunge una query e la richiesta completa ne conta 15, esattamente il limite. In una esecuzione: `p95` di 357 ms, provider Economia a 46 ms, risposta di circa 3,9 kB.
 
 Con la preparazione evento attiva `EventPreparationIT` misura la stessa richiesta di un amministratore: le query passano da 11 a 19, cioè 8 della preparazione, le stesse con 2 o con 15 eventi candidati.
 

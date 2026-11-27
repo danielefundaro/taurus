@@ -60,8 +60,12 @@ Nel codice attuale:
 | Pagamento | Un movimento `INCOME` ordinario, ripartito su una o più posizioni con importi che sommano esattamente l'importo del movimento |
 | Categoria | Scelta sul piano, con direzione `INCOME` o `BOTH`; proposta la categoria di sistema «Quote associative», se attiva |
 | Movimento collegato | Importo e direzione bloccati finché esiste il collegamento; l'eliminazione del movimento rilascia i collegamenti |
+| Ripetizione del pagamento | Il `requestKey` del comando si salva in `financial_movement.request_key`, come per le liquidazioni dei compensi |
+| Cancellazione GDPR | Controparte dei movimenti collegati sostituita con «Utente eliminato» e note delle posizioni svuotate; importi e saldi invariati |
 | Promemoria | Comando manuale per le posizioni insolute |
 | Dashboard | Voce per le posizioni scadute e non pagate |
+
+Sono confermate l'esclusione predefinita degli utenti esterni, la gestione delle quote da parte del Direttivo e la sostituzione della controparte alla cancellazione GDPR. La conservazione delle scritture contabili resta a carico del tenant, come indica la sezione sulla [cancellazione GDPR](#cancellazione-gdpr-e-conservazione).
 
 ## Autorizzazioni e tenant
 
@@ -129,7 +133,6 @@ Indice unico parziale su `(plan_id, user_id)` per le posizioni non eliminate. Ca
 | `position_id` | FK verso la posizione |
 | `movement_id` | FK verso `financial_movement` |
 | `amount` | maggiore di zero |
-| `request_key` | UUID facoltativo, per la ripetizione del comando |
 | campi di audit | eliminazione logica |
 
 La somma dei collegamenti attivi di un movimento è uguale al suo importo. Un movimento collegato a quote non può essere anche una liquidazione di compensi.
@@ -174,11 +177,13 @@ Il dialogo **Registra pagamento** parte da una posizione e permette di aggiunger
 2. crea i collegamenti;
 3. ricalcola le aperture degli esercizi successivi, come ogni movimento.
 
-Si applicano tutte le regole del movimento: conto e categoria attivi, data nell'esercizio, importo positivo. Il `requestKey` del comando rende la ripetizione idempotente: una richiesta già elaborata restituisce lo stesso esito senza nuove scritture.
+Si applicano tutte le regole del movimento: conto e categoria attivi, data nell'esercizio, importo positivo. Il `requestKey` del comando, salvato in `financial_movement.request_key` come per le liquidazioni dei compensi, rende la ripetizione idempotente: una richiesta già elaborata restituisce il movimento creato e i suoi collegamenti, senza nuove scritture.
 
 ### Collegamento di un movimento esistente
 
 **Collega movimento** cerca tra i movimenti `INCOME` ordinari non eliminati e senza collegamenti, filtrando per periodo, importo e controparte, e li ripartisce sulle posizioni con la stessa regola della somma esatta.
+
+Ripetere il collegamento di un movimento con le stesse posizioni e gli stessi importi restituisce i collegamenti esistenti. Una ripartizione diversa risponde `409 finance.feePayment.exists`.
 
 **Scollega** elimina logicamente i collegamenti di un movimento, che resta nella gestione economica come entrata qualunque.
 
@@ -219,7 +224,7 @@ Il provider aggiunge una query aggregata al limite della dashboard, che la speci
 
 ## Esportazione
 
-`GET /api/finance/membership-fees/plans/{id}/report?format=csv|xlsx` produce l'elenco delle posizioni. Per ogni socio riporta nome, tariffa, dovuto, versato, residuo, stato, scadenza e movimenti collegati con data e conto.
+`GET /api/finance/membership-fees/plans/{id}/report?format=csv|xlsx` produce l'elenco delle posizioni. Per ogni socio riporta nome, tariffa, dovuto, versato, residuo, stato, indicazione di scadenza superata, scadenza, movimenti collegati con data, conto e importo, e note.
 
 L'esportazione segue `FinanceReportService`:
 
@@ -241,12 +246,14 @@ Sotto `/api/finance/membership-fees`:
 | `DELETE` | `/plans/{id}` | elimina, se senza pagamenti |
 | `POST` | `/plans/{id}/positions/generate` | crea le posizioni mancanti; risponde con il numero di posizioni create |
 | `GET` | `/plans/{id}/positions` | elenco paginato con filtri per stato, scadute, tariffa e testo |
+| `GET` | `/plans/{id}/members` | utenti senza posizione nel piano, esterni e non attivi compresi, per **Aggiungi socio** |
 | `POST` | `/plans/{id}/positions` | aggiunge un utente |
 | `PATCH` | `/positions/{id}` | tariffa, importo, esenzione, note, con `version` |
 | `POST` | `/plans/{id}/positions/rate` | applica una tariffa alle posizioni scelte |
 | `DELETE` | `/positions/{id}` | elimina, se senza pagamenti |
 | `POST` | `/payments` | registra movimento e collegamenti |
 | `POST` | `/payments/link` | collega un movimento esistente |
+| `GET` | `/payments/movements/{movementId}` | posizioni pagate dal movimento, per il riquadro **Quote** del dettaglio |
 | `DELETE` | `/payments/movements/{movementId}` | scollega tutti i collegamenti del movimento |
 | `GET` | `/payments/candidates` | movimenti collegabili |
 | `POST` | `/plans/{id}/reminders` | promemoria alle posizioni insolute, o a quelle scelte |
@@ -280,10 +287,12 @@ Corpo di `POST /payments`:
 | `400` | `finance.feePayment.invalid` | nessuna posizione, importi non positivi, posizioni di piani diversi |
 | `404` | `finance.feePlan.notFound` | piano inesistente |
 | `404` | `finance.feePosition.notFound` | posizione inesistente |
+| `404` | `finance.feePosition.userNotFound` | posizione aggiunta per un utente inesistente |
 | `409` | `finance.feePlan.yearExists` | piano già presente per l'esercizio |
 | `409` | `finance.feePlan.locked` | eliminazione con pagamenti |
 | `409` | `finance.feePlan.versionConflict` | modifica concorrente |
 | `409` | `finance.feeRate.nameExists` | tariffa con lo stesso nome |
+| `409` | `finance.feeRate.inUse` | eliminazione di una tariffa usata da posizioni |
 | `409` | `finance.feePosition.exists` | utente con una posizione nel piano |
 | `409` | `finance.feePosition.locked` | eliminazione o cambio di piano con pagamenti |
 | `409` | `finance.feePosition.versionConflict` | modifica concorrente |
@@ -315,7 +324,8 @@ Il riquadro **Le mie quote** elenca le posizioni dell'utente per esercizio, con 
 
 - La cancellazione GDPR mantiene le posizioni e i collegamenti, perché `app_user` resta anonimizzato e gli importi non cambiano.
 - La controparte dei movimenti collegati alle posizioni del socio viene sostituita con «Utente eliminato». Il collegamento rende la sostituzione precisa: senza di esso non si saprebbe quali movimenti contengono il nome.
-- Le note delle posizioni del socio vengono svuotate.
+- La descrizione proposta per un pagamento registrato, «<piano> · <socio>», contiene il nome: dove compare, il nome del socio diventa «Utente eliminato». La sostituzione avviene prima dell'anonimizzazione di `app_user`, quando il nome è ancora noto.
+- Le note delle posizioni del socio vengono svuotate, comprese quelle delle posizioni eliminate.
 - La conservazione di registri e documenti contabili resta responsabilità del tenant, come per il resto della gestione economica.
 
 ## Osservabilità
@@ -373,6 +383,91 @@ Spec della scheda, dei dialoghi di piano, pagamento e collegamento, del riquadro
 - La specifica dei [flag per tenant](tenant-feature-flags-spec.md) riceve la nuova funzionalità e la sua dipendenza.
 - Rollback: la versione precedente ignora le tabelle. I movimenti restano validi; i collegamenti si perdono solo se le tabelle vengono eliminate, cosa da non fare senza esportarle.
 
+## Piano di sviluppo
+
+Lo sviluppo procede in sei fasi. Ogni fase si chiude su un ramo verificato e unibile da solo. La funzionalità resta spenta per impostazione predefinita (`membership_fees_enabled = false`), quindi le fasi intermedie non cambiano nulla per i tenant.
+
+La specifica è approvata e non ha requisiti aperti: lo sviluppo può partire dalla fase 1.
+
+| Fase | Contenuto | Moduli | Dipende da | Dimensione |
+| ---: | --- | --- | --- | --- |
+| 1 | Funzionalità tenant e modello dati | BE, FE | — | piccola |
+| 2 | Piani, tariffe e posizioni | BE | 1 | media |
+| 3 | Pagamenti e collegamenti ai movimenti | BE | 2 | media |
+| 4 | Scheda **Quote** della gestione economica | FE | 3 | media |
+| 5 | Pagina personale, promemoria, dashboard ed esportazione | BE, FE | 4 | media |
+| 6 | Cancellazione GDPR e chiusura | BE, documentazione | 3 | piccola |
+
+La fase 5 segue la 4 perché entrambe modificano la pagina della gestione economica. La fase 6 può procedere in parallelo alle fasi 4 e 5, ma la chiusura del catalogo arriva per ultima.
+
+### Fase 1: funzionalità tenant e modello dati
+
+- `TenantFeature.MEMBERSHIP_FEES`, con la dipendenza da `FINANCE` accanto a quella di `EVENT_PAYOUTS`.
+- Colonna pubblica `tenant.membership_fees_enabled`, mappata in `Tenants`, `TenantsDTO`, `TenantFeaturesDTO` e `TenantsServiceImpl` come `event_payouts_enabled`.
+- Migrazione tenant con le quattro tabelle, i vincoli e gli indici unici parziali; entità in `domain/finance` e repository in `repository/finance`.
+- Frontend: la nuova funzionalità in `tenant-features.module.ts`, `tenants.module.ts`, nel dettaglio del tenant e in `tenant-feature.service.ts`.
+- Aggiornamento della specifica dei [flag per tenant](tenant-feature-flags-spec.md).
+- Test: `TenantFeatureServiceTest` per la dipendenza. Le migrazioni girano negli IT che creano gli schemi dei tenant.
+
+### Fase 2: piani, tariffe e posizioni
+
+- `MembershipFeeService` in `service/finance`, sul modello di `PayoutService`: piani con tariffe, posizioni, comando **Applica tariffa** e conflitti di versione.
+- L'esercizio si crea con `ensureYear`, oggi privato in `FinanceService`: va reso disponibile senza duplicarlo.
+- I soci tenuti seguono la regola già usata dal calendario: è esterno l'utente che ha soltanto il ruolo `ROLE_USER_EXTERNAL`.
+- **Genera posizioni** crea soltanto le posizioni mancanti. Due richieste concorrenti si fermano sull'indice unico `(plan_id, user_id)`.
+- Lo stato derivato sta in una classe pura, come `PayoutCalculator`; le somme versate si leggono con una sola query aggregata.
+- `MembershipFeeResource` sotto `/api/finance/membership-fees`, con `@RequiresTenantFeature(MEMBERSHIP_FEES)`. I ruoli sono già coperti: `/api/finance/**` è riservato a `financeManagers`.
+- Notifiche di gestione «piano aggiornato» e «posizioni generate».
+- Codici d'errore nel [catalogo](application-errors-standard.md) e messaggi del frontend nello stesso commit: `check-error-catalog.mjs` rifiuta un codice del backend senza messaggio.
+- Test: `MembershipFeeServiceTest` per stati, generazione ed esclusione degli esterni.
+
+### Fase 3: pagamenti e collegamenti
+
+- In `FinanceService`:
+  - il movimento del pagamento nasce come quello delle liquidazioni (`createPayoutMovement`), senza la notifica del movimento manuale; il metodo va reso generico invece di duplicarlo;
+  - il blocco di importo e direzione (`requireSettlementAmount`) e il rilascio all'eliminazione (`releasePayoutSettlements`) valgono anche per i collegamenti delle quote;
+  - un movimento con una liquidazione non si collega alle quote, e viceversa.
+- Registrazione, collegamento, scollegamento e movimenti collegabili in `MembershipFeeService`, con il ricalcolo delle aperture degli esercizi successivi.
+- La ripetizione del comando segue `PayoutService`: il `requestKey` si salva in `financial_movement.request_key` e una richiesta ripetuta restituisce il movimento già creato con i suoi collegamenti. Un collegamento ripetuto con la stessa ripartizione restituisce i collegamenti esistenti.
+- Notifiche: una di gestione per pagamento e una personale al socio (`NotificationAudience.user`, aggregato `MEMBERSHIP_FEE`). `NotificationFeaturePolicy` lega l'aggregato a `MEMBERSHIP_FEES`.
+- Metrica `taurus.membership_fees.payments`.
+- Test: somma esatta, blocco e rilascio del movimento, incompatibilità con le liquidazioni, in `MembershipFeeServiceTest` e `FinanceServiceTest`.
+
+### Fase 4: scheda Quote
+
+- Scheda **Quote** dopo **Compensi** in `finance.component`, aperta in differita come quella dei compensi. Se la funzionalità si spegne, la pagina torna ai movimenti.
+- Componente `components/finance-membership-fees`, sul modello di `finance-payouts`: selettore dell'esercizio, riepilogo, tabella delle posizioni con filtri e selezione multipla, dialoghi del piano, del pagamento, del collegamento e della posizione.
+- Il dialogo del pagamento conserva il `requestKey` tra i tentativi.
+- Riquadro **Quote** nel dettaglio di un movimento collegato, con **Scollega**.
+- Servizio `membership-fees.service.ts`.
+- Passo della guida `page.finance.fees`, con `requires: [MEMBERSHIP_FEES]`, e nuova revisione del catalogo della guida.
+- Per i componenti PrimeNG si consulta `docs/llms-full.md`.
+
+### Fase 5: pagina personale, promemoria, dashboard ed esportazione
+
+- `GET /api/users/me/membership-fees`, con un matcher dedicato in `SecurityConfiguration` come per `/api/users/me/calendar-events`, e riquadro **Le mie quote** nel profilo.
+- Promemoria con chiave deterministica (`NotificationEventKey.deterministic`) per piano, socio e giorno, e metrica `taurus.membership_fees.reminders`.
+- Le preferenze di notifica non richiedono modifiche: il profilo mostra già tutte le categorie, compresa «Economia».
+- Voce `MEMBERSHIP_FEES_OVERDUE` in `FinanceOperationProvider`, con:
+  - il percorso in `TARGET_PATHS` di `OperationalDashboardService`;
+  - il filtro `attention=overdue` nella scheda **Quote**;
+  - il percorso ammesso nel widget della dashboard.
+- Esportazione CSV e XLSX. La neutralizzazione delle formule di `OnboardingReportService.safe` va estratta in un componente condiviso, perché `FinanceReportService` non ne ha una.
+
+### Fase 6: cancellazione GDPR e chiusura
+
+- In `DataErasureService.eraseUserDataInCurrentTenant`: note delle posizioni svuotate e controparte «Utente eliminato» sui movimenti collegati alle posizioni del socio.
+- `MembershipFeeIT` con gli scenari della [strategia di test](#strategia-di-test), spec del frontend e voce nel [runbook dei test](runbook-test.md).
+- Rimandi nella [gestione economica](financial-management-spec.md) e nella [dashboard operativa](operational-dashboard-spec.md).
+- Catalogo: stato `implemented`, prove e soglie di copertura aggiornate.
+- Verifiche: `./mvnw verify -Dtaurus.test.requireDocker=true`, `npm run test:coverage`, `npm run build` e i validatori del catalogo.
+
+### Punti di attenzione
+
+- **Dashboard al limite.** Prima delle quote la misura contava 14 query con la preparazione spenta. Con la voce delle quote `OperationalDashboardIT` ne conta 15, il limite attuale (misura del 2026-11-22). Con la voce dell'organico delle [convocazioni nominali](event-convocations-spec.md#decisioni) si arriva a 16, il nuovo limite deciso in quella specifica.
+- **Categoria di sistema.** «Quote associative» si può rinominare e archiviare, perché `system_defined` non ha effetti. Il piano salva la categoria scelta; la proposta vale solo se la categoria è attiva.
+- **Esercizi passati.** Un pagamento datato in un esercizio precedente ricalcola le aperture successive: `MembershipFeeIT` lo verifica come per i movimenti.
+
 ## Decisioni rinviate
 
 - Promemoria automatici prima e dopo la scadenza.
@@ -382,6 +477,4 @@ Spec della scheda, dei dialoghi di piano, pagamento e collegamento, del riquadro
 
 ## Requisiti aperti
 
-- Confermare l'esclusione predefinita degli utenti esterni.
-- Confermare con chi segue la privacy dei tenant la sostituzione della controparte alla cancellazione GDPR, rispetto agli obblighi di conservazione delle scritture.
-- Confermare che il Direttivo gestisca le quote, come già accade nel codice per la gestione economica.
+Nessuno: le decisioni sono raccolte nella sezione [Decisioni](#decisioni).
