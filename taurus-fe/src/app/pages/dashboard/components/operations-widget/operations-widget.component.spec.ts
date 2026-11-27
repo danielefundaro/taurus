@@ -176,6 +176,7 @@ describe('OperationsWidgetComponent', () => {
         spyOn(console, 'warn');
         const rows: Pick<OperationalItem, 'type' | 'domain' | 'targetPath'>[] = [
             { type: 'FINANCE_EVENTS_OPEN', domain: 'FINANCE', targetPath: '/finance?tab=events&attention=open-positions' },
+            { type: 'MEMBERSHIP_FEES_OVERDUE', domain: 'FINANCE', targetPath: '/finance?tab=fees&attention=overdue' },
             { type: 'INVENTORY_ERASURES_PENDING', domain: 'INVENTORY', targetPath: '/inventory?attention=erasure-requests' },
             { type: 'CATALOGUE_UPLOADS_FAILED', domain: 'CATALOGUE', targetPath: '/tracks?attention=upload-failed' }
         ];

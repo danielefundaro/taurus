@@ -846,6 +846,17 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                 body: 'Nella scheda Compensi ripartisci il compenso di un evento fra i presenti, con fattori o pagamenti fissi, e liquidi a ogni socio le quote dovute.',
                 points: [{ text: 'Prima fissa percentuale di cassa e passo in Parametri' }],
                 introducedIn: 4
+            },
+            {
+                id: 'page.finance.fees',
+                roles: [...MANAGERS, TREASURER],
+                requires: [TenantFeature.MEMBERSHIP_FEES],
+                anchors: ['finance.tabFees'],
+                icon: 'pi pi-id-card',
+                title: 'Quote',
+                body: 'Nella scheda Quote crei il piano dell’esercizio con tariffe e scadenza, generi le posizioni dei soci e registri o colleghi i pagamenti.',
+                points: [{ text: 'Un pagamento può coprire più posizioni, come una famiglia' }],
+                introducedIn: 8
             }
         ]
     },

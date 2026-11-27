@@ -20,6 +20,7 @@ export type DashboardOperationType =
     | 'INVENTORY_ERASURES_PENDING'
     | 'FINANCE_MOVEMENTS_UNRECONCILED'
     | 'FINANCE_EVENTS_OPEN'
+    | 'MEMBERSHIP_FEES_OVERDUE'
     | 'NOTIFICATION_DELIVERY_FAILED';
 
 export interface OperationalSummary {

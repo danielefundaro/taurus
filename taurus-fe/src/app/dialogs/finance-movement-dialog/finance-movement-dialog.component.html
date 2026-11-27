@@ -49,6 +49,20 @@
             <textarea id="movement-notes" pTextarea rows="3" [(ngModel)]="movement.notes"></textarea>
         </app-form-field>
 
+        @if (feePayment) {
+        <section class="md:col-span-2 attachment-panel" aria-labelledby="movement-fees-heading">
+            <h3 id="movement-fees-heading">Quote</h3>
+            <p class="attachment-hint">Il movimento paga {{ feePayment.allocations.length === 1 ? 'una posizione' : feePayment.allocations.length + ' posizioni' }} di «{{ feePayment.planName }}»: importo e direzione non cambiano finché resta collegato.</p>
+            @for (allocation of feePayment.allocations; track allocation.id) {
+            <div class="attachment-row">
+                <span>{{ allocation.userName }}</span>
+                <strong>{{ allocation.amount | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</strong>
+            </div>
+            }
+            <p-button label="Scollega" icon="pi pi-link" severity="secondary" [outlined]="true" size="small" (onClick)="unlinkFees()" />
+        </section>
+        }
+
         <section class="md:col-span-2 attachment-panel">
             <h3>Allegati</h3>
             <p class="attachment-hint">PDF, JPEG o PNG fino a 10 MB.</p>

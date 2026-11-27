@@ -19,6 +19,7 @@ export * from './inventory.module';
 export * from './last-researches.module';
 export * from './legal.module';
 export * from './media.module';
+export * from './membership-fee.module';
 export * from './notices.module';
 export * from './notification-preferences.module';
 export * from './onboarding.module';

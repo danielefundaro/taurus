@@ -1,0 +1,44 @@
+<app-dialog-shell
+    #shell
+    [heading]="editing ? 'Modifica piano' : 'Crea piano'"
+    subtitle="Le posizioni dei soci si generano dopo, con la tariffa predefinita."
+    [confirmLabel]="editing ? 'Salva' : 'Crea piano'"
+    [invalidCount]="invalidCount"
+    (cancel)="cancel()"
+    (confirm)="save()"
+>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <app-form-field label="Esercizio" forId="fee-plan-year" required [error]="shell.validationAttempted ? yearError : undefined">
+            <p-inputnumber inputId="fee-plan-year" [ngModel]="year" (ngModelChange)="onYearChange($event)" [useGrouping]="false" [min]="1900" [max]="9999" />
+        </app-form-field>
+        <app-form-field label="Scadenza" forId="fee-plan-due" required [error]="shell.validationAttempted ? dueDateError : undefined">
+            <p-datepicker inputId="fee-plan-due" [(ngModel)]="dueDate" dateFormat="dd/mm/yy" appendTo="body" />
+        </app-form-field>
+        <app-form-field class="md:col-span-2" label="Nome" forId="fee-plan-name" required [error]="shell.validationAttempted ? nameError : undefined">
+            <input id="fee-plan-name" pInputText [(ngModel)]="name" maxlength="255" />
+        </app-form-field>
+        <app-form-field class="md:col-span-2" label="Categoria d’entrata" forId="fee-plan-category" required [error]="shell.validationAttempted ? categoryError : undefined" hint="I pagamenti delle quote si registrano con questa categoria.">
+            <p-select inputId="fee-plan-category" [(ngModel)]="categoryId" [options]="categories" optionLabel="name" optionValue="id" placeholder="Seleziona" appendTo="body" />
+        </app-form-field>
+        <app-form-field class="md:col-span-2" label="Descrizione" forId="fee-plan-description">
+            <textarea id="fee-plan-description" pTextarea rows="2" [(ngModel)]="description" maxlength="4000"></textarea>
+        </app-form-field>
+    </div>
+
+    <fieldset class="fee-rates">
+        <legend>Tariffe</legend>
+        <p class="text-muted-color m-0 mb-3">La tariffa predefinita si assegna alle posizioni generate. Una tariffa usata da qualche posizione si può rinominare, non eliminare.</p>
+        @for (rate of rates; track $index; let index = $index) {
+            <div class="fee-rate">
+                <p-radiobutton [inputId]="'fee-rate-default-' + index" name="fee-rate-default" [value]="index" [(ngModel)]="defaultIndex" [ariaLabel]="'Predefinita: ' + (rate.name || 'tariffa ' + (index + 1))" />
+                <input pInputText [(ngModel)]="rate.name" maxlength="255" placeholder="Nome" [attr.aria-label]="'Nome della tariffa ' + (index + 1)" />
+                <p-inputnumber [(ngModel)]="rate.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [ariaLabel]="'Importo della tariffa ' + (index + 1)" [inputStyle]="{ width: '8rem' }" />
+                <p-button icon="pi pi-trash" severity="secondary" [text]="true" [rounded]="true" [disabled]="rate.inUse || rates.length === 1" [ariaLabel]="'Elimina la tariffa ' + (rate.name || index + 1)" (onClick)="removeRate(index)" />
+                @if (shell.validationAttempted && rateError(index)) {
+                    <small class="fee-rate__error">{{ rateError(index) }}</small>
+                }
+            </div>
+        }
+        <p-button label="Aggiungi tariffa" icon="pi pi-plus" size="small" severity="secondary" [outlined]="true" (onClick)="addRate()" />
+    </fieldset>
+</app-dialog-shell>

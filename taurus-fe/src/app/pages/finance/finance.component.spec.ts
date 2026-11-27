@@ -39,14 +39,16 @@ const movement = (overrides: Partial<FinancialMovement> = {}): FinancialMovement
 describe('FinanceComponent', () => {
     const calendarEnabled = signal(true);
     const eventPayoutsEnabled = signal(false);
+    const membershipFeesEnabled = signal(false);
 
     beforeEach(() => {
         calendarEnabled.set(true);
         eventPayoutsEnabled.set(false);
+        membershipFeesEnabled.set(false);
         TestBed.configureTestingModule({
             providers: [
                 { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: new Map() } } },
-                { provide: TenantFeatureService, useValue: { calendarEnabled, eventPayoutsEnabled } }
+                { provide: TenantFeatureService, useValue: { calendarEnabled, eventPayoutsEnabled, membershipFeesEnabled } }
             ]
         });
     });
@@ -289,6 +291,38 @@ describe('FinanceComponent', () => {
 
         expect(component['activeTab']).toBe('movements');
         expect(component['payoutsOpened']).toBeFalse();
+    });
+
+    it('opens the overdue fees named by the dashboard only with the feature', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+            useValue: { snapshot: { queryParamMap: new Map([['tab', 'fees'], ['attention', 'overdue']]) } }
+        });
+        membershipFeesEnabled.set(true);
+        const { component } = create();
+
+        component.ngOnInit();
+
+        expect(component['activeTab']).toBe('fees');
+        expect(component['feesOpened']).toBeTrue();
+        expect(component['feesAttention']).toBe('overdue');
+    });
+
+    it('offers no fees tab without the feature and leaves it when switched off', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+            useValue: { snapshot: { queryParamMap: new Map([['tab', 'fees']]) } }
+        });
+        const { component } = create();
+        component.ngOnInit();
+        expect(component['activeTab']).toBe('movements');
+        expect(component['feesOpened']).toBeFalse();
+
+        membershipFeesEnabled.set(true);
+        component['activeTab'] = 'fees';
+        TestBed.tick();
+        expect(component['activeTab']).toBe('fees');
+        membershipFeesEnabled.set(false);
+        TestBed.tick();
+        expect(component['activeTab']).toBe('movements');
     });
 
     it('leaves the shares tab for the movements when the feature is switched off', () => {

@@ -65,7 +65,7 @@ describe('Tenant DetailComponent', () => {
         expect(modules[0]).toBe('Calendario');
         expect(modules).toContain('Inventario');
         expect(modules).toContain('Preferenze notifiche');
-        expect(extensions).toEqual(['Feed calendario esterno', 'Preparazione evento', 'QR code inventario', 'Fogli di affidamento', 'Firma elettronica', 'Compensi ai presenti', 'Scrittura delle parti', 'Promemoria eventi Web Push']);
+        expect(extensions).toEqual(['Feed calendario esterno', 'Preparazione evento', 'QR code inventario', 'Fogli di affidamento', 'Firma elettronica', 'Compensi ai presenti', 'Quote associative', 'Scrittura delle parti', 'Promemoria eventi Web Push']);
         expect(modules.length + extensions.length).toBe(component['tenantFeatures'].length);
     });
 
@@ -101,6 +101,24 @@ describe('Tenant DetailComponent', () => {
         component.tenant = tenant({ ...enabled, financeEnabled: false });
         component.save();
         expect(confirmService.confirmReversible.calls.mostRecent().args[0].consequence).toContain('Compensi ai presenti (per dipendenza)');
+    });
+
+    it('offers the membership fees among the extensions of the finance', () => {
+        const { component, confirmService } = create();
+        const fees = component['tenantFeatures'].find((item) => item.feature === TenantFeature.MEMBERSHIP_FEES)!;
+
+        expect(fees.label).toBe('Quote associative');
+        expect(fees.dependencies).toEqual(['financeEnabled']);
+        component.tenant = tenant({ financeEnabled: false, membershipFeesEnabled: true });
+        expect(component['featureStatus'](fees)).toBe('Richiede un’altra funzionalità');
+        component.tenant.financeEnabled = true;
+        expect(component['featureStatus'](fees)).toBe('Disponibile');
+
+        const enabled = { financeEnabled: true, membershipFeesEnabled: true };
+        component['originalFeatureValues'] = { ...enabled };
+        component.tenant = tenant({ ...enabled, financeEnabled: false });
+        component.save();
+        expect(confirmService.confirmReversible.calls.mostRecent().args[0].consequence).toContain('Quote associative (per dipendenza)');
     });
 
     it('offers the writing editor among the extensions of the score playback', () => {

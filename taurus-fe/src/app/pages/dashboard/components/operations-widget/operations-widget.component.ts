@@ -38,6 +38,7 @@ export class OperationsWidgetComponent {
         INVENTORY_ERASURES_PENDING: ['/inventory?attention=erasure-requests'],
         FINANCE_MOVEMENTS_UNRECONCILED: ['/finance?section=movements&reconciled=false'],
         FINANCE_EVENTS_OPEN: ['/finance?tab=events&attention=open-positions'],
+        MEMBERSHIP_FEES_OVERDUE: ['/finance?tab=fees&attention=overdue'],
         NOTIFICATION_DELIVERY_FAILED: ['/admin/notification-delivery?status=FAILED']
     };
 

@@ -66,6 +66,13 @@ export class DetailComponent extends DetailPageBase implements OnInit {
             dependencies: ['financeEnabled', 'calendarEnabled']
         },
         {
+            key: 'membershipFeesEnabled',
+            feature: TenantFeature.MEMBERSHIP_FEES,
+            label: 'Quote associative',
+            description: 'Piani annuali con tariffe e scadenza, posizioni dei soci, pagamenti collegati ai movimenti e promemoria.',
+            dependencies: ['financeEnabled']
+        },
+        {
             key: 'scoreWritingEnabled',
             feature: TenantFeature.SCORE_WRITING,
             label: 'Scrittura delle parti',
@@ -320,4 +327,5 @@ type TenantFeatureField =
     | 'inventorySignatureEnabled'
     | 'calendarEnabled'
     | 'eventPayoutsEnabled'
-    | 'scoreWritingEnabled';
+    | 'scoreWritingEnabled'
+    | 'membershipFeesEnabled';

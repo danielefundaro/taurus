@@ -72,7 +72,7 @@ const STEP_COUNTS: Record<string, [number[], number[]]> = {
         [0, 0, 0, 0, 0, 0, 0]
     ],
     '/finance': [
-        [9, 9, 9, 9, 0, 0, 0],
+        [10, 10, 10, 10, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0]
     ],
     '/instruments': [
@@ -200,13 +200,27 @@ describe('Page guides catalog', () => {
         const withoutPayouts = (feature: TenantFeature) => feature !== TenantFeature.EVENT_PAYOUTS;
 
         for (const role of [RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD, RoleEnums.TREASURER]) {
-            expect(ids('/finance?tab=payouts', role).at(-1)).withContext(role).toBe('page.finance.payouts');
+            expect(ids('/finance?tab=payouts', role)).withContext(role).toContain('page.finance.payouts');
             expect(ids('/finance', role, withoutPayouts))
                 .withContext(role)
                 .not.toContain('page.finance.payouts');
             expect(ids('/finance', role, withoutPayouts))
                 .withContext(role)
                 .toContain('page.finance.years');
+        }
+    });
+
+    it('shows the membership fees tab of the finance page only with the fees', () => {
+        const withoutFees = (feature: TenantFeature) => feature !== TenantFeature.MEMBERSHIP_FEES;
+
+        for (const role of [RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD, RoleEnums.TREASURER]) {
+            expect(ids('/finance?tab=fees', role).at(-1)).withContext(role).toBe('page.finance.fees');
+            expect(ids('/finance', role, withoutFees))
+                .withContext(role)
+                .not.toContain('page.finance.fees');
+            expect(ids('/finance', role, withoutFees))
+                .withContext(role)
+                .toContain('page.finance.payouts');
         }
     });
 

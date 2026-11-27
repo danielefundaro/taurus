@@ -1,0 +1,24 @@
+.fee-rates {
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--p-content-border-radius);
+    margin: 1.25rem 0 0;
+    padding: 0.75rem 1rem 1rem;
+}
+
+.fee-rates legend {
+    font-weight: 600;
+    padding: 0 0.35rem;
+}
+
+.fee-rate {
+    align-items: center;
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: auto minmax(8rem, 1fr) auto auto;
+    margin-bottom: 0.6rem;
+}
+
+.fee-rate__error {
+    color: var(--p-red-600);
+    grid-column: 2 / -1;
+}

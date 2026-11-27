@@ -9,12 +9,13 @@ import { ConfirmService, GuidedTourService, KeycloakService, NotificationPrefere
 import { CalendarEventsTableComponent } from '../../components/calendar-events-table/calendar-events-table.component';
 import { CalendarFeedPanelComponent } from '../../components/calendar-feed-panel/calendar-feed-panel.component';
 import { SignatureMethodSettingsComponent } from '../../components/signature-method-settings/signature-method-settings.component';
+import { OwnMembershipFeesComponent } from '../../components/own-membership-fees/own-membership-fees.component';
 import { NotificationCategoryPreference, NotificationPreferences, NotificationPushMode, NotificationSource } from '../../module';
 
 @Component({
     selector: 'app-profile',
     standalone: true,
-    imports: [ImportsModule, ToggleSwitchModule, CalendarEventsTableComponent, CalendarFeedPanelComponent, SignatureMethodSettingsComponent],
+    imports: [ImportsModule, ToggleSwitchModule, CalendarEventsTableComponent, CalendarFeedPanelComponent, SignatureMethodSettingsComponent, OwnMembershipFeesComponent],
     templateUrl: './profile.component.html',
     styleUrl: './profile.component.scss',
     providers: [UsersService],
@@ -149,6 +150,11 @@ export class ProfileComponent extends DetailPageBase implements OnInit {
                 next: () => this.toastService.success('Guida ricominciata', 'La guida ripartirà dal benvenuto.'),
                 error: () => undefined
             });
+    }
+
+    /** Le quote personali: soci con la funzionalità attiva, non gli utenti esterni (il backend li rifiuta). */
+    protected get ownMembershipFeesVisible(): boolean {
+        return !this.keycloakService.isUserExternal && this.tenantFeatureService.membershipFeesEnabled();
     }
 
     protected get calendarFeedVisible(): boolean {

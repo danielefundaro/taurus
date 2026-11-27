@@ -27,6 +27,7 @@ describe('TenantFeatureService', () => {
         expect(service.eventPreparationEnabled()).toBeFalse();
         expect(service.eventPayoutsEnabled()).toBeFalse();
         expect(service.scoreWritingEnabled()).toBeFalse();
+        expect(service.membershipFeesEnabled()).toBeFalse();
 
         const result = firstValueFrom(service.refresh());
         http.expectOne(`${environment.baseUrl}/tenant-features/current`).flush({
@@ -42,7 +43,8 @@ describe('TenantFeatureService', () => {
             webPushRemindersEnabled: false,
             eventPreparationEnabled: true,
             eventPayoutsEnabled: true,
-            scoreWritingEnabled: true
+            scoreWritingEnabled: true,
+            membershipFeesEnabled: true
         });
 
         await result;
@@ -56,6 +58,8 @@ describe('TenantFeatureService', () => {
         expect(service.eventPayoutsEnabled()).toBeTrue();
         expect(service.isEnabled(TenantFeature.EVENT_PAYOUTS)).toBeTrue();
         expect(service.isEnabled(TenantFeature.SCORE_WRITING)).toBeTrue();
+        expect(service.membershipFeesEnabled()).toBeTrue();
+        expect(service.isEnabled(TenantFeature.MEMBERSHIP_FEES)).toBeTrue();
     });
 
     it('reads the flags without an error toast', async () => {

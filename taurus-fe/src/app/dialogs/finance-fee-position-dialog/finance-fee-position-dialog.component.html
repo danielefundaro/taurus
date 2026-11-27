@@ -1,0 +1,17 @@
+<app-dialog-shell #shell heading="Modifica posizione" [subtitle]="position.userName" [invalidCount]="invalidCount" (cancel)="cancel()" (confirm)="save()">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <app-form-field label="Tariffa" forId="fee-position-rate" required>
+            <p-select inputId="fee-position-rate" [(ngModel)]="rateId" [options]="rates" optionLabel="name" optionValue="id" appendTo="body" />
+        </app-form-field>
+        <app-form-field label="Importo dovuto" forId="fee-position-amount" [error]="shell.validationAttempted ? amountError : undefined" hint="Vuoto: l’importo della tariffa.">
+            <p-inputnumber inputId="fee-position-amount" [(ngModel)]="amountDue" mode="currency" currency="EUR" locale="it-IT" [min]="0" [placeholder]="(rateAmount | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT') ?? ''" [showClear]="true" />
+        </app-form-field>
+        <div class="md:col-span-2 flex items-center gap-2">
+            <p-checkbox inputId="fee-position-exempt" [(ngModel)]="exempt" [binary]="true" />
+            <label for="fee-position-exempt">Esente: la posizione non deve nulla</label>
+        </div>
+        <app-form-field class="md:col-span-2" label="Note" forId="fee-position-notes" hint="Visibili solo alla gestione economica.">
+            <textarea id="fee-position-notes" pTextarea rows="3" [(ngModel)]="notes" maxlength="1000"></textarea>
+        </app-form-field>
+    </div>
+</app-dialog-shell>

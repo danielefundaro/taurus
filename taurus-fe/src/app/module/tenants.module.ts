@@ -32,5 +32,6 @@ export class Tenants extends CommonFieldsOpenSearch {
     calendarEnabled: boolean = false;
     eventPayoutsEnabled: boolean = false;
     scoreWritingEnabled: boolean = false;
+    membershipFeesEnabled: boolean = false;
     entityVersion?: number;
 }
