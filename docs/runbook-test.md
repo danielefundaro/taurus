@@ -702,6 +702,7 @@ Per ogni changeset verificare fresh install e upgrade. Dopo il rilascio non alte
 - `FIN-014 P0`: quote associative: gestione riservata a super admin, admin, consiglio direttivo e tesoriere; **Le mie quote** a ogni socio tranne gli utenti esterni; letture ed esportazione con `Cache-Control: no-store` (`MembershipFeeSecurityConfigurationTest`).
 - `FIN-015 P1`: quote associative: promemoria una sola volta al giorno, voce `MEMBERSHIP_FEES_OVERDUE` della dashboard, esportazione CSV e XLSX con le celle neutralizzate contro le formule (`MembershipFeeIT`, `MembershipFeeReportServiceTest`).
 - `FIN-016 P0`: cancellazione GDPR di un socio con quote: note delle posizioni svuotate, controparte «Utente eliminato» e nome tolto dalla descrizione dei movimenti collegati, importi e saldi invariati (`MembershipFeeIT`, `MembershipFeeErasureTest`).
+- `FIN-017 P1`: eliminato nella scheda Movimenti un movimento collegato a quote o una liquidazione di compensi, tornando sulle schede Quote o Compensi si vedono le posizioni di nuovo dovute senza ricaricare la pagina; la rilettura avviene solo al ritorno sulla scheda e conserva esercizio, filtri, anteprima e righe scelte (`finance.component.spec.ts`, `finance-membership-fees.component.spec.ts`, `finance-payouts.component.spec.ts`).
 
 ### 14.8 Notifiche, preferenze e Web Push
 

@@ -310,9 +310,12 @@ Si riusano `finance.account.archived`, `finance.category.archived` e le altre re
 
 Nuova scheda **Quote** dopo **Compensi**, visibile con `MEMBERSHIP_FEES` e caricata in differita come la scheda dei compensi. Se la funzionalità viene spenta, la pagina torna ai movimenti.
 
+La scheda, una volta aperta, resta in memoria. Ogni volta che si torna su **Quote** da un'altra scheda di Economia, piano e posizioni si rileggono dal backend, mentre esercizio, filtri e selezione restano quelli di prima. Così un movimento eliminato o modificato nella scheda **Movimenti** si vede subito nelle posizioni, senza ricaricare la pagina: l'eliminazione rilascia i collegamenti e la posizione torna dovuta.
+
 - Selettore dell'esercizio. Senza piano, la scheda propone **Crea piano** con le tariffe.
 - Riepilogo: dovuto, versato, residuo, posizioni per stato, scadute.
 - Tabella delle posizioni: socio, tariffa, dovuto, versato, stato, scadenza. Filtri, selezione multipla per **Applica tariffa** e **Invia promemoria**, azioni per riga **Registra pagamento**, **Modifica**, **Collega movimento**.
+- Nei dialoghi **Registra pagamento** e **Collega movimento**, gli importi vuoti hanno come segnaposto la prima tariffa del piano con un importo positivo, nell'ordine delle tariffe, oppure 10,00 € se il piano non ne ha. Il segnaposto vale per gli importi delle posizioni e per il filtro dell'importo.
 - Nel dettaglio di un movimento collegato, il riquadro **Quote** indica le posizioni pagate e permette di scollegarle.
 - Stati in italiano: «Esente», «Versata in eccesso», «Versata», «Parziale», «Da versare», con «Scaduta» come indicazione aggiuntiva.
 
@@ -361,7 +364,7 @@ Il riquadro **Le mie quote** elenca le posizioni dell'utente per esercizio, con 
 
 ### Frontend
 
-Spec della scheda, dei dialoghi di piano, pagamento e collegamento, del riquadro personale e del servizio: somma degli importi, etichette italiane, conflitti di versione, chiave del comando conservata tra i tentativi.
+Spec della scheda, dei dialoghi di piano, pagamento e collegamento, del riquadro personale e del servizio: somma degli importi, etichette italiane, conflitti di versione, chiave del comando conservata tra i tentativi, segnaposto degli importi ricavato dalle tariffe. Lo spec della pagina Economia verifica che la scheda si rilegga solo quando si torna su di essa; quello della scheda verifica che la rilettura conservi esercizio, filtri e selezione e apra il piano dell'anno in corso se quello scelto non c'è più.
 
 ## Criteri di accettazione
 
@@ -370,7 +373,7 @@ Spec della scheda, dei dialoghi di piano, pagamento e collegamento, del riquadro
 3. Un pagamento crea un solo movimento d'entrata, ripartito su una o più posizioni con somma esatta.
 4. Saldi, rendiconti e riporti trattano il pagamento come ogni altro movimento.
 5. Importo e direzione di un movimento collegato non cambiano finché esiste il collegamento.
-6. Lo stato delle posizioni è calcolato e coerente con gli importi collegati.
+6. Lo stato delle posizioni è calcolato e coerente con gli importi collegati, anche nella scheda **Quote** subito dopo l'eliminazione di un movimento collegato, senza ricaricare la pagina.
 7. Ogni socio vede soltanto le proprie posizioni.
 8. La dashboard conta le posizioni scadute.
 9. I promemoria non si duplicano nello stesso giorno.
