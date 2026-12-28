@@ -6,9 +6,9 @@ CairoSVG==2.9.1
 cffi==2.1.1
 cssselect2==0.10.1
 defusedxml==0.7.1
-fonttools==4.68.0
+fonttools==4.69.1
 pillow==13.0.0
 pycparser==3.12
 tinycss2==1.5.1
-verovio==6.4.1
+verovio==6.5.0
 webencodings==0.6.1
