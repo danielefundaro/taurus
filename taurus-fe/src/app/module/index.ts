@@ -1,5 +1,6 @@
 export * from './api-error.module';
 export * from './albums.module';
+export * from './attendance-statistics.module';
 export * from './calendar-event-series.module';
 export * from './calendar-events.module';
 export * from './calendar-feed.module';

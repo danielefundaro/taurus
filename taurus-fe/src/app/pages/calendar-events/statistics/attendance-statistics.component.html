@@ -1,0 +1,132 @@
+<app-page-header heading="Statistiche delle presenze" subtitle="Risposte e presenze agli eventi conclusi" [backLink]="['/calendar']">
+    <div pageActions class="flex flex-wrap gap-2" appTourAnchor="attendanceStatistics.export">
+        <p-button label="Esporta CSV" icon="pi pi-download" severity="secondary" [outlined]="true" [disabled]="!overview || exporting" (onClick)="export('csv')" />
+        <p-button label="Esporta XLSX" icon="pi pi-download" severity="secondary" [outlined]="true" [disabled]="!overview || exporting" (onClick)="export('xlsx')" />
+    </div>
+</app-page-header>
+
+<section class="card statistics-purpose" aria-label="Finalità e limiti">
+    <p>Le statistiche aiutano a organizzare l'attività e l'organico. Si basano soltanto su disponibilità e presenze registrate e possono essere incomplete.</p>
+    <p class="text-muted-color">Valgono i ruoli di oggi anche per gli eventi passati. Una persona risulta attesa dagli eventi successivi al suo ingresso in Taurus, che può essere più recente dell'ammissione all'associazione.</p>
+</section>
+
+<section class="card statistics-filters" aria-label="Periodo e filtri" appTourAnchor="attendanceStatistics.period">
+    <app-attendance-period [period]="filters" (periodChange)="changeFilters($event)" />
+    <div class="statistics-filters__selects">
+        @if (instruments.length) {
+            <p-select
+                [options]="instruments"
+                [ngModel]="filters.instrumentId"
+                (ngModelChange)="changeFilters({ instrumentId: $event })"
+                optionLabel="name"
+                optionValue="id"
+                [filter]="instruments.length > 10"
+                filterBy="name"
+                [showClear]="true"
+                placeholder="Tutti gli strumenti"
+                ariaLabel="Strumento"
+                appendTo="body"
+            />
+        }
+        @if (overview?.eventTypesAvailable || filters.eventType) {
+            <p-select
+                [options]="eventTypes"
+                [ngModel]="filters.eventType"
+                (ngModelChange)="changeFilters({ eventType: $event })"
+                optionLabel="label"
+                optionValue="value"
+                [showClear]="true"
+                placeholder="Tutti i tipi di evento"
+                ariaLabel="Tipo di evento"
+                appendTo="body"
+            />
+        }
+    </div>
+</section>
+
+@if (loadError) {
+    <app-inline-alert class="block mb-4" severity="warn" heading="Statistiche non disponibili" [detail]="loadError" actionLabel="Riprova" (action)="load()" />
+} @else if (!overview) {
+    <app-list-loading-skeleton />
+} @else {
+    <section class="card" aria-label="Copertura e totali del periodo" appTourAnchor="attendanceStatistics.coverage">
+        <div class="statistics-coverage">
+            <p>
+                <i class="pi" [class.pi-info-circle]="overview.coverage.unregistered" [class.pi-check-circle]="!overview.coverage.unregistered" aria-hidden="true"></i>
+                {{ coverageText }}
+            </p>
+            @if (overview.coverage.unregistered) {
+                <p-button
+                    [label]="uncoveredOpen ? 'Nascondi gli eventi' : 'Mostra gli eventi'"
+                    [icon]="uncoveredOpen ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
+                    [attr.aria-expanded]="uncoveredOpen"
+                    (onClick)="toggleUncovered()"
+                />
+            }
+        </div>
+        @if (uncoveredOpen && overview.coverage.unregistered) {
+            @if (uncovered) {
+                <ul class="statistics-uncovered" aria-label="Eventi senza presenze registrate">
+                    @for (event of uncovered; track event.eventId) {
+                        <li>
+                            <a class="text-primary" [routerLink]="['/calendar', event.eventId]">{{ event.name }}</a>
+                            <span class="text-muted-color">{{ event.startDate | date: 'dd/MM/yyyy HH:mm' }}</span>
+                        </li>
+                    }
+                </ul>
+            } @else {
+                <p-skeleton height="4rem" aria-label="Caricamento degli eventi" />
+            }
+        }
+        <dl class="statistics-totals" aria-label="Totali del periodo">
+            <div>
+                <dt>Eventi conclusi</dt>
+                <dd>{{ overview.coverage.events }}</dd>
+            </div>
+            <div>
+                <dt>Con presenze registrate</dt>
+                <dd>{{ overview.coverage.registered }}</dd>
+            </div>
+            <div>
+                <dt>Risposte date</dt>
+                <dd>
+                    {{ overview.totals.answers }} <span class="text-muted-color">su {{ overview.totals.expected }} attese</span>
+                </dd>
+            </div>
+            <div>
+                <dt>Presenze</dt>
+                <dd>
+                    {{ overview.totals.presences }} <span class="text-muted-color">su {{ overview.totals.registeredEvents }} attese</span>
+                </dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="card" aria-label="Statistiche per gruppo" appTourAnchor="attendanceStatistics.groups">
+        <p-tabs [value]="group" (valueChange)="changeGroup($any($event))">
+            <p-tablist>
+                <p-tab value="MEMBER">Soci</p-tab>
+                <p-tab value="INSTRUMENT">Strumenti</p-tab>
+                @if (overview.eventTypesAvailable) {
+                    <p-tab value="EVENT_TYPE">Tipi di evento</p-tab>
+                }
+            </p-tablist>
+            <p-tabpanels>
+                @for (tab of tabs; track tab) {
+                    <p-tabpanel [value]="tab">
+                        @if (tab === group) {
+                            @if (tab === 'INSTRUMENT') {
+                                <p class="statistics-hint text-muted-color">Ogni socio conta per il primo strumento del profilo; negli eventi con convocazione conta lo strumento per cui è stato convocato.</p>
+                            }
+                            <app-attendance-table [group]="tab" [rows]="rows" [totalRows]="overview.totalRows" [loading]="loading" [query]="query" (queryChange)="changeQuery($event)" (member)="openMember($event)" />
+                            <app-attendance-chart class="block mt-6" [rows]="rows" />
+                        }
+                    </p-tabpanel>
+                }
+            </p-tabpanels>
+        </p-tabs>
+    </section>
+}

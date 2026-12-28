@@ -1,0 +1,27 @@
+:host {
+    display: block;
+}
+
+.attendance-period,
+.attendance-period__dates {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.attendance-period__dates span {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.attendance-period__dates p-datepicker {
+    width: 10rem;
+}
+
+.attendance-period__problem {
+    color: var(--p-red-600);
+    display: block;
+    margin-top: 0.5rem;
+}

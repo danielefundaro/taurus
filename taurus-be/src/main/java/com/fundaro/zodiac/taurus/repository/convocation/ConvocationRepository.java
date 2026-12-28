@@ -7,6 +7,7 @@ import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMember;
 import com.fundaro.zodiac.taurus.domain.convocation.ResolvedInvitee;
 import com.fundaro.zodiac.taurus.domain.convocation.ConvocationRule;
 import com.fundaro.zodiac.taurus.domain.convocation.EventPeople;
+import com.fundaro.zodiac.taurus.domain.convocation.PastMember;
 import com.fundaro.zodiac.taurus.domain.CalendarEventAvailability.Availability;
 import com.fundaro.zodiac.taurus.domain.convocation.StaffingRequirement;
 import jakarta.persistence.EntityManager;
@@ -38,6 +39,18 @@ public class ConvocationRepository {
     /** An event that people can see and that is not over: the only ones a notice of convocation can concern. */
     private static final String NOTIFIABLE = "e.deleted = false and e.state in ('COMPLETE', 'PUBLIC') and e.end_date > current_timestamp";
     private static final String ACTIVE_USER = "u.deleted = false and u.active = true";
+    /** The columns of a {@link ConvocationMember}, one row per instrument, for the users aliased {@code u}. */
+    private static final String MEMBER_COLUMNS = """
+        u.id as user_id, u.keycloak_id as keycloak_id, u.name as first_name, u.last_name as last_name, u.active as active,
+        exists (select 1 from app_user_role r where r.user_id = u.id and r.deleted = false and r.role = 'ROLE_USER') as internal,
+        exists (select 1 from app_user_role r where r.user_id = u.id and r.deleted = false and r.role = 'ROLE_USER_EXTERNAL') as external,
+        i.id as instrument_id, i.name as instrument_name
+        """;
+    private static final String MEMBER_INSTRUMENTS = """
+        left join user_instrument ui on ui.user_id = u.id and ui.deleted = false
+        left join instrument i on i.id = ui.instrument_id and i.deleted = false
+        """;
+    private static final String MEMBER_ORDER = " order by u.name, u.last_name, u.id, ui.display_order";
 
     private final EntityManager entityManager;
 
@@ -111,22 +124,44 @@ public class ConvocationRepository {
     /** Every user of the tenant, active or not, with roles and instruments: one query whatever the criteria ask. */
     public List<ConvocationMember> members() {
         Map<Long, ConvocationMember> result = new LinkedHashMap<>();
-        for (Object[] row : rows(query("""
-            select u.id as user_id, u.keycloak_id as keycloak_id, u.name as first_name, u.last_name as last_name, u.active as active,
-                   exists (select 1 from app_user_role r where r.user_id = u.id and r.deleted = false and r.role = 'ROLE_USER') as internal,
-                   exists (select 1 from app_user_role r where r.user_id = u.id and r.deleted = false and r.role = 'ROLE_USER_EXTERNAL') as external,
-                   i.id as instrument_id, i.name as instrument_name
-            from app_user u
-            left join user_instrument ui on ui.user_id = u.id and ui.deleted = false
-            left join instrument i on i.id = ui.instrument_id and i.deleted = false
-            where u.deleted = false
-            order by u.name, u.last_name, u.id, ui.display_order
-            """))) {
-            ConvocationMember member = result.computeIfAbsent(id(row[0]), key -> new ConvocationMember(key, (String) row[1], (String) row[2], (String) row[3],
-                Boolean.TRUE.equals(row[4]), Boolean.TRUE.equals(row[5]), Boolean.TRUE.equals(row[6]), new LinkedHashMap<>()));
-            if (row[7] != null) member.instruments().putIfAbsent(id(row[7]), (String) row[8]);
-        }
+        for (Object[] row : rows(query("select " + MEMBER_COLUMNS + " from app_user u " + MEMBER_INSTRUMENTS + " where u.deleted = false" + MEMBER_ORDER)))
+            addInstrument(result.computeIfAbsent(id(row[0]), key -> member(row)), row);
         return List.copyOf(result.values());
+    }
+
+    /**
+     * Every user of the tenant, active or not, with the dates in which they belonged to it: one query. The dates are in
+     * the registry shared by the tenants, so the tenant is always part of the condition.
+     */
+    public List<PastMember> pastMembers(String tenantCode) {
+        return pastMembers(tenantCode, "", Function.identity());
+    }
+
+    public Optional<PastMember> pastMember(String tenantCode, Long userId) {
+        return pastMembers(tenantCode, " and u.id = :user", query -> query.setParameter("user", userId)).stream().findFirst();
+    }
+
+    public Optional<PastMember> pastMember(String tenantCode, String keycloakId) {
+        return pastMembers(tenantCode, " and u.keycloak_id = :subject", query -> query.setParameter("subject", keycloakId)).stream().findFirst();
+    }
+
+    private List<PastMember> pastMembers(String tenantCode, String condition, Function<Query, Query> parameters) {
+        Map<Long, PastMember> result = new LinkedHashMap<>();
+        for (Object[] row : rows(parameters.apply(query("select " + MEMBER_COLUMNS + ", m.joined_at as joined_at, m.left_at as left_at from app_user u " + MEMBER_INSTRUMENTS
+            + " left join public.tenant_user_membership m on m.user_identity_id = u.user_identity_id and m.deleted = false "
+            + "and m.tenant_id = (select t.id from public.tenant t where t.code = :tenant and t.deleted = false) "
+            + "where u.deleted = false" + condition + MEMBER_ORDER).setParameter("tenant", tenantCode))))
+            addInstrument(result.computeIfAbsent(id(row[0]), key -> new PastMember(member(row), instant(row[9]), instant(row[10]))).member(), row);
+        return List.copyOf(result.values());
+    }
+
+    private static ConvocationMember member(Object[] row) {
+        return new ConvocationMember(id(row[0]), (String) row[1], (String) row[2], (String) row[3], Boolean.TRUE.equals(row[4]), Boolean.TRUE.equals(row[5]),
+            Boolean.TRUE.equals(row[6]), new LinkedHashMap<>());
+    }
+
+    private static void addInstrument(ConvocationMember member, Object[] row) {
+        if (row[7] != null) member.instruments().putIfAbsent(id(row[7]), (String) row[8]);
     }
 
     /** The criteria whose instrument or person is still in the tenant: the others no longer mean anyone. */

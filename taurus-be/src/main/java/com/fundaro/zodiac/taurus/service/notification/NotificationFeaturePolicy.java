@@ -27,6 +27,8 @@ public class NotificationFeaturePolicy {
         if ("MEMBERSHIP_FEE".equals(aggregateType)) result.add(TenantFeature.MEMBERSHIP_FEES);
         // Invitations to the events and their cancellations.
         if ("EVENT_CONVOCATION".equals(aggregateType)) result.add(TenantFeature.EVENT_CONVOCATIONS);
+        // Exports of the attendance statistics.
+        if ("ATTENDANCE_STATISTICS".equals(aggregateType)) result.add(TenantFeature.ATTENDANCE_STATISTICS);
         if ("EVENT_PREPARATION".equals(aggregateType)) {
             result.add(TenantFeature.EVENT_PREPARATION);
             if ("FINANCE_FOLLOW_UP".equals(operation)) result.add(TenantFeature.FINANCE);

@@ -273,7 +273,8 @@ public class TenantsServiceImpl extends CommonOpenSearchServiceImpl<Tenants, Ten
             Map.entry("eventPayouts", Boolean.TRUE.equals(tenant.getEventPayoutsEnabled())),
             Map.entry("scoreWriting", Boolean.TRUE.equals(tenant.getScoreWritingEnabled())),
             Map.entry("membershipFees", Boolean.TRUE.equals(tenant.getMembershipFeesEnabled())),
-            Map.entry("eventConvocations", Boolean.TRUE.equals(tenant.getEventConvocationsEnabled()))
+            Map.entry("eventConvocations", Boolean.TRUE.equals(tenant.getEventConvocationsEnabled())),
+            Map.entry("attendanceStatistics", Boolean.TRUE.equals(tenant.getAttendanceStatisticsEnabled()))
         );
     }
 
@@ -294,7 +295,8 @@ public class TenantsServiceImpl extends CommonOpenSearchServiceImpl<Tenants, Ten
             Map.entry("eventPayouts", Boolean.TRUE.equals(tenant.getEventPayoutsEnabled())),
             Map.entry("scoreWriting", Boolean.TRUE.equals(tenant.getScoreWritingEnabled())),
             Map.entry("membershipFees", Boolean.TRUE.equals(tenant.getMembershipFeesEnabled())),
-            Map.entry("eventConvocations", Boolean.TRUE.equals(tenant.getEventConvocationsEnabled()))
+            Map.entry("eventConvocations", Boolean.TRUE.equals(tenant.getEventConvocationsEnabled())),
+            Map.entry("attendanceStatistics", Boolean.TRUE.equals(tenant.getAttendanceStatisticsEnabled()))
         );
     }
 }

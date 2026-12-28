@@ -1,6 +1,7 @@
 export * from './api-error-context';
 export * from './api-error.service';
 export * from './app-update.service';
+export * from './attendance-statistics.service';
 export * from './albums.service';
 export * from './calendar-event-series.service';
 export * from './calendar-events.service';

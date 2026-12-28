@@ -355,6 +355,10 @@ application:
   # Emergency switch of the guided tour (docs/guided-tour-spec.md).
   guided-tour:
     enabled: true
+  # Limits of the attendance statistics (docs/attendance-statistics-spec.md): longest period and how far back it starts.
+  attendance-statistics:
+    max-period-months: 12
+    max-history-months: 36
   dashboard:
     enabled: false
     calendar-look-ahead-days: 14

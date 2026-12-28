@@ -750,14 +750,17 @@ Le varianti di testo seguono le regole della fase 1: chi non può fare un'azione
 | ---: | --- | --- | --- | --- | --- |
 | 1 | `page.profile.personal` | tutti | — | `profile.personal` | «Aggiorna nome, cognome, data di nascita ed e-mail e salva con «Salva profilo» in alto. Il nome utente non si cambia.» |
 | 2 | `page.profile.events` | tutti | `CALENDAR` | `profile.events` | «Qui trovi gli eventi in cui sei stato segnato presente.» |
-| 3 | `page.profile.calendarFeed` | UT, UE | `EXTERNAL_CALENDAR_FEED` | `profile.calendarFeed` | «Crea il collegamento e aggiungilo al calendario del telefono: concerti e prove compaiono da soli. Il link si vede una volta sola.» |
-| 4 | `page.profile.notifications` | tutti | `NOTIFICATION_PREFERENCES` | `profile.notifications` | «Scegli quali notifiche ricevere e come, poi premi «Salva preferenze».» Punti: «Promemoria prima degli eventi» con `WEB_PUSH_REMINDERS` e `CALENDAR`; «Riepilogo giornaliero e ore di silenzio»; «Attiva le notifiche su questo dispositivo» |
-| 5 | `page.profile.signature` | tutti tranne TE | `INVENTORY_SIGNATURE` | `profile.signature` | «Scegli come confermare con un codice le firme dei fogli di affidamento e delle prese visione.» |
-| 6 | `page.profile.guide` | tutti | — | `profile.guide` | «Accendi o spegni l'avvio automatico della guida, riaprila o ricominciala da capo.» |
-| 7 | `page.profile.security` | tutti | — | `profile.security` | «Cambia la password e attiva la verifica in due passaggi con un'app di autenticazione.» |
-| 8 | `page.profile.account` | tutti | — | `profile.dangerZone` | «Qui disattivi il tuo account o chiedi la cancellazione definitiva dei tuoi dati. Entrambe le azioni chiedono conferma.» |
+| 3 | `page.profile.attendance` | tutti | `ATTENDANCE_STATISTICS` | `profile.attendance` | «Le tue risposte e le tue presenze nel periodo che scegli, evento per evento.» |
+| 4 | `page.profile.calendarFeed` | UT, UE | `EXTERNAL_CALENDAR_FEED` | `profile.calendarFeed` | «Crea il collegamento e aggiungilo al calendario del telefono: concerti e prove compaiono da soli. Il link si vede una volta sola.» |
+| 5 | `page.profile.notifications` | tutti | `NOTIFICATION_PREFERENCES` | `profile.notifications` | «Scegli quali notifiche ricevere e come, poi premi «Salva preferenze».» Punti: «Promemoria prima degli eventi» con `WEB_PUSH_REMINDERS` e `CALENDAR`; «Riepilogo giornaliero e ore di silenzio»; «Attiva le notifiche su questo dispositivo» |
+| 6 | `page.profile.signature` | tutti tranne TE | `INVENTORY_SIGNATURE` | `profile.signature` | «Scegli come confermare con un codice le firme dei fogli di affidamento e delle prese visione.» |
+| 7 | `page.profile.guide` | tutti | — | `profile.guide` | «Accendi o spegni l'avvio automatico della guida, riaprila o ricominciala da capo.» |
+| 8 | `page.profile.security` | tutti | — | `profile.security` | «Cambia la password e attiva la verifica in due passaggi con un'app di autenticazione.» |
+| 9 | `page.profile.account` | tutti | — | `profile.dangerZone` | «Qui disattivi il tuo account o chiedi la cancellazione definitiva dei tuoi dati. Entrambe le azioni chiedono conferma.» |
 
 Le sezioni Notifiche e Guida esistono solo con la relativa funzionalità o con l'interruttore applicativo acceso: la condizione di presenza le esclude da sola.
+
+La tappa 3 è stata aggiunta il 2026-11-28 con la revisione 10 del catalogo (`introducedIn: 10`), insieme al riquadro **La mia partecipazione** delle [statistiche delle presenze](attendance-statistics-spec.md).
 
 #### Dashboard — `/`, tutti i ruoli
 
@@ -777,6 +780,17 @@ Le sezioni Notifiche e Guida esistono solo con la relativa funzionalità o con l
 | 1 | `page.calendar.create` | Gestori | — | `calendar.create`* | «Crea una prova o un concerto; nel dettaglio scegli date, luogo e, se serve, la ricorrenza.» Punto: «In elenco selezioni più eventi per eliminarli insieme» |
 | 2 | `page.calendar.views` | tutti | — | `calendar.views` | «Passa dal mese all'elenco; nel mese usa le frecce e «Oggi» per spostarti.» Punto: «Filtra gli eventi con «Solo le mie convocazioni»» con `EVENT_CONVOCATIONS` |
 | 3 | `page.calendar.open` | tutti | — | `calendar.events` | «Apri un evento per vederne i dettagli e dire se ci sarai.» Variante gestori: «…per modificarlo, vedere le risposte e segnare le presenze.» Variante UE: «Trovi gli eventi pubblici: aprine uno…» |
+
+#### Statistiche delle presenze — `/calendar/statistics`, SA, AD, DI; `ATTENDANCE_STATISTICS`
+
+| Ordine | ID | Ruoli | Condizioni | Ancora | Testo e punti |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | `page.attendanceStatistics.period` | tutti | — | `attendanceStatistics.period` | «Scegli un periodo di al massimo 12 mesi e, se serve, uno strumento o un tipo di evento.» |
+| 2 | `page.attendanceStatistics.coverage` | tutti | — | `attendanceStatistics.coverage` | «Gli eventi senza presenze registrate restano fuori dai tassi di presenza: apri l'elenco e completa i registri che mancano.» |
+| 3 | `page.attendanceStatistics.groups` | tutti | — | `attendanceStatistics.groups` | «Ordina le colonne e scegli il nome di un socio per vedere i suoi eventi. Accanto a ogni percentuale trovi i conteggi.» |
+| 4 | `page.attendanceStatistics.export` | tutti | — | `attendanceStatistics.export` | «Scarica la scheda aperta in CSV o XLSX. Il file contiene dati personali: gli amministratori ricevono una notifica.» |
+
+La guida è stata aggiunta il 2026-11-28 con la revisione 10 del catalogo (`introducedIn: 10`), insieme alla pagina delle [statistiche delle presenze](attendance-statistics-spec.md). Il percorso letterale prevale su `/calendar/:id`, che gli corrisponderebbe.
 
 #### Dettaglio evento — `/calendar/:id`, tutti i ruoli; `CALENDAR`
 

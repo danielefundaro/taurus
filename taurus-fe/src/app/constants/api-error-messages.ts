@@ -248,6 +248,7 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'tenantFeature.scoreWriting.disabled': 'La funzionalità Scrittura musicale non è disponibile per questo tenant',
     'tenantFeature.membershipFees.disabled': 'La funzionalità Quote associative non è disponibile per questo tenant',
     'tenantFeature.eventConvocations.disabled': 'La funzionalità Convocazioni agli eventi non è disponibile per questo tenant',
+    'tenantFeature.attendanceStatistics.disabled': 'La funzionalità Statistiche delle presenze non è disponibile per questo tenant',
 
     // Users and tenants
     'user.limit.exceeded': 'Raggiunto il numero massimo di utenti del tenant ({maximum})',
@@ -592,6 +593,12 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'calendar.convocation.notInvited': 'La persona non è convocata: ricarica la convocazione',
     'calendar.staffing.invalid': 'Organico non valido: ogni strumento compare una volta, con una quantità da 1 a {maximum}',
     'calendar.staffing.limit': 'L’organico può avere al massimo {maximum} strumenti',
+    'calendar.statisticsPeriod.invalid': 'Periodo non valido: indica una data di inizio e una di fine, in quest’ordine',
+    'calendar.statisticsPeriod.limit': 'Il periodo può durare al massimo {maximum} mesi e iniziare al più {history} mesi fa',
+    'calendar.statisticsGroup.invalid': 'Raggruppamento o tipo di evento non disponibile: ricarica la pagina',
+    'calendar.statisticsSort.invalid': 'Ordinamento non disponibile: ricarica la pagina',
+    'calendar.statisticsUser.notFound': 'La persona non fa più parte del tenant: ricarica le statistiche',
+    'calendar.statisticsFormat.invalid': 'Formato di esportazione non supportato: scegli CSV o XLSX',
     'calendarFeed.notFound': 'Feed non trovato',
     'calendarFeed.limit': 'Raggiunto il numero massimo di {maximum} feed attivi',
     'calendarFeed.active': 'Revocare il feed prima di eliminarlo',

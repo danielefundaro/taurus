@@ -1,0 +1,10 @@
+<app-detail-section heading="La mia partecipazione" description="Le tue risposte e le tue presenze agli eventi conclusi. Si basano soltanto su ciò che è stato registrato e possono essere incomplete.">
+    <app-attendance-period class="block mb-4" idPrefix="own-attendance" [period]="period" (periodChange)="changePeriod($event)" />
+    @if (loadError) {
+        <app-inline-alert severity="warn" heading="Statistiche non disponibili" [detail]="loadError" actionLabel="Riprova" (action)="load()" />
+    } @else if (statistics) {
+        <app-attendance-person [statistics]="statistics" />
+    } @else {
+        <p-skeleton height="8rem" aria-label="Caricamento della partecipazione" />
+    }
+</app-detail-section>

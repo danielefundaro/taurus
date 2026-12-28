@@ -201,6 +201,29 @@ class TenantFeatureServiceTest {
     }
 
     @Test
+    void chainsTheAttendanceStatisticsToTheCalendar() {
+        Tenants tenant = tenant("A", true, false);
+        when(repository.findByCodeAndDeletedFalse("A")).thenReturn(Optional.of(tenant));
+
+        TenantContext.run("A", () -> {
+            assertThat(service.current().attendanceStatisticsEnabled()).isFalse();
+            tenant.setCalendarEnabled(true);
+            assertThat(service.isEnabled(TenantFeature.ATTENDANCE_STATISTICS)).as("spenta finché un Super Admin non la attiva").isFalse();
+            tenant.setAttendanceStatisticsEnabled(true);
+            assertThat(service.current().attendanceStatisticsEnabled()).isTrue();
+
+            tenant.setCalendarEnabled(false);
+            assertThat(service.isEnabled(TenantFeature.ATTENDANCE_STATISTICS)).isFalse();
+            assertThatThrownBy(() -> service.requireEnabled(TenantFeature.ATTENDANCE_STATISTICS))
+                .extracting(error -> ((RequestAlertException) error).getErrorKey())
+                .isEqualTo("tenantFeature.attendanceStatistics.disabled");
+        });
+
+        assertThat(service.capabilities().get(TenantFeature.ATTENDANCE_STATISTICS).available()).isTrue();
+        assertThat(service.capabilities().get(TenantFeature.ATTENDANCE_STATISTICS).dependencies()).containsExactly(TenantFeature.CALENDAR);
+    }
+
+    @Test
     void chainsTheMembershipFeesToTheFinance() {
         Tenants tenant = tenant("A", true, false);
         tenant.setMembershipFeesEnabled(true);

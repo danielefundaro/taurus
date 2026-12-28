@@ -17,4 +17,10 @@ public final class SpreadsheetCells {
         if (value != null && !value.isEmpty() && FORMULA_PREFIXES.indexOf(value.charAt(0)) >= 0) return "'" + value;
         return value;
     }
+
+    /** A quoted CSV cell: formulas neutralized, quotes doubled, line breaks turned into spaces; empty for {@code null}. */
+    public static String csv(String value) {
+        if (value == null) return "";
+        return '"' + neutralize(value).replace("\"", "\"\"").replace("\r", " ").replace("\n", " ") + '"';
+    }
 }

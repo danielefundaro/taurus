@@ -7,11 +7,13 @@ Una pagina per amministratori e direttivo che mostra, per un periodo, quanto i s
 ID catalogo: `attendance-statistics`.
 Lo stato corrente è pubblicato nel [Catalogo funzionalità](features.md).
 
+Le sei fasi del [piano di sviluppo](#piano-di-sviluppo) sono state sviluppate il 2026-11-28. Le sezioni che seguono descrivono il comportamento realizzato; [Contesto](#contesto) conserva la situazione di partenza, e le differenze dalla bozza sono in [Scelte dello sviluppo](#scelte-dello-sviluppo).
+
 ## Contesto
 
-Disponibilità e presenze sono già registrate per ogni evento, ma Taurus non le aggrega. Il direttivo che vuole valutare l'organico reale delle sezioni, o motivare una [ripartizione dei compensi](event-payout-shares-spec.md), deve contarle evento per evento.
+Prima di questa funzionalità disponibilità e presenze sono già registrate per ogni evento, ma Taurus non le aggrega. Il direttivo che vuole valutare l'organico reale delle sezioni, o motivare una [ripartizione dei compensi](event-payout-shares-spec.md), deve contarle evento per evento.
 
-Nel codice attuale:
+Nel codice di partenza:
 
 - `calendar_event_availability` ha utente, risposta (`AVAILABLE` o `UNAVAILABLE`) e data della risposta. Una nuova risposta sovrascrive la precedente, quindi non esiste uno storico: `response_date` è la data dell'ultima modifica;
 - `calendar_event_presence` ha utente, orario di arrivo e nota. Esistono solo righe di presenza, nessun valore «assente». Il registro si salva per sostituzione integrale e non dipende dalla disponibilità;
@@ -51,8 +53,8 @@ Nel codice attuale:
 | Eventi considerati | Eventi terminati nel periodo, non cancellati, non esclusi da una serie, in stato `COMPLETE` o `PUBLIC` |
 | Chi era atteso | La regola del calendario applicata all'evento, limitata agli utenti già entrati e non ancora usciti dal tenant alla data dell'evento |
 | Registro delle presenze | Un evento ha il registro se ha almeno una presenza oppure se la preparazione ha confermato il registro |
-| Tipo di evento | Profilo della preparazione, oppure «Non indicato» |
-| Strumento | Primo strumento del socio nell'ordine del profilo |
+| Tipo di evento | Profilo della preparazione, oppure «Non indicato»; senza `EVENT_PREPARATION` il tipo non è disponibile |
+| Strumento | Primo strumento del socio nell'ordine del profilo; per gli eventi con convocazione selettiva, lo strumento per cui il socio è convocato |
 | Calcolo | Al momento della richiesta, con query aggregate; nessuna tabella di statistiche |
 | Data d'ingresso | L'istante in cui l'utente è stato creato in Taurus o importato (`joined_at`), con un solo periodo di appartenenza per socio |
 | Vista personale | Solo gli eventi che il chiamante vede nel calendario: per un utente esterno, gli eventi `PUBLIC` |
@@ -65,7 +67,7 @@ Sono confermati i limiti di 12 mesi per consultazione e di 36 mesi nel passato, 
 
 ### Partecipanti attesi
 
-Per ogni evento, l'insieme degli attesi è calcolato da un nuovo componente `EventAudienceResolver`, che sostituisce le tre copie della regola attuale:
+Per ogni evento, l'insieme degli attesi è calcolato da `EventAudienceResolver`, che ha sostituito le tre copie della regola:
 
 - utenti con ruolo `ROLE_USER` per gli eventi `COMPLETE`, più quelli con `ROLE_USER_EXTERNAL` per gli eventi `PUBLIC`;
 - non eliminati e con appartenenza al tenant attiva alla data d'inizio dell'evento: `joined_at` non successivo e `left_at` assente o successivo.
@@ -76,7 +78,7 @@ La data d'ingresso è quella in cui l'utente è stato creato in Taurus o importa
 
 Le statistiche dichiarano nella pagina entrambi i limiti, ruoli correnti e data d'ingresso.
 
-Con le [convocazioni nominali](event-convocations-spec.md), per gli eventi con convocazione selettiva gli attesi diventano i convocati: il componente è lo stesso.
+Con le [convocazioni nominali](event-convocations-spec.md), per gli eventi con convocazione selettiva gli attesi sono i convocati che facevano parte del tenant alla data dell'evento: il componente è lo stesso. Con `EVENT_CONVOCATIONS` spenta ogni evento torna a rivolgersi a tutta l'associazione, anche nelle statistiche.
 
 ### Indicatori per socio
 
@@ -97,21 +99,23 @@ Per un socio e un periodo:
 
 Un tasso con denominatore zero non si mostra: la cella indica «—», non zero.
 
+Una riga compare soltanto per chi ha almeno un evento atteso o una presenza non attesa: gli altri soci non hanno nulla da mostrare nel periodo.
+
 ### Raggruppamenti
 
-- **Per strumento**: somma degli indicatori dei soci il cui primo strumento è quello indicato. Un socio senza strumenti finisce in «Senza strumento». Il filtro per strumento, invece, include ogni socio che ha lo strumento, in qualunque posizione.
-- **Per tipo di evento**: gli stessi indicatori, calcolati sugli eventi di ciascun profilo. Senza la funzionalità `EVENT_PREPARATION` tutti gli eventi sono «Non indicato» e il raggruppamento non si mostra.
+- **Per strumento**: somma degli indicatori dei soci il cui primo strumento è quello indicato. Negli eventi con convocazione selettiva vale lo strumento della convocazione, quindi lo stesso socio può contare in due strumenti. Un socio senza strumenti finisce in «Senza strumento». Il filtro per strumento, invece, include ogni socio che ha lo strumento, in qualunque posizione.
+- **Per tipo di evento**: gli stessi indicatori, calcolati sugli eventi di ciascun profilo. Senza la funzionalità `EVENT_PREPARATION` il raggruppamento non si mostra; chiederlo, o filtrare per tipo, risponde `400 calendar.statisticsGroup.invalid`. In questo caso non vale nemmeno la conferma del registro senza presenze, che appartiene alla preparazione.
 - **Totali del periodo**: eventi considerati, eventi con registro, eventi senza registro, risposte attese e date, presenze.
 
 ### Copertura
 
 La pagina mostra sempre quanti eventi del periodo non hanno il registro delle presenze, per esempio: «12 eventi su 40 non hanno presenze registrate: sono esclusi dai tassi di presenza.» Un elenco porta a quegli eventi, così il direttivo può completare i registri.
 
-Un tasso di presenza calcolato su meno di tre eventi con registro mostra l'indicazione «dato poco significativo».
+Un tasso di presenza calcolato su meno di tre eventi con registro mostra l'indicazione «dato poco significativo». Per strumenti e tipi contano gli eventi distinti, non la somma dei soci: una sezione di dieci persone in un solo evento resta poco significativa.
 
 ## Riservatezza
 
-- La funzionalità è spenta finché un Super Admin non la attiva per il tenant. Il dialogo di attivazione ricorda che le statistiche trattano dati personali dei soci e che finalità e informativa vanno valutate dal tenant.
+- La funzionalità è spenta finché un Super Admin non la attiva per il tenant. Il dialogo di attivazione ricorda che le statistiche trattano dati personali dei soci e che finalità e informativa vanno valutate dal tenant. Se lo stesso salvataggio disattiva altre funzionalità, il dialogo è uno solo e riporta entrambe le conseguenze.
 - La pagina mostra in testa la finalità, con un testo fisso: «Le statistiche aiutano a organizzare l'attività e l'organico. Si basano soltanto su disponibilità e presenze registrate e possono essere incomplete.»
 - Il socio vede sempre le proprie statistiche quando la funzionalità è attiva: le stesse informazioni che il direttivo vede su di lui, limitate agli eventi che può vedere nel calendario.
 - Nessuna classifica è visibile ai soci. Le statistiche non generano notifiche, promemoria o voci della dashboard.
@@ -132,12 +136,12 @@ Un Tesoriere o un Archivista che è anche socio vede le proprie statistiche con 
 
 ## Modello dati
 
-Nessuna tabella nuova. Migrazione tenant `yyyyMMddHHmmss_attendance_statistics_indexes.xml`:
+Nessuna tabella nuova. Migrazione tenant `20261128100001_attendance_statistics_indexes.xml`:
 
 - `idx_calendar_event_availability_user (user_id, event_id) WHERE deleted = false`;
 - `idx_calendar_event_presence_user (user_id, event_id) WHERE deleted = false`.
 
-Migrazione pubblica `yyyyMMddHHmmss_tenant_attendance_statistics_flag.xml`: colonna `public.tenant.attendance_statistics_enabled`, predefinita `false`. La funzionalità entra in `TenantFeature` con dipendenza da `CALENDAR` e nella [specifica dei flag](tenant-feature-flags-spec.md).
+Migrazione pubblica `20261128100000_tenant_attendance_statistics_flag.xml`: colonna `public.tenant.attendance_statistics_enabled`, predefinita `false`. La funzionalità entra in `TenantFeature` con dipendenza da `CALENDAR` e nella [specifica dei flag](tenant-feature-flags-spec.md).
 
 ## API
 
@@ -149,7 +153,11 @@ Migrazione pubblica `yyyyMMddHHmmss_tenant_attendance_statistics_flag.xml`: colo
 | `GET` | `/api/calendar-statistics/attendance/report` | esportazione `csv` o `xlsx` |
 | `GET` | `/api/users/me/attendance-statistics` | proprie statistiche e dettaglio per evento |
 
-Parametri comuni: `from`, `to` (date ISO), `groupBy` (`MEMBER`, `INSTRUMENT`, `EVENT_TYPE`), `instrumentId`, `eventType`, paginazione e ordinamento per le righe dei soci.
+Parametri comuni: `from`, `to` (date ISO, estremi compresi, nel fuso del tenant), `groupBy` (`MEMBER`, `INSTRUMENT`, `EVENT_TYPE`), `instrumentId`, `eventType` (`PERFORMANCE`, `REHEARSAL`, `OTHER`, `UNSPECIFIED`). Le proprie statistiche accettano soltanto il periodo.
+
+`sort` vale per ogni raggruppamento e per l'esportazione, con `name` o uno degli indicatori: `expected`, `answers`, `responseRate`, `registeredEvents`, `presences`, `attendanceRate`, `availableAbsent`, `presentWithoutAvailability`, `reliability`, `unexpectedPresences`. Un tasso assente resta in fondo in entrambi i versi. `page` e `size` (al più 200) valgono per i soci: strumenti e tipi arrivano interi.
+
+I tassi sono frazioni fra 0 e 1, `null` quando il denominatore è zero. Una data di fine futura è ammessa, ma contano solo gli eventi conclusi.
 
 Le API di gestione stanno sotto `/api/calendar-statistics/**`, autorizzato per `TENANT_MANAGERS`, con `@RequiresTenantFeature(ATTENDANCE_STATISTICS)`. Tutte le risposte usano `Cache-Control: no-store`.
 
@@ -158,7 +166,9 @@ Le API di gestione stanno sotto `/api/calendar-statistics/**`, autorizzato per `
 | Stato | Chiave | Caso |
 | --- | --- | --- |
 | `400` | `calendar.statisticsPeriod.invalid` | date mancanti, non valide o con `from` successivo a `to` |
-| `400` | `calendar.statisticsGroup.invalid` | raggruppamento sconosciuto o non disponibile |
+| `400` | `calendar.statisticsGroup.invalid` | raggruppamento o tipo di evento sconosciuto o non disponibile |
+| `400` | `calendar.statisticsSort.invalid` | ordinamento per una colonna sconosciuta |
+| `400` | `calendar.statisticsFormat.invalid` | formato di esportazione diverso da `csv` e `xlsx` |
 | `403` | `tenantFeature.attendanceStatistics.disabled` | funzionalità spenta |
 | `404` | `calendar.statisticsUser.notFound` | socio inesistente nel tenant |
 | `422` | `calendar.statisticsPeriod.limit` | periodo oltre i 12 mesi o oltre i 36 mesi nel passato |
@@ -182,7 +192,7 @@ Voce **Statistiche presenze** nel menu del calendario, visibile ai gestori con l
 - Selettore del periodo con scorciatoie: ultimi 3 mesi, ultimi 12 mesi, anno solare.
 - Riquadro della finalità e riquadro della copertura con il collegamento agli eventi senza registro.
 - Schede **Soci**, **Strumenti** e **Tipi di evento**. Tabelle ordinabili con gli indicatori: i tassi in percentuale, i conteggi sempre accanto.
-- Un grafico a barre per scheda, con PrimeNG Chart caricato solo in questa pagina. Il grafico ripete la tabella e non la sostituisce, per l'accessibilità.
+- Un grafico a barre per scheda con il tasso di presenza, con PrimeNG Chart caricato solo in questa pagina. Il grafico ripete la tabella e non la sostituisce, per l'accessibilità: segue l'ordine e la pagina delle righe, e dichiara quante non hanno una barra perché non hanno un tasso.
 - Dal nome di un socio si apre il dettaglio per evento: data, evento, atteso, risposta, presenza.
 - **Esporta** in CSV o XLSX.
 
@@ -200,8 +210,8 @@ Conta ed elenca soltanto gli eventi che il socio vede nel calendario, con gli st
 
 ## Osservabilità
 
-- `taurus.attendance_statistics.requests` per raggruppamento ed esito;
-- `taurus.attendance_statistics.duration`;
+- `taurus.attendance_statistics.requests` per vista, raggruppamento ed esito;
+- `taurus.attendance_statistics.duration` per vista e raggruppamento;
 - log con tenant, periodo e raggruppamento, senza nomi né indicatori.
 
 ## Strategia di test
@@ -259,7 +269,7 @@ Lo sviluppo procede in sei fasi, ciascuna su un ramo verificato e unibile da sol
 
 Il piano presuppone il primo passo delle [convocazioni nominali](event-convocations-spec.md#adozione): `EventAudienceResolver` al posto delle tre regole attuali, con il solo effetto visibile sulla voce personale della dashboard. Quel passo è sviluppato dal 2026-11-23. Il componente si sviluppa una sola volta, in quel passo; le statistiche lo riusano e aggiungono soltanto la lettura alla data dell'evento. È anche l'ordine consigliato dal [report delle proposte](reports/nuove-funzionalita-proposte.md#ordine-consigliato), perché le convocazioni cambiano il calcolo degli attesi.
 
-La specifica è approvata e non ha requisiti aperti: lo sviluppo può partire dalla fase 1, in parallelo al primo passo delle convocazioni.
+Le sei fasi sono state sviluppate insieme il 2026-11-28, dopo tutte le fasi delle convocazioni.
 
 | Fase | Contenuto | Moduli | Dipende da | Dimensione |
 | ---: | --- | --- | --- | --- |
@@ -283,7 +293,7 @@ La fase 1 può procedere in parallelo al primo passo delle convocazioni.
 
 ### Fase 2: attesi alla data dell'evento
 
-- `EventAudienceResolver` riceve una seconda lettura per gli eventi passati:
+- `EventAudienceResolver` ha una seconda lettura per gli eventi passati:
   - utenti non eliminati, anche non attivi, con i ruoli correnti;
   - appartenenza al tenant attiva all'inizio dell'evento, letta da `public.tenant_user_membership` tramite l'identità dell'utente e sempre filtrata per tenant.
 - La lettura attuale, usata da dashboard, preparazione e calendario, resta invariata: considera solo gli utenti attivi (`UsersRepository.findActiveUserRoles`) e nessuna data di appartenenza.
@@ -331,7 +341,20 @@ La fase 1 può procedere in parallelo al primo passo delle convocazioni.
 - Catalogo: stato `implemented`, prove e soglie di copertura aggiornate.
 - Verifiche: `./mvnw verify -Dtaurus.test.requireDocker=true`, `npm run test:coverage`, `npm run build` e i validatori del catalogo.
 
-Il raggruppamento per strumento di convocazione arriva con il secondo passo delle convocazioni, che porta i convocati.
+### Scelte dello sviluppo
+
+| Punto | Bozza | Realizzato |
+| --- | --- | --- |
+| Raggruppamento per strumento di convocazione | rinviato al secondo passo delle convocazioni | Compreso: le convocazioni erano già sviluppate |
+| Ordinamento | solo righe dei soci | Tutte le schede e l'esportazione, perché le tabelle sono tutte ordinabili |
+| Errori | cinque chiavi | Anche `calendar.statisticsSort.invalid` e `calendar.statisticsFormat.invalid`, per i due parametri che la bozza non copriva |
+| Metriche | richieste per raggruppamento ed esito | Anche per vista: gestione, dettaglio, eventi senza registro, esportazione e profilo hanno tempi diversi |
+| Dettaglio di una persona | un evento per riga | Solo gli eventi in cui la persona era attesa o presente |
+| Utente senza profilo nel tenant | non descritto | Il riquadro personale è vuoto, senza errore |
+| Preparazione spenta | «Non indicato» | Tipo non disponibile, e conferma del registro ignorata |
+| Neutralizzazione delle celle | da estrarre | Già estratta in `SpreadsheetCells` dalle quote associative; le statistiche vi aggiungono la scrittura CSV |
+
+Misure di `AttendanceStatisticsIT` in locale, su 700 eventi e 73.500 risposte: con 200 soci e 301 eventi nel periodo, la pagina esegue 8 query e risponde in circa 200 ms al `p95`; il dettaglio di un socio in circa 40 ms. La misura in staging resta da fare.
 
 ### Punti di attenzione
 

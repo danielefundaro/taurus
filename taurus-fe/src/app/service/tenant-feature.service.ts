@@ -39,6 +39,8 @@ export class TenantFeatureService {
     readonly membershipFeesEnabled = computed(() => this.features()?.membershipFeesEnabled === true);
     /** Convocazioni nominali e organico: effettive soltanto con il Calendario, come calcola il backend. */
     readonly eventConvocationsEnabled = computed(() => this.features()?.eventConvocationsEnabled === true);
+    /** Statistiche delle presenze: effettive soltanto con il Calendario, come calcola il backend. */
+    readonly attendanceStatisticsEnabled = computed(() => this.features()?.attendanceStatisticsEnabled === true);
     readonly current = this.features.asReadonly();
     readonly capabilities = this.capabilityState.asReadonly();
 
@@ -109,6 +111,8 @@ export class TenantFeatureService {
                 return this.membershipFeesEnabled();
             case TenantFeature.EVENT_CONVOCATIONS:
                 return this.eventConvocationsEnabled();
+            case TenantFeature.ATTENDANCE_STATISTICS:
+                return this.attendanceStatisticsEnabled();
         }
     }
 
@@ -132,7 +136,8 @@ export class TenantFeatureService {
             eventPayoutsEnabled: false,
             scoreWritingEnabled: false,
             membershipFeesEnabled: false,
-            eventConvocationsEnabled: false
+            eventConvocationsEnabled: false,
+            attendanceStatisticsEnabled: false
         };
     }
 

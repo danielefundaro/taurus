@@ -82,6 +82,7 @@ event_payouts_enabled              BOOLEAN NOT NULL DEFAULT FALSE
 score_writing_enabled              BOOLEAN NOT NULL DEFAULT FALSE
 membership_fees_enabled            BOOLEAN NOT NULL DEFAULT FALSE
 event_convocations_enabled         BOOLEAN NOT NULL DEFAULT FALSE
+attendance_statistics_enabled      BOOLEAN NOT NULL DEFAULT FALSE
 ```
 
 Il valore predefinito è `FALSE`: nessuna funzionalità opzionale viene concessa implicitamente a un nuovo tenant. La creazione richiede quindi un'abilitazione esplicita da parte del super amministratore, oltre alla disponibilità applicativa e alle eventuali dipendenze.
@@ -97,6 +98,8 @@ La migration non deve sovrascrivere i valori `finance_enabled` e `inventory_enab
 `20261122100000_tenant_membership_fees_flag.xml` aggiunge `membership_fees_enabled` con `DEFAULT FALSE`: le quote associative sono nuove e nessun tenant le riceve senza una scelta esplicita.
 
 `20261123100000_tenant_event_convocations_flag.xml` aggiunge `event_convocations_enabled` con `DEFAULT FALSE`: senza la funzionalità ogni evento si rivolge a tutta l'associazione, come prima del rilascio.
+
+`20261128100000_tenant_attendance_statistics_flag.xml` aggiunge `attendance_statistics_enabled` con `DEFAULT FALSE`: le statistiche danno una finalità nuova a dati già raccolti, quindi nessun tenant le riceve senza una scelta esplicita.
 
 Non è necessario modificare gli schemi tenant: la configurazione è globale rispetto all'istanza del tenant e risiede nel catalogo pubblico.
 
@@ -132,6 +135,7 @@ eventPayoutsEnabled: boolean = false;
 scoreWritingEnabled: boolean = false;
 membershipFeesEnabled: boolean = false;
 eventConvocationsEnabled: boolean = false;
+attendanceStatisticsEnabled: boolean = false;
 ```
 
 I nuovi tenant nascono con tutti i flag configurati a `false`. La pagina di creazione può consentire al super amministratore di abilitarli esplicitamente prima del salvataggio; in assenza di scelta rimangono disabilitati.
@@ -189,7 +193,8 @@ Esempio di risposta:
   "eventPayoutsEnabled": false,
   "scoreWritingEnabled": false,
   "membershipFeesEnabled": false,
-  "eventConvocationsEnabled": false
+  "eventConvocationsEnabled": false,
+  "attendanceStatisticsEnabled": false
 }
 ```
 
@@ -241,7 +246,8 @@ public record TenantFeaturesDTO(
     boolean eventPayoutsEnabled,
     boolean scoreWritingEnabled,
     boolean membershipFeesEnabled,
-    boolean eventConvocationsEnabled
+    boolean eventConvocationsEnabled,
+    boolean attendanceStatisticsEnabled
 ) {}
 ```
 
@@ -266,7 +272,8 @@ public enum TenantFeature {
     EVENT_PAYOUTS,
     SCORE_WRITING,
     MEMBERSHIP_FEES,
-    EVENT_CONVOCATIONS
+    EVENT_CONVOCATIONS,
+    ATTENDANCE_STATISTICS
 }
 ```
 
@@ -307,6 +314,7 @@ Non deve utilizzare uno stato statico condiviso tra tenant. Può leggere la conf
 | `SCORE_WRITING` | `application.score-writing.enabled` e capacità dell'ascolto | `SCORE_PLAYBACK` | globale AND `score_writing_enabled` AND ascolto effettivo |
 | `MEMBERSHIP_FEES` | sempre disponibile dopo il deploy | `FINANCE` | `membership_fees_enabled` AND `finance_enabled` |
 | `EVENT_CONVOCATIONS` | sempre disponibile dopo il deploy | `CALENDAR` | `event_convocations_enabled` AND `calendar_enabled` |
+| `ATTENDANCE_STATISTICS` | sempre disponibile dopo il deploy | `CALENDAR` | `attendance_statistics_enabled` AND `calendar_enabled` |
 
 Economia non dipende dal Calendario e il Calendario non dipende da Economia: con il calendario spento Economia resta attiva e perde soltanto le informazioni economiche degli eventi (vedi [Comportamento del Calendario](#comportamento-del-calendario)). Economia e Inventario non sono prerequisiti dell'intera Preparazione evento. Quando sono disabilitati, soltanto le aree dipendenti escono dalla valutazione, come descritto nella [specifica di preparazione](event-preparation-spec.md#contratto-della-vista-completa).
 
@@ -620,6 +628,20 @@ Quando la funzionalità non è effettiva, per il flag spento o per il Calendario
 - modalità, criteri, convocati e organico restano nello schema del tenant. Le modifiche di una serie continuano a copiarli sulle occorrenze, senza avvisare nessuno, così i dati restano allineati.
 
 Alla riattivazione gli eventi con una convocazione selettiva tornano a rivolgersi ai convocati salvati. Chi nel frattempo è entrato nell'associazione non viene convocato: lo fa il gestore con **Aggiorna convocati**.
+
+## Statistiche delle presenze
+
+`attendanceStatisticsEnabled` (checkbox **Statistiche delle presenze**, gruppo **Estensioni**) governa la pagina delle statistiche, il riquadro **La mia partecipazione** del profilo e l'esportazione descritti in [Statistiche delle presenze](attendance-statistics-spec.md). Non ha capacità applicativa; dipende dal Calendario, perché disponibilità e presenze appartengono agli eventi.
+
+È la sola funzionalità la cui attivazione chiede una conferma: il dialogo ricorda che le statistiche trattano dati personali dei soci e che finalità e informativa vanno valutate dal tenant. La conferma compare quando il flag passa da spento ad acceso, anche con il Calendario ancora spento.
+
+Quando la funzionalità non è effettiva, per il flag spento o per il Calendario spento:
+
+- la voce **Statistiche presenze** del menu e il riquadro del profilo non compaiono, e la rotta `/calendar/statistics` non si apre;
+- le guide di pagina delle statistiche e la tappa `page.profile.attendance` non vengono composte;
+- gli endpoint `/api/calendar-statistics/**` e `/api/users/me/attendance-statistics` rispondono `403 tenantFeature.attendanceStatistics.disabled`;
+- la notifica dell'esportazione non viene prodotta né consegnata;
+- nulla viene cancellato: le statistiche si calcolano a ogni richiesta e non hanno dati propri.
 
 ## Ascolto delle parti
 

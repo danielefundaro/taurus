@@ -1,0 +1,73 @@
+@if (statistics.events.length) {
+    <dl class="person-figures">
+        <div>
+            <dt>Tasso di risposta</dt>
+            <dd>
+                <strong>{{ formatRate(statistics.indicators.responseRate) }}</strong>
+                <span class="text-muted-color">{{ statistics.indicators.answers }} su {{ statistics.indicators.expected }} eventi attesi</span>
+            </dd>
+        </div>
+        <div>
+            <dt>Tasso di presenza</dt>
+            <dd>
+                <strong>{{ formatRate(statistics.indicators.attendanceRate) }}</strong>
+                <span class="text-muted-color">{{ statistics.indicators.presences }} su {{ statistics.indicators.registeredEvents }} eventi con registro</span>
+                @if (statistics.indicators.fewEvents) {
+                    <span class="text-muted-color">dato poco significativo</span>
+                }
+            </dd>
+        </div>
+        <div>
+            <dt>Affidabilità</dt>
+            <dd>
+                <strong>{{ formatRate(statistics.indicators.reliability) }}</strong>
+                <span class="text-muted-color">{{ statistics.indicators.available - statistics.indicators.availableAbsent }} presenze su {{ statistics.indicators.available }} disponibilità</span>
+            </dd>
+        </div>
+        <div>
+            <dt>Presente senza disponibilità</dt>
+            <dd>
+                <strong>{{ statistics.indicators.presentWithoutAvailability }}</strong>
+            </dd>
+        </div>
+        @if (statistics.indicators.unexpectedPresences) {
+            <div>
+                <dt>Presenze non attese</dt>
+                <dd>
+                    <strong>{{ statistics.indicators.unexpectedPresences }}</strong>
+                </dd>
+            </div>
+        }
+    </dl>
+
+    <p-table [value]="statistics.events" dataKey="eventId" [paginator]="statistics.events.length > 10" [rows]="10" [scrollable]="true">
+        <ng-template #header>
+            <tr>
+                <th scope="col">Data</th>
+                <th scope="col">Evento</th>
+                @if (statistics.eventTypesAvailable) {
+                    <th scope="col">Tipo</th>
+                }
+                <th scope="col">Atteso</th>
+                <th scope="col">Risposta</th>
+                <th scope="col">Presenza</th>
+            </tr>
+        </ng-template>
+        <ng-template #body let-event>
+            <tr>
+                <td class="whitespace-nowrap">{{ event.startDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                    <a class="text-primary" [routerLink]="['/calendar', event.eventId]" (click)="opened.emit()">{{ event.name }}</a>
+                </td>
+                @if (statistics.eventTypesAvailable) {
+                    <td>{{ typeLabel(event) }}</td>
+                }
+                <td>{{ event.expected ? 'Sì' : 'No' }}</td>
+                <td>{{ answer(event) }}</td>
+                <td><p-tag [value]="presence(event).label" [severity]="presence(event).severity" /></td>
+            </tr>
+        </ng-template>
+    </p-table>
+} @else {
+    <app-empty-state icon="pi pi-calendar" heading="Nessun evento nel periodo" message="Nel periodo scelto non ci sono eventi conclusi con una partecipazione attesa o registrata." [compact]="true" />
+}

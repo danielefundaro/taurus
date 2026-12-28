@@ -60,7 +60,7 @@ class CalendarOperationProviderTest {
         preparation = mock(EventPreparationService.class);
         convocationFeature = mock(TenantFeatureService.class);
         convocations = mock(ConvocationRepository.class);
-        provider = new CalendarOperationProvider(events, new EventAudienceResolver(users, convocationFeature), new ApplicationProperties());
+        provider = new CalendarOperationProvider(events, new EventAudienceResolver(users, convocationFeature, convocations), new ApplicationProperties());
         provider.setConvocations(convocations);
         provider.setEventPreparationService(preparation);
     }

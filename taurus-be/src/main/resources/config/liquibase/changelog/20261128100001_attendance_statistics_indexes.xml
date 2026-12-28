@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+  <changeSet id="20261128100001-1" author="taurus">
+    <comment>Answers and presences of one person, for their own statistics and for the detail of a member: the unique
+      indexes of the two tables start from the event.</comment>
+    <sql>
+      CREATE INDEX idx_calendar_event_availability_user ON calendar_event_availability (user_id, event_id) WHERE deleted = FALSE;
+      CREATE INDEX idx_calendar_event_presence_user ON calendar_event_presence (user_id, event_id) WHERE deleted = FALSE;
+    </sql>
+    <rollback>
+      DROP INDEX IF EXISTS idx_calendar_event_availability_user;
+      DROP INDEX IF EXISTS idx_calendar_event_presence_user;
+    </rollback>
+  </changeSet>
+</databaseChangeLog>

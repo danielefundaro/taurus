@@ -27,6 +27,7 @@ export class MenuComponent implements OnInit {
             this.tenantFeatureService.onboardingImportEnabled();
             this.tenantFeatureService.externalCalendarFeedEnabled();
             this.tenantFeatureService.calendarEnabled();
+            this.tenantFeatureService.attendanceStatisticsEnabled();
             this.tenantFeatureService.scorePlaybackEnabled();
             this.buildMenu();
         });
@@ -159,6 +160,13 @@ export class MenuComponent implements OnInit {
                         routerLink: ['/calendar'],
                         hasRoles: [RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD, RoleEnums.ARCHIVIST, RoleEnums.USER, RoleEnums.USER_EXTERNAL],
                         visible: this.calendarVisible()
+                    },
+                    {
+                        label: 'Statistiche presenze',
+                        icon: 'pi pi-fw pi-chart-bar',
+                        routerLink: ['/calendar/statistics'],
+                        hasRoles: [RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD],
+                        visible: this.calendarVisible() && this.tenantFeatureService.attendanceStatisticsEnabled()
                     }
                 ]
             }

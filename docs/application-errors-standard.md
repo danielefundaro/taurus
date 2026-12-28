@@ -511,6 +511,7 @@ Le chiavi sono riportate senza il prefisso `error.` che il backend aggiunge nel 
 | `tenantFeature.eventPayouts.disabled` | 403 | I compensi ai presenti sono disattivati, direttamente o perché lo sono l'Economia o il Calendario | — | «La funzionalità Compensi ai presenti non è disponibile per questo tenant» |
 | `tenantFeature.scoreWriting.disabled` | 403 | La scrittura musicale è disattivata, direttamente, perché non è installata o perché lo è l'Ascolto delle parti: bozze e versioni scritte | — | «La funzionalità Scrittura musicale non è disponibile per questo tenant» |
 | `tenantFeature.eventConvocations.disabled` | 403 | Le convocazioni agli eventi sono disattivate, direttamente o perché lo è il Calendario | — | «La funzionalità Convocazioni agli eventi non è disponibile per questo tenant» |
+| `tenantFeature.attendanceStatistics.disabled` | 403 | Le statistiche delle presenze sono disattivate, direttamente o perché lo è il Calendario | — | «La funzionalità Statistiche delle presenze non è disponibile per questo tenant» |
 | `tenantFeature.membershipFees.disabled` | 403 | Le quote associative sono disattivate, direttamente o perché lo è l'Economia | — | «La funzionalità Quote associative non è disponibile per questo tenant» |
 
 ### Utenti e tenant
@@ -881,6 +882,12 @@ Codici dell'elenco `issues` restituito dalla verifica del modello del foglio e d
 | `calendar.convocation.notInvited` | 422 | Cambio di strumento per una persona che non è convocata | — | «La persona non è convocata: ricarica la convocazione» |
 | `calendar.staffing.invalid` | 400 | Organico con uno strumento ripetuto o una quantità fuori dall'intervallo | `maximum` | «Organico non valido: ogni strumento compare una volta, con una quantità da 1 a {maximum}» |
 | `calendar.staffing.limit` | 400 | Più di 100 strumenti nell'organico | `maximum` | «L'organico può avere al massimo {maximum} strumenti» |
+| `calendar.statisticsPeriod.invalid` | 400 | Statistiche delle presenze senza una delle date, con una data non valida o con l'inizio dopo la fine | — | «Periodo non valido: indica una data di inizio e una di fine, in quest'ordine» |
+| `calendar.statisticsPeriod.limit` | 422 | Periodo delle statistiche più lungo del massimo o iniziato prima dello storico consultabile | `maximum`, `history` | «Il periodo può durare al massimo {maximum} mesi e iniziare al più {history} mesi fa» |
+| `calendar.statisticsGroup.invalid` | 400 | Raggruppamento o tipo di evento sconosciuto, o tipo di evento chiesto senza la preparazione | — | «Raggruppamento o tipo di evento non disponibile: ricarica la pagina» |
+| `calendar.statisticsSort.invalid` | 400 | Ordinamento per una colonna che le statistiche non hanno | — | «Ordinamento non disponibile: ricarica la pagina» |
+| `calendar.statisticsUser.notFound` | 404 | Dettaglio di una persona inesistente, eliminata o di un altro tenant | — | «La persona non fa più parte del tenant: ricarica le statistiche» |
+| `calendar.statisticsFormat.invalid` | 400 | Esportazione in un formato diverso da CSV e XLSX | — | «Formato di esportazione non supportato: scegli CSV o XLSX» |
 | `calendarFeed.notFound` | 404 | Feed inesistente, non dell'utente, di un tipo non ammesso per l'operazione, oppure feed esterni disattivati | — | «Feed non trovato» |
 | `calendarFeed.limit` | 409 | L'utente ha già il numero massimo di feed personali attivi, o il tenant di feed del tenant | `maximum` | «Raggiunto il numero massimo di {maximum} feed attivi» |
 | `calendarFeed.active` | 409 | Eliminazione di un feed non ancora revocato | — | «Revocare il feed prima di eliminarlo» |

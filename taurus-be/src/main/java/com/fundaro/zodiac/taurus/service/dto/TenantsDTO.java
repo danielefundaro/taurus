@@ -65,6 +65,7 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
     private Boolean scoreWritingEnabled = false;
     private Boolean membershipFeesEnabled = false;
     private Boolean eventConvocationsEnabled = false;
+    private Boolean attendanceStatisticsEnabled = false;
     private Long entityVersion;
 
     public String getCode() {
@@ -331,6 +332,14 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
         eventConvocationsEnabled = value;
     }
 
+    public Boolean getAttendanceStatisticsEnabled() {
+        return attendanceStatisticsEnabled;
+    }
+
+    public void setAttendanceStatisticsEnabled(Boolean value) {
+        attendanceStatisticsEnabled = value;
+    }
+
     public Long getEntityVersion() {
         return entityVersion;
     }
@@ -381,12 +390,13 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
             Objects.equals(scoreWritingEnabled, that.scoreWritingEnabled) &&
             Objects.equals(membershipFeesEnabled, that.membershipFeesEnabled) &&
             Objects.equals(eventConvocationsEnabled, that.eventConvocationsEnabled) &&
+            Objects.equals(attendanceStatisticsEnabled, that.attendanceStatisticsEnabled) &&
             Objects.equals(entityVersion, that.entityVersion);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), code, email, domain, maxUsers, expireDate, active, address, postalCode, city, province, country, taxCode, vatNumber, logoUrl, phone, pec, timeZone, financeEnabled, inventoryEnabled, onboardingImportEnabled, externalCalendarFeedEnabled, inventoryQrEnabled, notificationPreferencesEnabled, webPushRemindersEnabled, eventPreparationEnabled, scorePlaybackEnabled, inventoryLoanSheetEnabled, inventorySignatureEnabled, calendarEnabled, eventPayoutsEnabled, scoreWritingEnabled, membershipFeesEnabled, eventConvocationsEnabled, entityVersion);
+        return Objects.hash(super.hashCode(), code, email, domain, maxUsers, expireDate, active, address, postalCode, city, province, country, taxCode, vatNumber, logoUrl, phone, pec, timeZone, financeEnabled, inventoryEnabled, onboardingImportEnabled, externalCalendarFeedEnabled, inventoryQrEnabled, notificationPreferencesEnabled, webPushRemindersEnabled, eventPreparationEnabled, scorePlaybackEnabled, inventoryLoanSheetEnabled, inventorySignatureEnabled, calendarEnabled, eventPayoutsEnabled, scoreWritingEnabled, membershipFeesEnabled, eventConvocationsEnabled, attendanceStatisticsEnabled, entityVersion);
     }
 
     @Override
@@ -428,6 +438,7 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
             ", scoreWritingEnabled=" + scoreWritingEnabled +
             ", membershipFeesEnabled=" + membershipFeesEnabled +
             ", eventConvocationsEnabled=" + eventConvocationsEnabled +
+            ", attendanceStatisticsEnabled=" + attendanceStatisticsEnabled +
             ", entityVersion=" + entityVersion +
             '}';
     }

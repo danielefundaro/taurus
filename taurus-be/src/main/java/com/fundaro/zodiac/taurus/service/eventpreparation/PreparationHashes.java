@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
  * as plain decimal strings, instants in ISO-8601 — that names its schema. A new schema makes every older confirmation
  * obsolete, so a change of the attested data never passes as the old one.
  */
-final class PreparationHashes {
+public final class PreparationHashes {
     static final int SCHEMA = 2;
     /** The event budget has no currency of its own: it is the one the finance module books, EUR in this version. */
     static final String BUDGET_CURRENCY = "EUR";
@@ -42,6 +42,11 @@ final class PreparationHashes {
     static String presence(List<PreparationSnapshot.Presence> presences) {
         List<Object> rows = presences.stream().map(row -> (Object) object("arrival", instant(row.arrivalTime()), "note", row.note(), "user", row.userId())).toList();
         return hash(object("area", "presence", "rows", rows, "schema", SCHEMA));
+    }
+
+    /** What a confirmation of a register without presences attests: an event nobody attended. */
+    public static String emptyPresence() {
+        return presence(List.of());
     }
 
     static String material(CalendarEventMaterial material) {

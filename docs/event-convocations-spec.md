@@ -281,7 +281,7 @@ Tre casi particolari:
 
 ### Statistiche delle presenze
 
-Per gli eventi con convocazione selettiva, gli attesi sono i convocati. Le [statistiche](attendance-statistics-spec.md) aggiungono il raggruppamento per strumento di convocazione, che per questi eventi sostituisce il primo strumento del socio.
+Per gli eventi con convocazione selettiva, gli attesi sono i convocati. Dal 2026-11-28 le [statistiche](attendance-statistics-spec.md) li leggono così, e nel raggruppamento per strumento contano lo strumento della convocazione, che per questi eventi sostituisce il primo strumento del socio.
 
 ### Compensi, feed e copia della preparazione
 
@@ -476,7 +476,7 @@ Le sei fasi sono concluse. I tre passi dell'adozione non sono stati rilasciati s
 | 5 | Interfaccia delle convocazioni | FE | 3, 4 | media |
 | 6 | Organico richiesto, preparazione, dashboard e chiusura | BE, FE, documentazione | 5 | media |
 
-La fase 1 serve anche alle [statistiche delle presenze](attendance-statistics-spec.md#piano-di-sviluppo), che riusano il componente e vi aggiungono la lettura degli attesi alla data dell'evento.
+La fase 1 serve anche alle [statistiche delle presenze](attendance-statistics-spec.md#piano-di-sviluppo), che dal 2026-11-28 riusano il componente e vi aggiungono la lettura degli attesi alla data dell'evento.
 
 ### Fase 1: regola unica degli attesi
 
@@ -576,7 +576,6 @@ Un effetto esce dal perimetro delle convocazioni. Le opzioni non scelte di `p-se
 - Parti numerate (1°, 2°) e assegnazione delle parti alle persone.
 - Conferma della convocazione distinta dalla disponibilità, con scadenza.
 - Copia di criteri e organico con la copia della preparazione e nei modelli.
-- Raggruppamento delle statistiche per strumento di convocazione: arriva con le [statistiche delle presenze](attendance-statistics-spec.md), che non sono ancora sviluppate.
 - Ripartizione dei compensi limitata ai convocati, come opzione.
 
 ## Requisiti aperti

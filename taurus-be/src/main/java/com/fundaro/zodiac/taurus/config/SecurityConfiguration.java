@@ -146,6 +146,8 @@ public class SecurityConfiguration {
                     .requestMatchers(HttpMethod.GET, "/api/legal/status").authenticated()
                     .requestMatchers(HttpMethod.POST, "/api/legal/acceptances").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/users/me", "/api/users/me/calendar-events").authenticated()
+                    // Own attendance statistics, on the events the calendar of the caller shows (docs/attendance-statistics-spec.md).
+                    .requestMatchers(HttpMethod.GET, "/api/users/me/attendance-statistics").authenticated()
                     // Own membership fees: every member, not the external users (docs/membership-fees-spec.md).
                     .requestMatchers(HttpMethod.GET, "/api/users/me/membership-fees")
                     .hasAnyAuthority(
@@ -311,6 +313,12 @@ public class SecurityConfiguration {
 
                     .requestMatchers("/api/calendar-event-series/**")
                     .hasAnyAuthority(RoleGroups.tenantManagers())
+
+                    // The attendance statistics of every member: who keeps the register of the presences, not the
+                    // treasurer nor the archivist.
+                    .requestMatchers(HttpMethod.GET, "/api/calendar-statistics/**")
+                    .hasAnyAuthority(RoleGroups.tenantManagers())
+                    .requestMatchers("/api/calendar-statistics/**").denyAll()
 
                     .requestMatchers(HttpMethod.GET, "/api/user/calendar-events/**")
                     .hasAuthority(AuthoritiesConstants.USER)

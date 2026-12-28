@@ -9,13 +9,14 @@ import { ConfirmService, GuidedTourService, KeycloakService, NotificationPrefere
 import { CalendarEventsTableComponent } from '../../components/calendar-events-table/calendar-events-table.component';
 import { CalendarFeedPanelComponent } from '../../components/calendar-feed-panel/calendar-feed-panel.component';
 import { SignatureMethodSettingsComponent } from '../../components/signature-method-settings/signature-method-settings.component';
+import { OwnAttendanceStatisticsComponent } from '../../components/own-attendance-statistics/own-attendance-statistics.component';
 import { OwnMembershipFeesComponent } from '../../components/own-membership-fees/own-membership-fees.component';
 import { NotificationCategoryPreference, NotificationPreferences, NotificationPushMode, NotificationSource } from '../../module';
 
 @Component({
     selector: 'app-profile',
     standalone: true,
-    imports: [ImportsModule, ToggleSwitchModule, CalendarEventsTableComponent, CalendarFeedPanelComponent, SignatureMethodSettingsComponent, OwnMembershipFeesComponent],
+    imports: [ImportsModule, ToggleSwitchModule, CalendarEventsTableComponent, CalendarFeedPanelComponent, SignatureMethodSettingsComponent, OwnAttendanceStatisticsComponent, OwnMembershipFeesComponent],
     templateUrl: './profile.component.html',
     styleUrl: './profile.component.scss',
     providers: [UsersService],
@@ -69,6 +70,7 @@ export class ProfileComponent extends DetailPageBase implements OnInit {
     protected readonly notificationPreferencesEnabled;
     protected readonly webPushRemindersEnabled;
     protected readonly calendarEnabled;
+    protected readonly attendanceStatisticsEnabled;
     /** Le impostazioni della firma elettronica compaiono solo se il tenant ha la funzionalità. */
     protected readonly inventorySignatureEnabled;
 
@@ -85,6 +87,7 @@ export class ProfileComponent extends DetailPageBase implements OnInit {
         this.notificationPreferencesEnabled = tenantFeatureService.notificationPreferencesEnabled;
         this.webPushRemindersEnabled = tenantFeatureService.webPushRemindersEnabled;
         this.calendarEnabled = tenantFeatureService.calendarEnabled;
+        this.attendanceStatisticsEnabled = tenantFeatureService.attendanceStatisticsEnabled;
         this.inventorySignatureEnabled = tenantFeatureService.inventorySignatureEnabled;
     }
 

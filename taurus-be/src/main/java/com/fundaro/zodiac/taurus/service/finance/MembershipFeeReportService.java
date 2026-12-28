@@ -187,11 +187,8 @@ public class MembershipFeeReportService {
         return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
     }
 
-    /** A quoted CSV cell: formulas neutralized, quotes doubled, line breaks turned into spaces. */
-    static String csvValue(String value) {
-        if (value == null) return "";
-        String safe = SpreadsheetCells.neutralize(value);
-        return '"' + safe.replace("\"", "\"\"").replace("\r", " ").replace("\n", " ") + '"';
+    private static String csvValue(String value) {
+        return SpreadsheetCells.csv(value);
     }
 
     private static String slug(String value) {

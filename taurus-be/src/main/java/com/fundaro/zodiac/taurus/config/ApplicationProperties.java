@@ -80,6 +80,9 @@ public class ApplicationProperties {
 
     private GuidedTourProperties guidedTour = new GuidedTourProperties();
 
+    @Valid
+    private AttendanceStatisticsProperties attendanceStatistics = new AttendanceStatisticsProperties();
+
     public String getBasePath() {
         return basePath;
     }
@@ -158,6 +161,14 @@ public class ApplicationProperties {
 
     public void setNotificationPushDelivery(NotificationPushDeliveryProperties value) {
         notificationPushDelivery = value;
+    }
+
+    public AttendanceStatisticsProperties getAttendanceStatistics() {
+        return attendanceStatistics;
+    }
+
+    public void setAttendanceStatistics(AttendanceStatisticsProperties attendanceStatistics) {
+        this.attendanceStatistics = attendanceStatistics;
     }
 
     public DashboardProperties getDashboard() {
@@ -1034,6 +1045,40 @@ public class ApplicationProperties {
         @AssertTrue(message = "max-user-rows must not exceed max-total-rows")
         public boolean isUserRowsValid() {
             return maxUserRows <= maxTotalRows;
+        }
+    }
+
+    /** How much of the past the attendance statistics may read: the less, the less they tell about a person. */
+    public static class AttendanceStatisticsProperties {
+        /** Longest period of one request, in months. */
+        @Min(1)
+        @Max(36)
+        private int maxPeriodMonths = 12;
+
+        /** How far in the past a period may start, in months. */
+        @Min(1)
+        @Max(120)
+        private int maxHistoryMonths = 36;
+
+        public int getMaxPeriodMonths() {
+            return maxPeriodMonths;
+        }
+
+        public void setMaxPeriodMonths(int maxPeriodMonths) {
+            this.maxPeriodMonths = maxPeriodMonths;
+        }
+
+        public int getMaxHistoryMonths() {
+            return maxHistoryMonths;
+        }
+
+        public void setMaxHistoryMonths(int maxHistoryMonths) {
+            this.maxHistoryMonths = maxHistoryMonths;
+        }
+
+        @AssertTrue(message = "max-period-months must not exceed max-history-months")
+        public boolean isPeriodValid() {
+            return maxPeriodMonths <= maxHistoryMonths;
         }
     }
 

@@ -1,0 +1,81 @@
+:host {
+    display: block;
+}
+
+.statistics-purpose p {
+    margin: 0;
+
+    + p {
+        font-size: 0.875rem;
+        margin-top: 0.5rem;
+    }
+}
+
+.statistics-filters,
+.statistics-filters__selects,
+.statistics-coverage {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+}
+
+.statistics-filters__selects p-select {
+    min-width: 13rem;
+}
+
+.statistics-coverage {
+    justify-content: space-between;
+
+    p {
+        font-weight: 500;
+        margin: 0;
+    }
+}
+
+.statistics-uncovered {
+    columns: 20rem;
+    list-style: none;
+    margin: 0.75rem 0 0;
+    max-height: 18rem;
+    overflow-y: auto;
+    padding: 0;
+
+    li {
+        break-inside: avoid;
+        padding: 0.25rem 0;
+    }
+
+    span {
+        display: block;
+        font-size: 0.875rem;
+    }
+}
+
+.statistics-totals {
+    display: grid;
+    gap: 1rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    margin: 1.25rem 0 0;
+
+    dt {
+        color: var(--p-text-muted-color);
+        font-size: 0.875rem;
+    }
+
+    dd {
+        font-size: 1.35rem;
+        font-weight: 600;
+        margin: 0.2rem 0 0;
+    }
+
+    span {
+        font-size: 0.875rem;
+        font-weight: 400;
+    }
+}
+
+.statistics-hint {
+    font-size: 0.875rem;
+    margin: 0 0 0.75rem;
+}

@@ -49,7 +49,8 @@ public class TenantFeatureService {
             enabled(tenant, TenantFeature.EVENT_PAYOUTS),
             enabled(tenant, TenantFeature.SCORE_WRITING),
             enabled(tenant, TenantFeature.MEMBERSHIP_FEES),
-            enabled(tenant, TenantFeature.EVENT_CONVOCATIONS)
+            enabled(tenant, TenantFeature.EVENT_CONVOCATIONS),
+            enabled(tenant, TenantFeature.ATTENDANCE_STATISTICS)
         );
     }
 
@@ -126,12 +127,14 @@ public class TenantFeatureService {
                 && enabled(tenant, TenantFeature.FINANCE);
             case EVENT_CONVOCATIONS -> Boolean.TRUE.equals(tenant.getEventConvocationsEnabled())
                 && enabled(tenant, TenantFeature.CALENDAR);
+            case ATTENDANCE_STATISTICS -> Boolean.TRUE.equals(tenant.getAttendanceStatisticsEnabled())
+                && enabled(tenant, TenantFeature.CALENDAR);
         };
     }
 
     private boolean applicationAvailable(TenantFeature feature) {
         return switch (feature) {
-            case FINANCE, INVENTORY, INVENTORY_LOAN_SHEET, CALENDAR, EVENT_PAYOUTS, MEMBERSHIP_FEES, EVENT_CONVOCATIONS -> true;
+            case FINANCE, INVENTORY, INVENTORY_LOAN_SHEET, CALENDAR, EVENT_PAYOUTS, MEMBERSHIP_FEES, EVENT_CONVOCATIONS, ATTENDANCE_STATISTICS -> true;
             // The tenant administrator turns the signature on only when mail, codes and seal are configured.
             case INVENTORY_SIGNATURE -> true;
             case ONBOARDING_IMPORT -> properties.getOnboarding().isEnabled();

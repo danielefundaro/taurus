@@ -47,6 +47,16 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                 introducedIn: 2
             },
             {
+                id: 'page.profile.attendance',
+                roles: ALL,
+                requires: [TenantFeature.ATTENDANCE_STATISTICS],
+                anchors: ['profile.attendance'],
+                icon: 'pi pi-chart-bar',
+                title: 'La mia partecipazione',
+                body: 'Le tue risposte e le tue presenze nel periodo che scegli, evento per evento.',
+                introducedIn: 10
+            },
+            {
                 id: 'page.profile.calendarFeed',
                 roles: [USER, USER_EXTERNAL],
                 requires: [TenantFeature.EXTERNAL_CALENDAR_FEED],
@@ -212,6 +222,48 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                     [USER_EXTERNAL]: 'Trovi gli eventi pubblici: aprine uno per vederne i dettagli e dire se ci sarai.'
                 },
                 introducedIn: 2
+            }
+        ]
+    },
+    {
+        pages: ['/calendar/statistics'],
+        requires: [TenantFeature.ATTENDANCE_STATISTICS],
+        steps: [
+            {
+                id: 'page.attendanceStatistics.period',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.period'],
+                icon: 'pi pi-calendar',
+                title: 'Periodo e filtri',
+                body: 'Scegli un periodo di al massimo 12 mesi e, se serve, uno strumento o un tipo di evento.',
+                introducedIn: 10
+            },
+            {
+                id: 'page.attendanceStatistics.coverage',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.coverage'],
+                icon: 'pi pi-check-circle',
+                title: 'Copertura',
+                body: 'Gli eventi senza presenze registrate restano fuori dai tassi di presenza: apri l’elenco e completa i registri che mancano.',
+                introducedIn: 10
+            },
+            {
+                id: 'page.attendanceStatistics.groups',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.groups'],
+                icon: 'pi pi-chart-bar',
+                title: 'Soci, strumenti e tipi di evento',
+                body: 'Ordina le colonne e scegli il nome di un socio per vedere i suoi eventi. Accanto a ogni percentuale trovi i conteggi.',
+                introducedIn: 10
+            },
+            {
+                id: 'page.attendanceStatistics.export',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.export'],
+                icon: 'pi pi-download',
+                title: 'Esporta',
+                body: 'Scarica la scheda aperta in CSV o XLSX. Il file contiene dati personali: gli amministratori ricevono una notifica.',
+                introducedIn: 10
             }
         ]
     },

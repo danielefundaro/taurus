@@ -1,0 +1,12 @@
+@if (bars().length) {
+    <h3>Tasso di presenza</h3>
+    <p class="text-muted-color">
+        Gli stessi valori della tabella.
+        @if (missing()) {
+            {{ missing() === 1 ? 'Manca 1 riga senza eventi con registro.' : 'Mancano ' + missing() + ' righe senza eventi con registro.' }}
+        }
+    </p>
+    <div class="attendance-chart" [style.height]="height()">
+        <p-chart type="bar" [data]="data()" [options]="options()" height="100%" ariaLabel="Grafico a barre del tasso di presenza: gli stessi valori sono nella tabella" />
+    </div>
+}

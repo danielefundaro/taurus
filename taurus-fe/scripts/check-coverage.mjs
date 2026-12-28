@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 /** Baseline misurata sul ramo principale, in punti percentuali. */
 const minimum = {
     statements: 77,
-    branches: 67,
+    branches: 68,
     lines: 79
 };
 
