@@ -1,6 +1,7 @@
 package com.fundaro.zodiac.taurus.service.dto.eventpreparation;
 
 import com.fundaro.zodiac.taurus.domain.eventpreparation.PreparationProfile;
+import com.fundaro.zodiac.taurus.service.dto.convocation.ConvocationDtos.Staffing;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -123,9 +124,14 @@ public final class EventPreparationDtos {
                                 String noMovementsReason) {
     }
 
+    /** {@code staffing} is the required staffing against answers and presences, for the managers only. */
     public record View(Configuration configuration, Evaluation evaluation, List<ProgramEntry> program,
                        Long programVersion, Availability availability, List<Material> materials,
-                       Long materialsVersion, Confirmations confirmations) {
+                       Long materialsVersion, Confirmations confirmations, List<Staffing> staffing) {
+        public View(Configuration configuration, Evaluation evaluation, List<ProgramEntry> program, Long programVersion,
+                    Availability availability, List<Material> materials, Long materialsVersion, Confirmations confirmations) {
+            this(configuration, evaluation, program, programVersion, availability, materials, materialsVersion, confirmations, List.of());
+        }
     }
 
     public record ProgramRequest(@NotNull @Size(max = MAX_ROWS) List<@Valid ProgramEntryRequest> entries,

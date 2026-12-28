@@ -100,6 +100,15 @@ public class Tenants extends CommonFieldsOpenSearch {
     @Column(name = "score_writing_enabled", nullable = false)
     private Boolean scoreWritingEnabled = false;
 
+    @Column(name = "membership_fees_enabled", nullable = false)
+    private Boolean membershipFeesEnabled = false;
+
+    @Column(name = "event_convocations_enabled", nullable = false)
+    private Boolean eventConvocationsEnabled = false;
+
+    @Column(name = "attendance_statistics_enabled", nullable = false)
+    private Boolean attendanceStatisticsEnabled = false;
+
     public String getCode() {
         return code;
     }
@@ -348,6 +357,30 @@ public class Tenants extends CommonFieldsOpenSearch {
         scoreWritingEnabled = value;
     }
 
+    public Boolean getMembershipFeesEnabled() {
+        return membershipFeesEnabled;
+    }
+
+    public void setMembershipFeesEnabled(Boolean value) {
+        membershipFeesEnabled = value;
+    }
+
+    public Boolean getEventConvocationsEnabled() {
+        return eventConvocationsEnabled;
+    }
+
+    public void setEventConvocationsEnabled(Boolean value) {
+        eventConvocationsEnabled = value;
+    }
+
+    public Boolean getAttendanceStatisticsEnabled() {
+        return attendanceStatisticsEnabled;
+    }
+
+    public void setAttendanceStatisticsEnabled(Boolean value) {
+        attendanceStatisticsEnabled = value;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -387,12 +420,15 @@ public class Tenants extends CommonFieldsOpenSearch {
             Objects.equals(inventorySignatureEnabled, tenants.inventorySignatureEnabled) &&
             Objects.equals(calendarEnabled, tenants.calendarEnabled) &&
             Objects.equals(eventPayoutsEnabled, tenants.eventPayoutsEnabled) &&
-            Objects.equals(scoreWritingEnabled, tenants.scoreWritingEnabled);
+            Objects.equals(scoreWritingEnabled, tenants.scoreWritingEnabled) &&
+            Objects.equals(membershipFeesEnabled, tenants.membershipFeesEnabled) &&
+            Objects.equals(eventConvocationsEnabled, tenants.eventConvocationsEnabled) &&
+            Objects.equals(attendanceStatisticsEnabled, tenants.attendanceStatisticsEnabled);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), code, email, domain, maxUsers, expireDate, active, address, postalCode, city, province, country, taxCode, vatNumber, logoUrl, phone, pec, timeZone, financeEnabled, inventoryEnabled, onboardingImportEnabled, externalCalendarFeedEnabled, inventoryQrEnabled, notificationPreferencesEnabled, webPushRemindersEnabled, eventPreparationEnabled, scorePlaybackEnabled, inventoryLoanSheetEnabled, inventorySignatureEnabled, calendarEnabled, eventPayoutsEnabled, scoreWritingEnabled);
+        return Objects.hash(super.hashCode(), code, email, domain, maxUsers, expireDate, active, address, postalCode, city, province, country, taxCode, vatNumber, logoUrl, phone, pec, timeZone, financeEnabled, inventoryEnabled, onboardingImportEnabled, externalCalendarFeedEnabled, inventoryQrEnabled, notificationPreferencesEnabled, webPushRemindersEnabled, eventPreparationEnabled, scorePlaybackEnabled, inventoryLoanSheetEnabled, inventorySignatureEnabled, calendarEnabled, eventPayoutsEnabled, scoreWritingEnabled, membershipFeesEnabled, eventConvocationsEnabled, attendanceStatisticsEnabled);
     }
 
     @Override
@@ -436,6 +472,9 @@ public class Tenants extends CommonFieldsOpenSearch {
             ", calendarEnabled=" + getCalendarEnabled() +
             ", eventPayoutsEnabled=" + getEventPayoutsEnabled() +
             ", scoreWritingEnabled=" + getScoreWritingEnabled() +
+            ", membershipFeesEnabled=" + getMembershipFeesEnabled() +
+            ", eventConvocationsEnabled=" + getEventConvocationsEnabled() +
+            ", attendanceStatisticsEnabled=" + getAttendanceStatisticsEnabled() +
             ", description='" + getDescription() + "'" +
             '}';
     }

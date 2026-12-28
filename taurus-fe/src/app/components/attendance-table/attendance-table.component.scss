@@ -1,0 +1,36 @@
+:host {
+    display: block;
+    font-variant-numeric: tabular-nums;
+}
+
+td small {
+    display: block;
+}
+
+// L'intestazione di riga ha lo stesso aspetto delle celle, che PrimeNG dà solo ai `td`.
+.attendance-name {
+    border-bottom: 1px solid var(--p-datatable-body-cell-border-color);
+    font-weight: 500;
+    padding: var(--p-datatable-body-cell-padding);
+    text-align: left;
+}
+
+.attendance-member {
+    background: none;
+    border: 0;
+    color: var(--p-primary-color);
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+    text-align: left;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        border-radius: 2px;
+        outline: 2px solid var(--p-primary-color);
+        outline-offset: 2px;
+    }
+}

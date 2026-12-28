@@ -18,6 +18,7 @@ import com.fundaro.zodiac.taurus.service.CalendarEventSeriesService;
 import com.fundaro.zodiac.taurus.service.RecurringEventGenerator;
 import com.fundaro.zodiac.taurus.service.TenantTimeZoneService;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
+import com.fundaro.zodiac.taurus.service.convocation.ConvocationService;
 import com.fundaro.zodiac.taurus.service.dto.CalendarEventSeriesDTO;
 import com.fundaro.zodiac.taurus.service.dto.CalendarEventSeriesPreviewDTO;
 import com.fundaro.zodiac.taurus.service.dto.CalendarEventSeriesRequest;
@@ -67,6 +68,7 @@ public class CalendarEventSeriesServiceImpl implements CalendarEventSeriesServic
 
     private CalendarFeedEventLifecycle calendarFeedLifecycle;
     private CalendarSeriesMetrics metrics;
+    private ConvocationService convocations;
 
     private final CalendarEventSeriesRepository seriesRepository;
     private final CalendarEventsRepository eventRepository;
@@ -105,6 +107,11 @@ public class CalendarEventSeriesServiceImpl implements CalendarEventSeriesServic
     @Autowired
     void setMetrics(CalendarSeriesMetrics value) {
         this.metrics = value;
+    }
+
+    @Autowired
+    void setConvocations(ConvocationService value) {
+        this.convocations = value;
     }
 
     @Override
@@ -156,6 +163,8 @@ public class CalendarEventSeriesServiceImpl implements CalendarEventSeriesServic
         }
         eventRepository.saveAll(events);
         eventRepository.flush();
+        if (convocations != null && request.getTemplate().getConvocation() != null)
+            convocations.initializeSeries(series, events, request.getTemplate().getConvocation(), token);
 
         CalendarEventSeriesDTO result = toDto(series);
         result.setCreatedCount(events.size());
@@ -286,6 +295,8 @@ public class CalendarEventSeriesServiceImpl implements CalendarEventSeriesServic
         if (calendarFeedLifecycle != null)
             changed.forEach(event -> calendarFeedLifecycle.apply(event, feedSnapshots.get(event)));
         saveOccurrences(changed);
+        // After the reminders: whoever leaves the invitees of an occurrence loses the one just planned again.
+        if (convocations != null) convocations.applySeries(series, changed, token);
 
         CalendarEventSeriesDTO result = toDto(series);
         result.setCreatedCount(created);
@@ -382,6 +393,7 @@ public class CalendarEventSeriesServiceImpl implements CalendarEventSeriesServic
         eventRepository.save(event);
         eventRepository.flush();
         rescheduleReminders(event, token);
+        if (convocations != null) convocations.applySeries(series, List.of(event), token);
         return toDto(series);
     }
 

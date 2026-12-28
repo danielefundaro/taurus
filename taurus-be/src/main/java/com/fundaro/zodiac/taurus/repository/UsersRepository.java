@@ -56,4 +56,21 @@ public interface UsersRepository extends CatalogRepository<Users> {
           and role in :roles
         """)
     List<UserRoleProjection> findActiveUserRoles(@Param("roles") Collection<RoleEnum> roles);
+
+    /**
+     * The active members with at least one role other than the given one. The membership fees pass the external role:
+     * an external user is one whose only role is that one (docs/membership-fees-spec.md).
+     */
+    @Query("""
+        select distinct u.id from Users u
+        join u.roles role
+        where u.deleted = false
+          and u.active = true
+          and role <> :excluded
+        """)
+    List<Long> findActiveIdsWithRoleOtherThan(@Param("excluded") RoleEnum excluded);
+
+    /** The users not deleted, active or not, with their roles read in the same query. */
+    @Query("select distinct u from Users u left join fetch u.roles where u.deleted = false")
+    List<Users> findAllNotDeletedWithRoles();
 }

@@ -246,6 +246,9 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'tenantFeature.calendar.disabled': 'La funzionalità Calendario non è disponibile per questo tenant',
     'tenantFeature.eventPayouts.disabled': 'La funzionalità Compensi ai presenti non è disponibile per questo tenant',
     'tenantFeature.scoreWriting.disabled': 'La funzionalità Scrittura musicale non è disponibile per questo tenant',
+    'tenantFeature.membershipFees.disabled': 'La funzionalità Quote associative non è disponibile per questo tenant',
+    'tenantFeature.eventConvocations.disabled': 'La funzionalità Convocazioni agli eventi non è disponibile per questo tenant',
+    'tenantFeature.attendanceStatistics.disabled': 'La funzionalità Statistiche delle presenze non è disponibile per questo tenant',
 
     // Users and tenants
     'user.limit.exceeded': 'Raggiunto il numero massimo di utenti del tenant ({maximum})',
@@ -492,6 +495,7 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'finance.movement.versionConflict': 'Il movimento è stato modificato da un altro utente: ricaricalo prima di salvare',
     'finance.movement.payoutSettlement':
         'Il movimento liquida compensi ai presenti: per cambiarne importo o direzione eliminalo e genera una nuova liquidazione',
+    'finance.movement.feePayment': 'Il movimento paga quote associative: per cambiarne importo o direzione scollegalo, correggilo e collegalo di nuovo',
     'finance.event.notFound': 'Evento non trovato',
     'finance.year.notFound': 'Esercizio non trovato',
     'finance.transfer.sameAccount': 'Il conto di origine e quello di destinazione devono essere diversi',
@@ -505,6 +509,27 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'finance.report.invalidPeriod': 'La data iniziale deve precedere la data finale',
     'finance.report.unsupportedFormat': 'Formato di esportazione non supportato',
     'finance.report.generationFailed': 'Impossibile generare il rendiconto: riprovare',
+
+    // Membership fees
+    'finance.feePlan.invalid': 'Nome, esercizio, scadenza e categoria del piano sono obbligatori',
+    'finance.feePlan.notFound': 'Piano delle quote non trovato',
+    'finance.feePlan.yearExists': 'Esiste già un piano delle quote per questo esercizio',
+    'finance.feePlan.locked': 'Il piano ha posizioni con pagamenti: scollegali prima di eliminarlo',
+    'finance.feePlan.versionConflict': 'Il piano è stato modificato da un altro utente: ricaricalo prima di salvare',
+    'finance.feePlan.categoryDirection': 'La categoria delle quote deve ammettere le entrate',
+    'finance.feeRate.required': 'Il piano deve avere almeno una tariffa e una tariffa predefinita',
+    'finance.feeRate.invalid': 'Tariffa non valida',
+    'finance.feeRate.nameExists': 'Esiste già una tariffa con questo nome',
+    'finance.feeRate.inUse': 'La tariffa è usata da alcune posizioni: puoi rinominarla, ma non eliminarla',
+    'finance.feePosition.notFound': 'Posizione non trovata',
+    'finance.feePosition.userNotFound': 'Utente non trovato',
+    'finance.feePosition.exists': 'Il socio ha già una posizione nel piano',
+    'finance.feePosition.locked': 'La posizione ha pagamenti: scollegali prima di eliminarla',
+    'finance.feePosition.versionConflict': 'La posizione è stata modificata da un altro utente: ricaricala prima di salvare',
+    'finance.feePayment.invalid': 'Pagamento non valido: controlla conto, data, posizioni e importi',
+    'finance.feePayment.exists': 'Il movimento è già collegato a quote o liquida compensi ai presenti',
+    'finance.feePayment.amountMismatch': "La somma degli importi deve essere uguale all'importo del movimento",
+    'finance.feePayment.directionInvalid': 'Si collegano soltanto entrate ordinarie',
 
     // Shares of the participants
     'payout.setting.notFound': 'Versione dei parametri non trovata',
@@ -557,6 +582,23 @@ export const API_ERROR_MESSAGES: Readonly<Record<string, ApiErrorMessage>> = {
     'calendar.series.reminder.invalid': "Il promemoria deve essere compreso tra 0 e {maximum} minuti prima dell'evento",
     'calendar.reminder.invalid': "Il promemoria deve essere compreso tra 0 e {maximum} minuti prima dell'evento",
     'calendar.reminder.availabilityMissing': 'Confermare la propria disponibilità prima di impostare un promemoria',
+    'calendar.convocation.invalid': 'Criteri di convocazione non validi: scegli almeno uno strumento o una persona, senza ripetizioni',
+    'calendar.convocation.limit': 'I criteri di convocazione possono essere al massimo {maximum}',
+    'calendar.convocation.referenceNotFound': 'Uno strumento o una persona della convocazione non esiste più: ricarica la pagina',
+    'calendar.convocation.versionConflict': 'La convocazione è stata modificata da un altro utente: ricaricala prima di salvare',
+    'calendar.convocation.audienceInvalid': (args) =>
+        Number(args['count'] ?? 1) === 1
+            ? 'Una persona indicata per nome non vedrebbe l’evento in questo stato: toglila dai criteri o rendi pubblico l’evento'
+            : `${args['count']} persone indicate per nome non vedrebbero l’evento in questo stato: toglile dai criteri o rendi pubblico l’evento`,
+    'calendar.convocation.notInvited': 'La persona non è convocata: ricarica la convocazione',
+    'calendar.staffing.invalid': 'Organico non valido: ogni strumento compare una volta, con una quantità da 1 a {maximum}',
+    'calendar.staffing.limit': 'L’organico può avere al massimo {maximum} strumenti',
+    'calendar.statisticsPeriod.invalid': 'Periodo non valido: indica una data di inizio e una di fine, in quest’ordine',
+    'calendar.statisticsPeriod.limit': 'Il periodo può durare al massimo {maximum} mesi e iniziare al più {history} mesi fa',
+    'calendar.statisticsGroup.invalid': 'Raggruppamento o tipo di evento non disponibile: ricarica la pagina',
+    'calendar.statisticsSort.invalid': 'Ordinamento non disponibile: ricarica la pagina',
+    'calendar.statisticsUser.notFound': 'La persona non fa più parte del tenant: ricarica le statistiche',
+    'calendar.statisticsFormat.invalid': 'Formato di esportazione non supportato: scegli CSV o XLSX',
     'calendarFeed.notFound': 'Feed non trovato',
     'calendarFeed.limit': 'Raggiunto il numero massimo di {maximum} feed attivi',
     'calendarFeed.active': 'Revocare il feed prima di eliminarlo',

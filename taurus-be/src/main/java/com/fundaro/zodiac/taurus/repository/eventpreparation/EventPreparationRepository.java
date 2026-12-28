@@ -52,15 +52,19 @@ public interface EventPreparationRepository extends JpaRepository<CalendarEventP
         """)
     List<Object[]> findResponses(@Param("eventIds") Collection<Long> eventIds);
 
-    /** Keycloak id, participant role and, when present, instrument id and name of the active participants. */
+    /**
+     * Keycloak id, participant role and, when present, instrument id and name of the active participants, with their
+     * identifier. The instruments follow the order of the profile.
+     */
     @Query("""
-        select participant.keycloakId, role, instrument.id, instrument.name from Users participant
+        select participant.keycloakId, role, instrument.id, instrument.name, participant.id from Users participant
         join participant.roles role
         left join participant.instruments instrument on instrument.deleted = false
         where participant.deleted = false
           and participant.active = true
           and participant.keycloakId is not null
           and role in :roles
+        order by participant.id, index(instrument)
         """)
     List<Object[]> findParticipants(@Param("roles") Collection<RoleEnum> roles);
 

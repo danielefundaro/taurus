@@ -47,6 +47,16 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                 introducedIn: 2
             },
             {
+                id: 'page.profile.attendance',
+                roles: ALL,
+                requires: [TenantFeature.ATTENDANCE_STATISTICS],
+                anchors: ['profile.attendance'],
+                icon: 'pi pi-chart-bar',
+                title: 'La mia partecipazione',
+                body: 'Le tue risposte e le tue presenze nel periodo che scegli, evento per evento.',
+                introducedIn: 10
+            },
+            {
                 id: 'page.profile.calendarFeed',
                 roles: [USER, USER_EXTERNAL],
                 requires: [TenantFeature.EXTERNAL_CALENDAR_FEED],
@@ -195,6 +205,7 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                 icon: 'pi pi-th-large',
                 title: 'Mese o elenco',
                 body: "Passa dal mese all'elenco; nel mese usa le frecce e «Oggi» per spostarti.",
+                points: [{ text: 'Filtra gli eventi con «Solo le mie convocazioni»', requires: [TenantFeature.EVENT_CONVOCATIONS] }],
                 introducedIn: 2
             },
             {
@@ -215,6 +226,48 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
         ]
     },
     {
+        pages: ['/calendar/statistics'],
+        requires: [TenantFeature.ATTENDANCE_STATISTICS],
+        steps: [
+            {
+                id: 'page.attendanceStatistics.period',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.period'],
+                icon: 'pi pi-calendar',
+                title: 'Periodo e filtri',
+                body: 'Scegli un periodo di al massimo 12 mesi e, se serve, uno strumento o un tipo di evento.',
+                introducedIn: 10
+            },
+            {
+                id: 'page.attendanceStatistics.coverage',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.coverage'],
+                icon: 'pi pi-check-circle',
+                title: 'Copertura',
+                body: 'Gli eventi senza presenze registrate restano fuori dai tassi di presenza: apri l’elenco e completa i registri che mancano.',
+                introducedIn: 10
+            },
+            {
+                id: 'page.attendanceStatistics.groups',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.groups'],
+                icon: 'pi pi-chart-bar',
+                title: 'Soci, strumenti e tipi di evento',
+                body: 'Ordina le colonne e scegli il nome di un socio per vedere i suoi eventi. Accanto a ogni percentuale trovi i conteggi.',
+                introducedIn: 10
+            },
+            {
+                id: 'page.attendanceStatistics.export',
+                roles: MANAGERS,
+                anchors: ['attendanceStatistics.export'],
+                icon: 'pi pi-download',
+                title: 'Esporta',
+                body: 'Scarica la scheda aperta in CSV o XLSX. Il file contiene dati personali: gli amministratori ricevono una notifica.',
+                introducedIn: 10
+            }
+        ]
+    },
+    {
         pages: ['/calendar/:id'],
         requires: [TenantFeature.CALENDAR],
         steps: [
@@ -230,6 +283,16 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                     { text: 'Imposta il promemoria per chi partecipa', roles: MANAGERS, requires: [TenantFeature.WEB_PUSH_REMINDERS] }
                 ],
                 introducedIn: 2
+            },
+            {
+                id: 'page.event.convocation',
+                roles: MANAGERS,
+                requires: [TenantFeature.EVENT_CONVOCATIONS],
+                anchors: ['event.convocation'],
+                icon: 'pi pi-megaphone',
+                title: 'Convocazione e organico',
+                body: "Convoca strumenti o persone invece di tutta l'associazione; con «Organico richiesto» vedi quali parti mancano.",
+                introducedIn: 9
             },
             {
                 id: 'page.event.myAvailability',
@@ -846,6 +909,17 @@ export const GUIDED_TOUR_PAGES: readonly GuidedTourPageDefinition[] = [
                 body: 'Nella scheda Compensi ripartisci il compenso di un evento fra i presenti, con fattori o pagamenti fissi, e liquidi a ogni socio le quote dovute.',
                 points: [{ text: 'Prima fissa percentuale di cassa e passo in Parametri' }],
                 introducedIn: 4
+            },
+            {
+                id: 'page.finance.fees',
+                roles: [...MANAGERS, TREASURER],
+                requires: [TenantFeature.MEMBERSHIP_FEES],
+                anchors: ['finance.tabFees'],
+                icon: 'pi pi-id-card',
+                title: 'Quote',
+                body: 'Nella scheda Quote crei il piano dell’esercizio con tariffe e scadenza, generi le posizioni dei soci e registri o colleghi i pagamenti.',
+                points: [{ text: 'Un pagamento può coprire più posizioni, come una famiglia' }],
+                introducedIn: 8
             }
         ]
     },

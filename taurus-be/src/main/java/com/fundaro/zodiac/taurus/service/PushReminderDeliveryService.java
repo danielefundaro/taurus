@@ -9,6 +9,7 @@ import com.fundaro.zodiac.taurus.domain.notification.NotificationSource;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationStatus;
 import com.fundaro.zodiac.taurus.multitenancy.TenantContext;
 import com.fundaro.zodiac.taurus.repository.PushReminderRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
 import com.fundaro.zodiac.taurus.service.notification.NotificationPreferenceDecision;
 import com.fundaro.zodiac.taurus.service.notification.NotificationPreferenceMetrics;
 import com.fundaro.zodiac.taurus.service.notification.NotificationPreferenceMetrics.QuietOutcome;
@@ -47,6 +48,7 @@ public class PushReminderDeliveryService {
     private NotificationPreferenceResolver preferenceResolver;
     private NotificationPreferenceMetrics metrics;
     private TenantFeatureService tenantFeatureService;
+    private ConvocationRepository convocations;
 
     public PushReminderDeliveryService(
         PushReminderRepository reminderRepository,
@@ -73,6 +75,11 @@ public class PushReminderDeliveryService {
         tenantFeatureService = value;
     }
 
+    @Autowired
+    void setConvocations(ConvocationRepository value) {
+        convocations = value;
+    }
+
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
     public List<Long> findReadyIds() {
         return reminderRepository.findReadyIds(
@@ -96,6 +103,13 @@ public class PushReminderDeliveryService {
         // Un promemoria in ritardo per un fermo del backend non parte più a evento iniziato.
         if (eventStarted(reminder, now)) {
             skipped(reminder, "EVENT_STARTED");
+            return;
+        }
+        // Chi è stato tolto dai convocati conserva la risposta, e una modifica dell'evento ripianifica il promemoria di
+        // ogni disponibile: qui si ferma quello di chi non è più atteso.
+        if (convocations != null && tenantFeatureService != null && tenantFeatureService.isEnabled(TenantFeature.EVENT_CONVOCATIONS)
+            && convocations.uninvited(reminder.getEventId(), reminder.getUserId())) {
+            skipped(reminder, "NOT_INVITED");
             return;
         }
         if (preferenceResolver == null) {

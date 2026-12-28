@@ -74,6 +74,17 @@ describe('appRoutes calendar', () => {
         expect(detail?.data?.['role']).toContain(RoleEnums.TREASURER);
         expect(list?.data?.['role']).not.toContain(RoleEnums.TREASURER);
     });
+
+    it('keeps the statistics to the managers, before the detail that would match their address', () => {
+        const paths = calendarRoutes.map((route) => route.path);
+        const statistics = calendarRoutes.find((route) => route.path === 'statistics');
+
+        expect(paths.indexOf('statistics')).toBeLessThan(paths.indexOf(':id'));
+        expect(statistics?.data?.['role']).toEqual([RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD]);
+        expect(statistics?.data?.['feature']).toBe(TenantFeature.ATTENDANCE_STATISTICS);
+        expect(statistics?.canActivate?.length).toBe(2);
+        expect(statistics?.loadComponent).withContext('i grafici si caricano solo qui').toBeDefined();
+    });
 });
 
 describe('appRoutes legal documents', () => {

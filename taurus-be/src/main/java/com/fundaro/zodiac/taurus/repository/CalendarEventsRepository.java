@@ -77,6 +77,10 @@ public interface CalendarEventsRepository extends CatalogRepository<CalendarEven
         @Param("availability") com.fundaro.zodiac.taurus.domain.CalendarEventAvailability.Availability availability
     );
 
+    /**
+     * The events that still expect an answer from the user. With {@code selective} an event with a saved list of invitees
+     * expects only them; without it every event addresses the whole association.
+     */
     @Query("""
         select count(e.id) as eventCount, min(e.startDate) as earliestStartDate
         from CalendarEvents e
@@ -91,17 +95,39 @@ public interface CalendarEventsRepository extends CatalogRepository<CalendarEven
             where candidate.id = e.id
               and availability.user.keycloakId = :userId
           )
+          and (:selective = false
+            or e.convocationMode = com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode.ALL
+            or exists (
+              select invitee.id from CalendarEventInvitee invitee
+              join Users person on person.id = invitee.userId
+              where invitee.eventId = e.id and invitee.deleted = false and person.keycloakId = :userId
+            ))
         """)
     CalendarAttentionProjection summarizeMissingAvailability(
         @Param("userId") String userId,
         @Param("states") Collection<StateEnum> states,
+        @Param("selective") boolean selective,
         @Param("from") Date from,
         @Param("to") Date to
     );
 
+    /**
+     * The answers of the expected users to the events of the window. The invitees and their answers are counted too, for
+     * the events with a selective convocation: they cost no further query.
+     */
     @Query("""
         select e.id as eventId, e.name as eventName, e.startDate as startDate, e.state as state,
-               count(distinct availability.user.keycloakId) as responseCount
+               count(distinct availability.user.keycloakId) as responseCount,
+               e.convocationMode as convocationMode,
+               (select count(invitee.id) from CalendarEventInvitee invitee
+                join Users person on person.id = invitee.userId and person.deleted = false and person.active = true
+                where invitee.eventId = e.id and invitee.deleted = false) as inviteeCount,
+               (select count(distinct invited.id) from CalendarEventInvitee invited
+                join Users guest on guest.id = invited.userId and guest.deleted = false and guest.active = true
+                where invited.eventId = e.id and invited.deleted = false and exists (
+                  select answer.id from CalendarEvents answered join answered.availabilities answer
+                  where answered.id = e.id and answer.user.id = invited.userId
+                )) as inviteeResponseCount
         from CalendarEvents e
         left join e.availabilities availability on availability.user.keycloakId in :expectedUserIds
         where e.deleted = false
@@ -109,7 +135,7 @@ public interface CalendarEventsRepository extends CatalogRepository<CalendarEven
           and e.state = :state
           and e.startDate >= :from
           and e.startDate <= :to
-        group by e.id, e.name, e.startDate, e.state
+        group by e.id, e.name, e.startDate, e.state, e.convocationMode
         order by e.startDate asc, e.id asc
         """)
     List<CalendarResponseProjection> summarizeResponses(

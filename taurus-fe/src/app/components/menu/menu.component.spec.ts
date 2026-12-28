@@ -14,6 +14,7 @@ describe('MenuComponent', () => {
         const externalCalendarFeedEnabled = signal(false);
         const calendarEnabled = signal(false);
         const scorePlaybackEnabled = signal(false);
+        const attendanceStatisticsEnabled = signal(false);
         const service = {
             loaded,
             financeEnabled,
@@ -21,6 +22,7 @@ describe('MenuComponent', () => {
             onboardingImportEnabled,
             externalCalendarFeedEnabled,
             calendarEnabled,
+            attendanceStatisticsEnabled,
             scorePlaybackEnabled,
             refresh: jasmine.createSpy().and.returnValue(of({}))
         };
@@ -64,6 +66,13 @@ describe('MenuComponent', () => {
         TestBed.tick();
 
         expect(menuItem(component, 'Calendario')?.visible).toBeTrue();
+        expect(menuItem(component, 'Statistiche presenze')?.visible).toBeFalse();
+
+        attendanceStatisticsEnabled.set(true);
+        TestBed.tick();
+
+        expect(menuItem(component, 'Statistiche presenze')?.visible).toBeTrue();
+        expect(menuItem(component, 'Statistiche presenze')?.['hasRoles']).toEqual([RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD]);
         expect(menuItem(component, 'Riconoscimento')?.visible).toBeFalse();
 
         scorePlaybackEnabled.set(true);
@@ -82,6 +91,7 @@ describe('MenuComponent for the board', () => {
             onboardingImportEnabled: signal(true),
             externalCalendarFeedEnabled: signal(true),
             calendarEnabled: signal(true),
+            attendanceStatisticsEnabled: signal(true),
             scorePlaybackEnabled: signal(true),
             refresh: jasmine.createSpy().and.returnValue(of({}))
         };
@@ -110,6 +120,7 @@ describe('MenuComponent for the board', () => {
             onboardingImportEnabled: signal(true),
             externalCalendarFeedEnabled: signal(true),
             calendarEnabled: signal(true),
+            attendanceStatisticsEnabled: signal(true),
             scorePlaybackEnabled: signal(true),
             refresh: jasmine.createSpy().and.returnValue(of({}))
         };
@@ -139,6 +150,7 @@ describe('MenuComponent in bootstrap mode', () => {
             onboardingImportEnabled: signal(false),
             externalCalendarFeedEnabled: signal(false),
             calendarEnabled: signal(false),
+            attendanceStatisticsEnabled: signal(false),
             scorePlaybackEnabled: signal(false),
             refresh: jasmine.createSpy().and.returnValue(of({}))
         };

@@ -196,6 +196,21 @@ export class FinancePayoutsComponent implements OnInit {
         }
     }
 
+    /**
+     * Rilegge simulazione, quote per socio e socio aperto restando su vista, evento, anteprima e righe scelte. La pagina
+     * la chiama quando si torna sulla scheda: eliminare o modificare un movimento annulla liquidazioni o cambia incassi.
+     */
+    refresh(): void {
+        if (this.eventId) this.simulate(0);
+        this.reloadMembers();
+    }
+
+    /** Rilegge l'elenco delle quote per socio, se già aperto, e il socio aperto con le sue righe scelte. */
+    private reloadMembers(): void {
+        if (this.membersLoaded) this.loadMembers();
+        if (this.member) this.openMember(this.member.userId, true);
+    }
+
     protected changeView(view: PayoutView): void {
         this.view = view;
         if (view === 'members' && !this.membersLoaded) this.loadMembers();
@@ -531,7 +546,10 @@ export class FinancePayoutsComponent implements OnInit {
         if (this.member) this.openMember(this.member.userId);
     }
 
-    protected openMember(userId: number): void {
+    /** Con `keepSelection` restano le righe scelte e gli importi scritti delle righe il cui dovuto non è cambiato. */
+    protected openMember(userId: number, keepSelection = false): void {
+        const before = keepSelection ? this.rows : [];
+        const chosen = new Set(keepSelection ? this.selectedRows.map((row) => row.line.eventId) : []);
         this.memberLoading = true;
         this.payoutService
             .getMember(userId, { ...this.memberPeriod(), status: this.memberStatus })
@@ -539,8 +557,11 @@ export class FinancePayoutsComponent implements OnInit {
             .subscribe({
                 next: (member) => {
                     this.member = member;
-                    this.rows = member.lines.map((line) => ({ line, amount: line.due > 0 ? line.due : null }));
-                    this.selectedRows = [];
+                    this.rows = member.lines.map((line) => {
+                        const kept = before.find((row) => row.line.eventId === line.eventId && row.line.due === line.due);
+                        return { line, amount: kept ? kept.amount : line.due > 0 ? line.due : null };
+                    });
+                    this.selectedRows = this.rows.filter((row) => row.line.due > 0 && chosen.has(row.line.eventId));
                     this.memberLoading = false;
                 },
                 error: () => (this.memberLoading = false)
@@ -701,6 +722,7 @@ export class FinancePayoutsComponent implements OnInit {
         });
     }
 
+    /** Una versione salvata o eliminata può cambiare le quote di ogni evento del suo periodo, non solo di quello aperto. */
     private afterSettingsChange(): void {
         this.loadSettings();
         if (this.eventId) {
@@ -708,6 +730,7 @@ export class FinancePayoutsComponent implements OnInit {
             this.previewStep = null;
             this.simulate(0);
         }
+        this.reloadMembers();
     }
 
     private displayDate(value: string): string {

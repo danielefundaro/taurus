@@ -1,7 +1,10 @@
 package com.fundaro.zodiac.taurus.service.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fundaro.zodiac.taurus.domain.CalendarEvents;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
+import com.fundaro.zodiac.taurus.service.dto.convocation.ConvocationDtos.ConvocationRequest;
 
 import java.math.BigDecimal;
 import java.util.Date;
@@ -27,6 +30,17 @@ public class CalendarEventsDTO extends StateFieldOpenSearchDTO {
     private Date originalStartDate;
     private Integer seriesSequence;
     private Boolean seriesException;
+    /** Absent while the tenant does not use the convocations: the event then addresses the whole association. */
+    private ConvocationMode convocationMode;
+    /** Whether an answer is expected from the caller. */
+    private Boolean expectedToRespond;
+    /** Whether the caller is invited; absent for the events of the whole association. */
+    private Boolean convoked;
+    private Long convocationInstrumentId;
+    private String convocationInstrumentName;
+    /** Read only by the creation of an event or of a series: later it changes through its own resource. */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private ConvocationRequest convocation;
 
     public Date getStartDate() {
         return startDate;
@@ -130,6 +144,54 @@ public class CalendarEventsDTO extends StateFieldOpenSearchDTO {
 
     public void setSeriesException(Boolean seriesException) {
         this.seriesException = seriesException;
+    }
+
+    public ConvocationMode getConvocationMode() {
+        return convocationMode;
+    }
+
+    public void setConvocationMode(ConvocationMode convocationMode) {
+        this.convocationMode = convocationMode;
+    }
+
+    public Boolean getExpectedToRespond() {
+        return expectedToRespond;
+    }
+
+    public void setExpectedToRespond(Boolean expectedToRespond) {
+        this.expectedToRespond = expectedToRespond;
+    }
+
+    public Boolean getConvoked() {
+        return convoked;
+    }
+
+    public void setConvoked(Boolean convoked) {
+        this.convoked = convoked;
+    }
+
+    public Long getConvocationInstrumentId() {
+        return convocationInstrumentId;
+    }
+
+    public void setConvocationInstrumentId(Long convocationInstrumentId) {
+        this.convocationInstrumentId = convocationInstrumentId;
+    }
+
+    public String getConvocationInstrumentName() {
+        return convocationInstrumentName;
+    }
+
+    public void setConvocationInstrumentName(String convocationInstrumentName) {
+        this.convocationInstrumentName = convocationInstrumentName;
+    }
+
+    public ConvocationRequest getConvocation() {
+        return convocation;
+    }
+
+    public void setConvocation(ConvocationRequest convocation) {
+        this.convocation = convocation;
     }
 
     @Override

@@ -12,7 +12,7 @@ export class OperationalDashboardService {
         return this.http.get<OperationalDashboard>(`${environment.baseUrl}/dashboard/operations`);
     }
 
-    /** Identificativi degli eventi contati da una riga di preparazione, ordinati per scadenza. */
+    /** Identificativi degli eventi contati da una riga del calendario o della preparazione, ordinati per scadenza. */
     getAttentionEvents(attention: DashboardCalendarAttention): Observable<number[]> {
         return this.http.get<number[]>(`${environment.baseUrl}/dashboard/operations/calendar-events`, { params: { attention } });
     }

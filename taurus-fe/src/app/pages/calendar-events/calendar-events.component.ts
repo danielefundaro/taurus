@@ -7,7 +7,7 @@ import { delay, finalize, first, forkJoin, Observable } from 'rxjs';
 import { RoleEnums, StateLabelsMap } from '../../constants';
 import { AddCalendarEventsDialogComponent } from '../../dialogs/add-calendar-events-dialog/add-calendar-events-dialog.component';
 import { ImportsModule } from '../../imports';
-import { CalendarEventDialogResult, CalendarEvents, CalendarEventSeries, CalendarEventsCriteria, DashboardCalendarAttention, Page, Users, UsersCriteria } from '../../module';
+import { CalendarEventDialogResult, CalendarEvents, CalendarEventSeries, CalendarEventsCriteria, DashboardCalendarAttention, Page } from '../../module';
 import { DateFilter, LongFilter, StringFilter } from '../../module/criteria/filter';
 import {
     CalendarEventSeriesService,
@@ -17,16 +17,19 @@ import {
     ListLayout,
     ListLayoutService,
     OperationalDashboardService,
+    TenantFeatureService,
     ToastService,
     UsersService
 } from '../../service';
 import { ListPageBase } from '../_shared/list-page.base';
+import { convocationTag, ConvocationTag } from './convocation-tag';
 
-type CalendarAttention = 'my-missing-availability' | 'missing-availability' | DashboardCalendarAttention;
+type CalendarAttention = 'my-missing-availability' | DashboardCalendarAttention;
 
 const ATTENTION_DETAILS: Record<CalendarAttention, string> = {
     'my-missing-availability': 'Sono mostrati gli eventi futuri a cui devi ancora rispondere.',
     'missing-availability': 'Sono mostrati gli eventi futuri con almeno una risposta attesa mancante.',
+    'staffing-incomplete': 'Sono mostrati gli eventi futuri in cui i disponibili non coprono l’organico richiesto.',
     'event-preparation': 'Sono mostrati gli eventi con la preparazione bloccata o da verificare: gli stessi contati dalla dashboard.',
     'event-follow-up': 'Sono mostrati gli eventi conclusi con le attività successive ancora da completare.'
 };
@@ -54,7 +57,10 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
     protected selectedEvents: CalendarEvents[] = [];
     protected readonly RolesEnum: typeof RoleEnums = RoleEnums;
     protected attention?: CalendarAttention;
-    private attentionUsers: Users[] = [];
+    /** «Solo le mie convocazioni»: gli eventi per cui chi legge è atteso. */
+    protected convokedOnly = false;
+    protected readonly eventConvocationsEnabled;
+    private ownUserId?: number;
     private attentionEventIds?: number[];
     private attentionContextReady = false;
     private attentionContextLoading = false;
@@ -77,9 +83,11 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
         private readonly route: ActivatedRoute,
         private readonly usersService: UsersService,
         private readonly keycloakService: KeycloakService,
-        private readonly operationalDashboardService: OperationalDashboardService
+        private readonly operationalDashboardService: OperationalDashboardService,
+        tenantFeatureService: TenantFeatureService
     ) {
         super();
+        this.eventConvocationsEnabled = tenantFeatureService.eventConvocationsEnabled;
         this.dataViewLazyLoadEvent = { first: 0, rows: 12, sortField: 'startDate', sortOrder: 1 };
     }
 
@@ -87,7 +95,8 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
         this.initializeListState('calendar-events');
         const attention = this.route.snapshot.queryParamMap.get('attention');
         if (attention && Object.keys(ATTENTION_DETAILS).includes(attention)) {
-            this.attention = attention as CalendarAttention;
+            // Gli eventi con risposte altrui mancanti li conta il server per i gestori: agli altri restano le proprie.
+            this.attention = attention === 'missing-availability' && !this.keycloakService.isTenantManager ? 'my-missing-availability' : (attention as CalendarAttention);
         }
         this.sortOptions = [
             { label: 'Data ↑', value: 'startDate' },
@@ -105,6 +114,47 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
     protected onLayoutChange(value: ListLayout): void {
         this.applyLayout(value);
         this.listLayoutService.set('calendar', this.layout);
+    }
+
+    /** «Convocato · Clarinetto» o «Non convocato», per chi partecipa agli eventi. */
+    protected convocation(event: CalendarEvents): ConvocationTag | undefined {
+        return convocationTag(event, this.keycloakService.isUser || this.keycloakService.isUserExternal);
+    }
+
+    protected onConvokedOnlyChange(value: boolean): void {
+        this.convokedOnly = value;
+        if (this.layout === 'grid') {
+            this.loadCalendarMonth();
+            return;
+        }
+        this.dataViewLazyLoadEvent.first = 0;
+        this.loadElements(this.searchTerm);
+    }
+
+    protected get emptyHeading(): string {
+        if (this.searchTerm) return 'Nessun risultato';
+        if (this.attention) return 'Nessun evento da seguire';
+        return this.convokedOnly ? 'Nessuna convocazione' : 'Nessun evento';
+    }
+
+    protected get emptyMessage(): string {
+        if (this.searchTerm) return 'Prova a modificare o azzerare la ricerca.';
+        if (this.attention) return 'Nel frattempo la situazione è cambiata: non c’è altro da fare qui.';
+        if (this.convokedOnly) return 'Nessun evento attende una tua risposta o la tua presenza.';
+        return this.keycloakService.isTenantManager ? 'Crea il primo evento per iniziare.' : 'Qui compariranno gli eventi dell’associazione.';
+    }
+
+    protected get emptyActionLabel(): string | undefined {
+        if (this.searchTerm) return 'Azzera ricerca';
+        if (this.attention) return undefined;
+        if (this.convokedOnly) return 'Mostra tutti gli eventi';
+        return this.keycloakService.isTenantManager ? 'Nuovo evento' : undefined;
+    }
+
+    protected onEmptyAction(): void {
+        if (this.searchTerm) this.onSearchChange('');
+        else if (this.convokedOnly) this.onConvokedOnlyChange(false);
+        else this.addNew();
     }
 
     protected visibleDayEvents(day: CalendarDay): CalendarEvents[] {
@@ -268,7 +318,7 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
     }
 
     protected loadElements(search?: string): void {
-        if (this.attention === 'event-preparation' || this.attention === 'event-follow-up') {
+        if (this.attention && this.attention !== 'my-missing-availability') {
             this.loadAttentionEvents(this.attention, search);
             return;
         }
@@ -287,6 +337,7 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
             criteria.name = new StringFilter();
             criteria.name.contains = search;
         }
+        if (this.convokedOnly && !this.attention) criteria.convokedOnly = true;
         if (this.attention) {
             const now = new Date();
             criteria.startDate = new DateFilter();
@@ -310,8 +361,8 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
     }
 
     /**
-     * Le righe di preparazione hanno criteri che il client non può ricalcolare: il server restituisce gli eventi che ha
-     * contato e l'elenco li pagina come ogni altra ricerca.
+     * Le righe dei gestori hanno criteri che il client non può ricalcolare, come chi è atteso e l'organico coperto: il
+     * server restituisce gli eventi che ha contato e l'elenco li pagina come ogni altra ricerca.
      */
     private loadAttentionEvents(attention: DashboardCalendarAttention, search?: string): void {
         if (!this.attentionEventIds) {
@@ -367,45 +418,27 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
             });
     }
 
+    /** Per le proprie risposte basta sapere chi legge. */
     private loadAttentionContext(): void {
         if (this.attentionContextLoading) return;
         this.attentionContextLoading = true;
-        const criteria = new UsersCriteria();
-        criteria.page = 0;
-        criteria.size = 1000;
-        criteria.active = { equals: true };
-        if (this.attention === 'missing-availability' && this.keycloakService.isTenantManager) {
-            this.usersService
-                .getAll(criteria)
-                .pipe(first())
-                .subscribe({ next: (result) => this.finishAttentionContext(result.content), error: () => this.finishAttentionContext([]) });
-        } else {
-            this.usersService
-                .getOwn()
-                .pipe(first())
-                .subscribe({ next: (result) => this.finishAttentionContext([result]), error: () => this.finishAttentionContext([]) });
-        }
+        const finish = (userId?: number) => {
+            this.ownUserId = userId;
+            this.attentionContextReady = true;
+            this.attentionContextLoading = false;
+            this.loadElements(this.searchTerm);
+        };
+        this.usersService
+            .getOwn()
+            .pipe(first())
+            .subscribe({ next: (user) => finish(user.id), error: () => finish() });
     }
 
-    private finishAttentionContext(users: Users[]): void {
-        this.attentionUsers = users;
-        this.attentionContextReady = true;
-        this.attentionContextLoading = false;
-        this.loadElements(this.searchTerm);
-    }
-
+    /** Gli eventi a cui chi legge è atteso e non ha ancora risposto. */
     private matchesAttention(event: CalendarEvents): boolean {
         if (event.state !== 'COMPLETE' && event.state !== 'PUBLIC') return false;
-        const responded = new Set([...(event.availableUsers ?? []), ...(event.unavailableUsers ?? [])].map((user) => user.index));
-        if (this.attention === 'my-missing-availability') {
-            const currentUser = this.attentionUsers[0];
-            return !!currentUser?.id && !responded.has(currentUser.id);
-        }
-        const expected = this.attentionUsers.filter((user) => {
-            const roles = user.roles ?? [];
-            return roles.includes(RoleEnums.USER) || (event.state === 'PUBLIC' && roles.includes(RoleEnums.USER_EXTERNAL));
-        });
-        return expected.some((user) => !!user.id && !responded.has(user.id));
+        if (event.expectedToRespond === false || !this.ownUserId) return false;
+        return ![...(event.availableUsers ?? []), ...(event.unavailableUsers ?? [])].some((user) => user.index === this.ownUserId);
     }
 
     private loadCalendarMonth(): void {
@@ -419,6 +452,7 @@ export class CalendarEventsComponent extends ListPageBase implements OnInit {
         criteria.page = 0;
         criteria.size = 500;
         criteria.sort = ['startDate,asc'];
+        if (this.convokedOnly) criteria.convokedOnly = true;
         // Fetch events that overlap with the current month:
         // event starts before or on the last day of the month AND ends on or after the first day
         criteria.startDate = new DateFilter();

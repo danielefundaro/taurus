@@ -537,7 +537,7 @@ public class PayoutService {
             trimToNull(request.description()),
             single != null ? "Compenso per " + eventLabel(single) : "Compensi per " + events.size() + " eventi"
         );
-        MovementDTO movement = financeService.createPayoutMovement(
+        MovementDTO movement = financeService.createLinkedMovement(
             new MovementRequest(
                 request.accountId(),
                 categoryId,

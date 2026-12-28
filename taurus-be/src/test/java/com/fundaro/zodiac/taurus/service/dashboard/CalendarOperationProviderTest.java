@@ -1,16 +1,20 @@
 package com.fundaro.zodiac.taurus.service.dashboard;
 
 import com.fundaro.zodiac.taurus.config.ApplicationProperties;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.repository.CalendarEventsRepository;
 import com.fundaro.zodiac.taurus.repository.UsersRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository.StaffingGap;
 import com.fundaro.zodiac.taurus.repository.projection.CalendarAttentionProjection;
 import com.fundaro.zodiac.taurus.repository.projection.CalendarResponseProjection;
 import com.fundaro.zodiac.taurus.repository.projection.UserRoleProjection;
 import com.fundaro.zodiac.taurus.security.AuthoritiesConstants;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
+import com.fundaro.zodiac.taurus.service.convocation.EventAudienceResolver;
 import com.fundaro.zodiac.taurus.service.dashboard.CalendarOperationProvider.CalendarAttention;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardOperationType;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardSeverity;
@@ -31,8 +35,10 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -42,6 +48,8 @@ class CalendarOperationProviderTest {
     private final ZonedDateTime now = ZonedDateTime.of(2026, 10, 27, 10, 0, 0, 0, ZoneId.of("Europe/Rome"));
     private CalendarEventsRepository events;
     private UsersRepository users;
+    private TenantFeatureService convocationFeature;
+    private ConvocationRepository convocations;
     private EventPreparationService preparation;
     private CalendarOperationProvider provider;
 
@@ -50,7 +58,10 @@ class CalendarOperationProviderTest {
         events = mock(CalendarEventsRepository.class);
         users = mock(UsersRepository.class);
         preparation = mock(EventPreparationService.class);
-        provider = new CalendarOperationProvider(events, users, new ApplicationProperties());
+        convocationFeature = mock(TenantFeatureService.class);
+        convocations = mock(ConvocationRepository.class);
+        provider = new CalendarOperationProvider(events, new EventAudienceResolver(users, convocationFeature, convocations), new ApplicationProperties());
+        provider.setConvocations(convocations);
         provider.setEventPreparationService(preparation);
     }
 
@@ -146,10 +157,12 @@ class CalendarOperationProviderTest {
     }
 
     @Test
-    void translatesOnlyTheTwoSupportedParameters() {
+    void translatesOnlyTheSupportedParameters() {
         assertThat(CalendarAttention.fromParameter("event-preparation")).contains(CalendarAttention.EVENT_PREPARATION);
         assertThat(CalendarAttention.fromParameter("event-follow-up")).contains(CalendarAttention.EVENT_FOLLOW_UP);
-        assertThat(CalendarAttention.fromParameter("missing-availability")).isEmpty();
+        assertThat(CalendarAttention.fromParameter("missing-availability")).contains(CalendarAttention.MISSING_AVAILABILITY);
+        assertThat(CalendarAttention.fromParameter("staffing-incomplete")).contains(CalendarAttention.STAFFING_INCOMPLETE);
+        assertThat(CalendarAttention.fromParameter("my-missing-availability")).isEmpty();
         assertThat(CalendarAttention.fromParameter(null)).isEmpty();
     }
 
@@ -159,7 +172,7 @@ class CalendarOperationProviderTest {
 
         provider.getOperations(context(AuthoritiesConstants.USER_EXTERNAL));
 
-        verify(events).summarizeMissingAvailability(eq("subject"), eq(EnumSet.of(StateEnum.PUBLIC)), any(), any());
+        verify(events).summarizeMissingAvailability(eq("subject"), eq(EnumSet.of(StateEnum.PUBLIC)), eq(false), any(), any());
     }
 
     @Test
@@ -168,7 +181,7 @@ class CalendarOperationProviderTest {
 
         provider.getOperations(context(AuthoritiesConstants.USER));
 
-        verify(events).summarizeMissingAvailability(eq("subject"), eq(EnumSet.of(StateEnum.COMPLETE, StateEnum.PUBLIC)), any(), any());
+        verify(events).summarizeMissingAvailability(eq("subject"), eq(EnumSet.of(StateEnum.COMPLETE, StateEnum.PUBLIC)), eq(false), any(), any());
     }
 
     @Test
@@ -221,6 +234,87 @@ class CalendarOperationProviderTest {
         assertThat(item.description()).doesNotContain("first", "second");
     }
 
+    @Test
+    void whoManagesTheTenantWithoutBeingAMemberHasNoPersonalRow() {
+        missingAvailability(1, now.plusDays(3));
+
+        for (String authority : List.of(AuthoritiesConstants.SUPER_ADMIN, AuthoritiesConstants.ADMIN, AuthoritiesConstants.BOARD, AuthoritiesConstants.ARCHIVIST)) {
+            assertThat(provider.getOperations(context(authority))).as(authority).extracting(OperationalItemDTO::type)
+                .doesNotContain(DashboardOperationType.CALENDAR_AVAILABILITY_REQUIRED);
+        }
+        verify(events, never()).summarizeMissingAvailability(any(), any(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    void aSelectiveConvocationExpectsOnlyItsInvitees() {
+        when(convocationFeature.isEnabled(TenantFeature.EVENT_CONVOCATIONS)).thenReturn(true);
+        participants("first", "second", "third", "fourth");
+        CalendarResponseProjection complete = selected(response(11L, now.plusDays(1), 1), 2, 2);
+        CalendarResponseProjection waiting = selected(response(12L, now.plusDays(2), 0), 3, 1);
+        responses(StateEnum.COMPLETE, complete, waiting, response(13L, now.plusDays(3), 3));
+
+        OperationalItemDTO item = provider.getOperations(context(AuthoritiesConstants.ADMIN)).get(0);
+
+        assertThat(item.type()).isEqualTo(DashboardOperationType.CALENDAR_RESPONSES_MISSING);
+        assertThat(item.count()).isEqualTo(2);
+        assertThat(item.relatedCount()).isEqualTo(3L);
+        assertThat(provider.attentionEventIds(context(AuthoritiesConstants.ADMIN), CalendarAttention.MISSING_AVAILABILITY)).containsExactly(12L, 13L);
+    }
+
+    @Test
+    void withTheFeatureOffASavedConvocationAddressesTheWholeAssociation() {
+        participants("first", "second");
+        responses(StateEnum.COMPLETE, selected(response(14L, now.plusDays(1), 1), 1, 1));
+        missingAvailability(1, now.plusDays(1));
+
+        assertThat(provider.getOperations(context(AuthoritiesConstants.ADMIN)).get(0).relatedCount()).isEqualTo(1L);
+        assertThat(provider.attentionEventIds(context(AuthoritiesConstants.ADMIN), CalendarAttention.STAFFING_INCOMPLETE)).isEmpty();
+        verifyNoInteractions(convocations);
+    }
+
+    @Test
+    void theStaffingRowLeavesOutTheEventsOfThePreparation() {
+        when(convocationFeature.isEnabled(TenantFeature.EVENT_CONVOCATIONS)).thenReturn(true);
+        preparationEntries(entry(21L, now.plusDays(1), PreparationStatus.BLOCKED, ClosureStatus.NOT_REQUIRED, "AVAILABILITY_INCOMPLETE"));
+        gaps(gap(21L, now.plusDays(1), 4), gap(22L, now.plusDays(2), 1), gap(23L, now.plusDays(3), 2));
+
+        OperationalItemDTO item = provider.getOperations(context(AuthoritiesConstants.BOARD)).stream()
+            .filter(row -> row.type() == DashboardOperationType.CALENDAR_STAFFING_INCOMPLETE).findFirst().orElseThrow();
+
+        assertThat(item.count()).isEqualTo(2);
+        assertThat(item.relatedCount()).isEqualTo(3L);
+        assertThat(item.severity()).isEqualTo(DashboardSeverity.WARNING);
+        assertThat(item.description()).isEqualTo("Mancano 3 disponibili; il primo evento è “Evento 22”.");
+        assertThat(item.targetPath()).isEqualTo("/calendar?attention=staffing-incomplete");
+        assertThat(provider.attentionEventIds(context(AuthoritiesConstants.BOARD), CalendarAttention.STAFFING_INCOMPLETE)).containsExactly(22L, 23L);
+    }
+
+    @Test
+    void anUncoveredStaffingInTheLastDayIsDanger() {
+        when(convocationFeature.isEnabled(TenantFeature.EVENT_CONVOCATIONS)).thenReturn(true);
+        gaps(gap(24L, now.plusHours(24), 1));
+
+        OperationalItemDTO item = provider.getOperations(context(AuthoritiesConstants.ADMIN)).get(0);
+
+        assertThat(item.severity()).isEqualTo(DashboardSeverity.DANGER);
+        assertThat(item.description()).isEqualTo("Manca 1 disponibile; il primo evento è “Evento 24”.");
+    }
+
+    private void gaps(StaffingGap... gaps) {
+        when(convocations.staffingGaps(any(), any())).thenReturn(List.of(gaps));
+    }
+
+    private static StaffingGap gap(Long eventId, ZonedDateTime startsAt, int missing) {
+        return new StaffingGap(eventId, "Evento " + eventId, Date.from(startsAt.toInstant()), missing);
+    }
+
+    private static CalendarResponseProjection selected(CalendarResponseProjection response, long invitees, long answers) {
+        when(response.getConvocationMode()).thenReturn(ConvocationMode.SELECTED);
+        when(response.getInviteeCount()).thenReturn(invitees);
+        when(response.getInviteeResponseCount()).thenReturn(answers);
+        return response;
+    }
+
     private void participants(String... keycloakIds) {
         List<UserRoleProjection> audience = java.util.Arrays.stream(keycloakIds).map(id -> {
             UserRoleProjection participant = mock(UserRoleProjection.class);
@@ -249,7 +343,7 @@ class CalendarOperationProviderTest {
         CalendarAttentionProjection summary = mock(CalendarAttentionProjection.class);
         when(summary.getEventCount()).thenReturn(eventCount);
         when(summary.getEarliestStartDate()).thenReturn(Date.from(earliest.toInstant()));
-        when(events.summarizeMissingAvailability(any(), any(), any(), any())).thenReturn(summary);
+        when(events.summarizeMissingAvailability(any(), any(), anyBoolean(), any(), any())).thenReturn(summary);
     }
 
     private void preparationEntries(DashboardEntry... entries) {

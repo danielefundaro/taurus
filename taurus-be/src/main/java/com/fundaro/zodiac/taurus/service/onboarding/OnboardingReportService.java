@@ -2,6 +2,7 @@ package com.fundaro.zodiac.taurus.service.onboarding;
 
 import com.fundaro.zodiac.taurus.domain.onboarding.*;
 import com.fundaro.zodiac.taurus.repository.onboarding.*;
+import com.fundaro.zodiac.taurus.service.export.SpreadsheetCells;
 
 import java.io.*;
 import java.util.*;
@@ -72,7 +73,6 @@ public class OnboardingReportService {
     }
 
     static String safe(String value) {
-        if (value != null && !value.isEmpty() && "=+-@".indexOf(value.charAt(0)) >= 0) return "'" + value;
-        return value;
+        return SpreadsheetCells.neutralize(value);
     }
 }

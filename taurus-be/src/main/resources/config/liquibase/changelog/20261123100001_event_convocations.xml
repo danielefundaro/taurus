@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+  <changeSet id="20261123100001-1" author="taurus">
+    <comment>Convocations of the events and of their series: the mode, the criteria, the saved list of the invitees and
+      the staffing required by instrument. Every existing event and series keeps addressing the whole association. The
+      version of the convocation is its own, because the answers of the members advance the one of the event.</comment>
+    <sql>
+      ALTER TABLE calendar_event
+        ADD COLUMN convocation_mode VARCHAR(16) NOT NULL DEFAULT 'ALL',
+        ADD COLUMN convocation_version BIGINT NOT NULL DEFAULT 0,
+        ADD CONSTRAINT ck_calendar_event_convocation_mode CHECK (convocation_mode IN ('ALL', 'SELECTED'));
+      ALTER TABLE calendar_event_series
+        ADD COLUMN convocation_mode VARCHAR(16) NOT NULL DEFAULT 'ALL',
+        ADD COLUMN convocation_version BIGINT NOT NULL DEFAULT 0,
+        ADD CONSTRAINT ck_calendar_event_series_convocation_mode CHECK (convocation_mode IN ('ALL', 'SELECTED'));
+
+      CREATE TABLE calendar_event_convocation_rule
+      (
+        id            BIGSERIAL PRIMARY KEY,
+        event_id      BIGINT                   NOT NULL REFERENCES calendar_event (id) ON DELETE CASCADE,
+        rule_type     VARCHAR(16)              NOT NULL,
+        instrument_id BIGINT REFERENCES instrument (id) ON DELETE CASCADE,
+        user_id       BIGINT REFERENCES app_user (id) ON DELETE CASCADE,
+        deleted       BOOLEAN                  NOT NULL DEFAULT FALSE,
+        insert_date   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        insert_by     VARCHAR(255)             NOT NULL DEFAULT 'system',
+        edit_date     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        edit_by       VARCHAR(255)             NOT NULL DEFAULT 'system',
+        CONSTRAINT ck_calendar_event_convocation_rule_type CHECK (
+          (rule_type = 'INSTRUMENT' AND instrument_id IS NOT NULL AND user_id IS NULL)
+            OR (rule_type IN ('USER', 'EXCLUDED_USER') AND user_id IS NOT NULL AND instrument_id IS NULL)
+          )
+      );
+      CREATE UNIQUE INDEX uq_calendar_event_convocation_rule_instrument
+        ON calendar_event_convocation_rule (event_id, instrument_id) WHERE deleted = FALSE AND instrument_id IS NOT NULL;
+      CREATE UNIQUE INDEX uq_calendar_event_convocation_rule_user
+        ON calendar_event_convocation_rule (event_id, rule_type, user_id) WHERE deleted = FALSE AND user_id IS NOT NULL;
+      CREATE INDEX idx_calendar_event_convocation_rule_user ON calendar_event_convocation_rule (user_id) WHERE user_id IS NOT NULL;
+
+      CREATE TABLE calendar_event_series_convocation_rule
+      (
+        id            BIGSERIAL PRIMARY KEY,
+        series_id     BIGINT                   NOT NULL REFERENCES calendar_event_series (id) ON DELETE CASCADE,
+        rule_type     VARCHAR(16)              NOT NULL,
+        instrument_id BIGINT REFERENCES instrument (id) ON DELETE CASCADE,
+        user_id       BIGINT REFERENCES app_user (id) ON DELETE CASCADE,
+        deleted       BOOLEAN                  NOT NULL DEFAULT FALSE,
+        insert_date   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        insert_by     VARCHAR(255)             NOT NULL DEFAULT 'system',
+        edit_date     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        edit_by       VARCHAR(255)             NOT NULL DEFAULT 'system',
+        CONSTRAINT ck_calendar_event_series_convocation_rule_type CHECK (
+          (rule_type = 'INSTRUMENT' AND instrument_id IS NOT NULL AND user_id IS NULL)
+            OR (rule_type IN ('USER', 'EXCLUDED_USER') AND user_id IS NOT NULL AND instrument_id IS NULL)
+          )
+      );
+      CREATE UNIQUE INDEX uq_calendar_event_series_convocation_rule_instrument
+        ON calendar_event_series_convocation_rule (series_id, instrument_id) WHERE deleted = FALSE AND instrument_id IS NOT NULL;
+      CREATE UNIQUE INDEX uq_calendar_event_series_convocation_rule_user
+        ON calendar_event_series_convocation_rule (series_id, rule_type, user_id) WHERE deleted = FALSE AND user_id IS NOT NULL;
+      CREATE INDEX idx_calendar_event_series_convocation_rule_user ON calendar_event_series_convocation_rule (user_id) WHERE user_id IS NOT NULL;
+
+      CREATE TABLE calendar_event_invitee
+      (
+        id                    BIGSERIAL PRIMARY KEY,
+        event_id              BIGINT                   NOT NULL REFERENCES calendar_event (id) ON DELETE CASCADE,
+        user_id               BIGINT                   NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+        instrument_id         BIGINT REFERENCES instrument (id) ON DELETE SET NULL,
+        instrument_overridden BOOLEAN                  NOT NULL DEFAULT FALSE,
+        origin                VARCHAR(16)              NOT NULL,
+        invited_at            TIMESTAMP WITH TIME ZONE NOT NULL,
+        invited_by            VARCHAR(255)             NOT NULL,
+        notified_at           TIMESTAMP WITH TIME ZONE,
+        deleted               BOOLEAN                  NOT NULL DEFAULT FALSE,
+        insert_date           TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        insert_by             VARCHAR(255)             NOT NULL DEFAULT 'system',
+        edit_date             TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        edit_by               VARCHAR(255)             NOT NULL DEFAULT 'system',
+        CONSTRAINT ck_calendar_event_invitee_origin CHECK (origin IN ('INSTRUMENT', 'USER'))
+      );
+      CREATE UNIQUE INDEX uq_calendar_event_invitee ON calendar_event_invitee (event_id, user_id) WHERE deleted = FALSE;
+      CREATE INDEX idx_calendar_event_invitee_user ON calendar_event_invitee (user_id, event_id) WHERE deleted = FALSE;
+
+      CREATE TABLE calendar_event_staffing
+      (
+        id             BIGSERIAL PRIMARY KEY,
+        event_id       BIGINT                   NOT NULL REFERENCES calendar_event (id) ON DELETE CASCADE,
+        instrument_id  BIGINT                   NOT NULL REFERENCES instrument (id) ON DELETE CASCADE,
+        required_count INTEGER                  NOT NULL,
+        insert_date    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        insert_by      VARCHAR(255)             NOT NULL DEFAULT 'system',
+        CONSTRAINT uq_calendar_event_staffing UNIQUE (event_id, instrument_id),
+        CONSTRAINT ck_calendar_event_staffing_count CHECK (required_count BETWEEN 1 AND 99)
+      );
+
+      CREATE TABLE calendar_event_series_staffing
+      (
+        id             BIGSERIAL PRIMARY KEY,
+        series_id      BIGINT                   NOT NULL REFERENCES calendar_event_series (id) ON DELETE CASCADE,
+        instrument_id  BIGINT                   NOT NULL REFERENCES instrument (id) ON DELETE CASCADE,
+        required_count INTEGER                  NOT NULL,
+        insert_date    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        insert_by      VARCHAR(255)             NOT NULL DEFAULT 'system',
+        CONSTRAINT uq_calendar_event_series_staffing UNIQUE (series_id, instrument_id),
+        CONSTRAINT ck_calendar_event_series_staffing_count CHECK (required_count BETWEEN 1 AND 99)
+      );
+    </sql>
+    <rollback>
+      <sql>
+        DROP TABLE calendar_event_series_staffing;
+        DROP TABLE calendar_event_staffing;
+        DROP TABLE calendar_event_invitee;
+        DROP TABLE calendar_event_series_convocation_rule;
+        DROP TABLE calendar_event_convocation_rule;
+        ALTER TABLE calendar_event_series
+          DROP CONSTRAINT ck_calendar_event_series_convocation_mode,
+          DROP COLUMN convocation_version,
+          DROP COLUMN convocation_mode;
+        ALTER TABLE calendar_event
+          DROP CONSTRAINT ck_calendar_event_convocation_mode,
+          DROP COLUMN convocation_version,
+          DROP COLUMN convocation_mode;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="20261123100001-2" author="taurus">
+    <comment>
+      Adds the EVENT_INVITEES audience: the active invitees of the event in its value, read when the notification is
+      delivered.
+    </comment>
+    <sql>
+      ALTER TABLE notification_outbox_audience DROP CONSTRAINT ck_notification_audience_type;
+      ALTER TABLE notification_outbox_audience
+        ADD CONSTRAINT ck_notification_audience_type
+          CHECK (audience_type IN ('ROLE', 'USER', 'ALL_ACTIVE_USERS', 'EXCLUDED_USER', 'EVENT_INVITEES'));
+    </sql>
+    <rollback>
+      <sql>
+        DELETE FROM notification_outbox_audience WHERE audience_type = 'EVENT_INVITEES';
+        ALTER TABLE notification_outbox_audience DROP CONSTRAINT ck_notification_audience_type;
+        ALTER TABLE notification_outbox_audience
+          ADD CONSTRAINT ck_notification_audience_type CHECK (audience_type IN ('ROLE', 'USER', 'ALL_ACTIVE_USERS', 'EXCLUDED_USER'));
+      </sql>
+    </rollback>
+  </changeSet>
+</databaseChangeLog>

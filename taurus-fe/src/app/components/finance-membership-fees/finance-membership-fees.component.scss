@@ -1,0 +1,90 @@
+:host {
+    display: block;
+}
+
+.section-heading {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+}
+
+.section-heading h2 {
+    margin: 0;
+}
+
+.section-heading p {
+    color: var(--p-text-muted-color);
+    margin: 0.35rem 0 0;
+}
+
+.fee-heading-actions,
+.fee-plan__actions,
+.fee-toolbar,
+.fee-selection,
+.fee-add-member {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.fee-plan__heading {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.fee-plan__heading h3 {
+    margin: 0 0 0.25rem;
+}
+
+.fee-summary {
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--p-content-border-radius);
+    display: grid;
+    gap: 0.75rem 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    margin: 0 0 1.25rem;
+    padding: 0.85rem 1rem;
+}
+
+.fee-summary dt {
+    color: var(--p-text-muted-color);
+    font-size: 0.85rem;
+}
+
+.fee-summary dd {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0.2rem 0 0;
+}
+
+.fee-summary__alert dd {
+    color: var(--p-red-600);
+}
+
+.negative {
+    color: var(--p-red-600);
+}
+
+.fee-toolbar {
+    margin: 1rem 0 0.75rem;
+}
+
+.fee-row-actions {
+    white-space: nowrap;
+}
+
+.fee-add-member {
+    margin-top: 1rem;
+}
+
+.fee-add-member p-select {
+    min-width: 18rem;
+}

@@ -146,6 +146,18 @@ public class SecurityConfiguration {
                     .requestMatchers(HttpMethod.GET, "/api/legal/status").authenticated()
                     .requestMatchers(HttpMethod.POST, "/api/legal/acceptances").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/users/me", "/api/users/me/calendar-events").authenticated()
+                    // Own attendance statistics, on the events the calendar of the caller shows (docs/attendance-statistics-spec.md).
+                    .requestMatchers(HttpMethod.GET, "/api/users/me/attendance-statistics").authenticated()
+                    // Own membership fees: every member, not the external users (docs/membership-fees-spec.md).
+                    .requestMatchers(HttpMethod.GET, "/api/users/me/membership-fees")
+                    .hasAnyAuthority(
+                        AuthoritiesConstants.SUPER_ADMIN,
+                        AuthoritiesConstants.ADMIN,
+                        AuthoritiesConstants.BOARD,
+                        AuthoritiesConstants.TREASURER,
+                        AuthoritiesConstants.ARCHIVIST,
+                        AuthoritiesConstants.USER
+                    )
                     .requestMatchers(HttpMethod.PATCH, "/api/users/me").authenticated()
                     .requestMatchers(HttpMethod.DELETE, "/api/users/me").authenticated()
                     .requestMatchers(HttpMethod.DELETE, "/api/users/me/gdpr").authenticated()
@@ -269,6 +281,14 @@ public class SecurityConfiguration {
                         "/api/calendar-events/{eventId}/preparation/no-movements-confirmation"
                     )
                     .hasAnyAuthority(RoleGroups.tenantManagers())
+                    // Who is invited to an event is a matter of people, like the register of the presences: the
+                    // archivist, who reads every event, does not receive it.
+                    .requestMatchers(
+                        "/api/calendar-events/{eventId}/convocation",
+                        "/api/calendar-events/{eventId}/convocation/**",
+                        "/api/calendar-events/convocation/preview"
+                    )
+                    .hasAnyAuthority(RoleGroups.tenantManagers())
                     .requestMatchers(HttpMethod.PATCH, "/api/calendar-events/{id}/availability")
                     .hasAnyAuthority(RoleGroups.tenantManagersAnd(AuthoritiesConstants.ARCHIVIST))
                     .requestMatchers(HttpMethod.PATCH, "/api/calendar-events/{id}/availability/cancel")
@@ -293,6 +313,12 @@ public class SecurityConfiguration {
 
                     .requestMatchers("/api/calendar-event-series/**")
                     .hasAnyAuthority(RoleGroups.tenantManagers())
+
+                    // The attendance statistics of every member: who keeps the register of the presences, not the
+                    // treasurer nor the archivist.
+                    .requestMatchers(HttpMethod.GET, "/api/calendar-statistics/**")
+                    .hasAnyAuthority(RoleGroups.tenantManagers())
+                    .requestMatchers("/api/calendar-statistics/**").denyAll()
 
                     .requestMatchers(HttpMethod.GET, "/api/user/calendar-events/**")
                     .hasAuthority(AuthoritiesConstants.USER)

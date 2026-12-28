@@ -1,0 +1,30 @@
+:host {
+    display: block;
+}
+
+.person-figures {
+    display: grid;
+    gap: 1rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    margin: 0 0 1.25rem;
+
+    dt {
+        color: var(--p-text-muted-color);
+        font-size: 0.875rem;
+    }
+
+    dd {
+        display: flex;
+        flex-direction: column;
+        margin: 0.2rem 0 0;
+    }
+
+    strong {
+        font-size: 1.35rem;
+        line-height: 1.3;
+    }
+
+    span {
+        font-size: 0.875rem;
+    }
+}

@@ -2,12 +2,14 @@ package com.fundaro.zodiac.taurus.domain.criteria;
 
 import com.fundaro.zodiac.taurus.domain.criteria.filter.DateFilter;
 import com.fundaro.zodiac.taurus.domain.criteria.filter.StateFilter;
+import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import org.springdoc.core.annotations.ParameterObject;
 import tech.jhipster.service.filter.LongFilter;
 import tech.jhipster.service.filter.StringFilter;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 @ParameterObject
 @SuppressWarnings("common-java:DuplicatedBlocks")
@@ -18,6 +20,15 @@ public class CalendarEventsCriteria extends CommonOpenSearchCriteria {
     private StringFilter location;
     private StateFilter state;
     private LongFilter presentUserId;
+    private Boolean convokedOnly;
+    private ConvokedAudience convokedAudience;
+
+    /**
+     * Who {@code convokedOnly} means: the caller, with the states in which an event of the whole association expects
+     * them. With {@code selective} the events with a saved list of invitees answer with it.
+     */
+    public record ConvokedAudience(String subject, Set<StateEnum> expectedStates, boolean selective) {
+    }
 
     public CalendarEventsCriteria() {
         super();
@@ -30,6 +41,8 @@ public class CalendarEventsCriteria extends CommonOpenSearchCriteria {
         this.location = other.optionalLocation().map(StringFilter::copy).orElse(null);
         this.state = other.optionalState().map(StateFilter::copy).orElse(null);
         this.presentUserId = other.optionalPresentUserId().map(LongFilter::copy).orElse(null);
+        this.convokedOnly = other.convokedOnly;
+        this.convokedAudience = other.convokedAudience;
     }
 
     @Override
@@ -102,6 +115,26 @@ public class CalendarEventsCriteria extends CommonOpenSearchCriteria {
         return this;
     }
 
+    /** Only the events the caller is invited to: those of the whole association that expect them, and the selective ones that name them. */
+    public Boolean getConvokedOnly() {
+        return convokedOnly;
+    }
+
+    public CalendarEventsCriteria setConvokedOnly(Boolean convokedOnly) {
+        this.convokedOnly = convokedOnly;
+        return this;
+    }
+
+    /** The meaning of {@code convokedOnly} for the caller, decided by the service and never by the request: hence no setter. */
+    public CalendarEventsCriteria convokedFor(ConvokedAudience audience) {
+        this.convokedAudience = audience;
+        return this;
+    }
+
+    public Optional<ConvokedAudience> optionalConvokedAudience() {
+        return Optional.ofNullable(convokedAudience);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -112,12 +145,14 @@ public class CalendarEventsCriteria extends CommonOpenSearchCriteria {
             Objects.equals(endDate, that.endDate) &&
             Objects.equals(location, that.location) &&
             Objects.equals(state, that.state) &&
-            Objects.equals(presentUserId, that.presentUserId);
+            Objects.equals(presentUserId, that.presentUserId) &&
+            Objects.equals(convokedOnly, that.convokedOnly) &&
+            Objects.equals(convokedAudience, that.convokedAudience);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), startDate, endDate, location, state, presentUserId);
+        return Objects.hash(super.hashCode(), startDate, endDate, location, state, presentUserId, convokedOnly, convokedAudience);
     }
 
     // prettier-ignore
@@ -131,6 +166,7 @@ public class CalendarEventsCriteria extends CommonOpenSearchCriteria {
             optionalLocation().map(f -> "location=" + f + ", ").orElse("") +
             optionalState().map(f -> "state=" + f + ", ").orElse("") +
             optionalPresentUserId().map(f -> "presentUserId=" + f + ", ").orElse("") +
+            (convokedOnly == null ? "" : "convokedOnly=" + convokedOnly + ", ") +
             "}";
     }
 }

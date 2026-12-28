@@ -24,6 +24,7 @@ export class OperationsWidgetComponent {
         LEGAL_ACCEPTANCE_REQUIRED: ['/legal/accept'],
         CALENDAR_AVAILABILITY_REQUIRED: ['/calendar?attention=my-missing-availability'],
         CALENDAR_RESPONSES_MISSING: ['/calendar?attention=missing-availability'],
+        CALENDAR_STAFFING_INCOMPLETE: ['/calendar?attention=staffing-incomplete'],
         EVENT_PREPARATION_BLOCKED: ['/calendar?attention=event-preparation'],
         EVENT_PREPARATION_ATTENTION: ['/calendar?attention=event-preparation'],
         EVENT_FOLLOW_UP_REQUIRED: ['/calendar?attention=event-follow-up'],
@@ -38,6 +39,7 @@ export class OperationsWidgetComponent {
         INVENTORY_ERASURES_PENDING: ['/inventory?attention=erasure-requests'],
         FINANCE_MOVEMENTS_UNRECONCILED: ['/finance?section=movements&reconciled=false'],
         FINANCE_EVENTS_OPEN: ['/finance?tab=events&attention=open-positions'],
+        MEMBERSHIP_FEES_OVERDUE: ['/finance?tab=fees&attention=overdue'],
         NOTIFICATION_DELIVERY_FAILED: ['/admin/notification-delivery?status=FAILED']
     };
 

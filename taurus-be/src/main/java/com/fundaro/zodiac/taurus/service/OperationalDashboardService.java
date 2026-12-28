@@ -213,6 +213,7 @@ public class OperationalDashboardService {
         paths.put(DashboardOperationType.LEGAL_ACCEPTANCE_REQUIRED, Set.of("/legal/accept"));
         paths.put(DashboardOperationType.CALENDAR_AVAILABILITY_REQUIRED, Set.of("/calendar?attention=my-missing-availability"));
         paths.put(DashboardOperationType.CALENDAR_RESPONSES_MISSING, Set.of("/calendar?attention=missing-availability"));
+        paths.put(DashboardOperationType.CALENDAR_STAFFING_INCOMPLETE, Set.of("/calendar?attention=staffing-incomplete"));
         paths.put(DashboardOperationType.EVENT_PREPARATION_BLOCKED, Set.of("/calendar?attention=event-preparation"));
         paths.put(DashboardOperationType.EVENT_PREPARATION_ATTENTION, Set.of("/calendar?attention=event-preparation"));
         paths.put(DashboardOperationType.EVENT_FOLLOW_UP_REQUIRED, Set.of("/calendar?attention=event-follow-up"));
@@ -230,6 +231,7 @@ public class OperationalDashboardService {
         paths.put(DashboardOperationType.INVENTORY_ERASURES_PENDING, Set.of("/inventory?attention=erasure-requests"));
         paths.put(DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED, Set.of("/finance?section=movements&reconciled=false"));
         paths.put(DashboardOperationType.FINANCE_EVENTS_OPEN, Set.of("/finance?tab=events&attention=open-positions"));
+        paths.put(DashboardOperationType.MEMBERSHIP_FEES_OVERDUE, Set.of("/finance?tab=fees&attention=overdue"));
         paths.put(DashboardOperationType.NOTIFICATION_DELIVERY_FAILED, Set.of("/admin/notification-delivery?status=FAILED"));
         return Map.copyOf(paths);
     }

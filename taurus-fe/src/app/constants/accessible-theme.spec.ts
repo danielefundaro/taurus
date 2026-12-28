@@ -188,6 +188,25 @@ describe('accessible theme', () => {
         });
     }
 
+    // I selettori scrivono le voci non scelte sul proprio fondo, più scuro di quello delle card.
+    it('keeps the options of the light toggle buttons of Aura at 4.5:1 or more', () => {
+        const resolve = resolver(Aura, 'light');
+        const { root, icon } = accessibleComponents('Aura', Aura as any).togglebutton!;
+        const tokens = (Aura as any).components.togglebutton;
+        for (const [part, color] of [
+            ['label', root.color],
+            ['icon', icon.color]
+        ]) {
+            expect(contrast(resolve(color), resolve(tokens.root.background)))
+                .withContext(part)
+                .toBeGreaterThanOrEqual(4.5);
+        }
+        expect(half(root.color, 'dark')).toBe(half(tokens.root.color, 'dark'));
+        expect(half(icon.color, 'dark')).toBe(half(tokens.icon.color, 'dark'));
+        expect(accessibleComponents('Lara', Lara as any).togglebutton).toBeUndefined();
+        expect(accessibleComponents('Nora', Nora as any).togglebutton).toBeUndefined();
+    });
+
     // Con la 3 di @primeuix/themes uno scostamento solo chiaro sostituirebbe anche il modo scuro.
     for (const [name, preset] of Object.entries({ Aura, Lara, Nora } as Record<string, any>)) {
         it(`leaves the dark half of ${name} to the preset`, () => {

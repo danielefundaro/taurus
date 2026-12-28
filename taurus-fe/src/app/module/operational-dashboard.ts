@@ -6,6 +6,7 @@ export type DashboardOperationType =
     | 'LEGAL_ACCEPTANCE_REQUIRED'
     | 'CALENDAR_AVAILABILITY_REQUIRED'
     | 'CALENDAR_RESPONSES_MISSING'
+    | 'CALENDAR_STAFFING_INCOMPLETE'
     | 'EVENT_PREPARATION_BLOCKED'
     | 'EVENT_PREPARATION_ATTENTION'
     | 'EVENT_FOLLOW_UP_REQUIRED'
@@ -20,6 +21,7 @@ export type DashboardOperationType =
     | 'INVENTORY_ERASURES_PENDING'
     | 'FINANCE_MOVEMENTS_UNRECONCILED'
     | 'FINANCE_EVENTS_OPEN'
+    | 'MEMBERSHIP_FEES_OVERDUE'
     | 'NOTIFICATION_DELIVERY_FAILED';
 
 export interface OperationalSummary {
@@ -52,7 +54,7 @@ export interface OperationalDashboard {
 }
 
 /** Filtri del calendario che il server risolve con la stessa selezione delle righe della dashboard. */
-export type DashboardCalendarAttention = 'event-preparation' | 'event-follow-up';
+export type DashboardCalendarAttention = 'missing-availability' | 'staffing-incomplete' | 'event-preparation' | 'event-follow-up';
 
 /** Filtro dell'elenco dei brani che il server risolve con la stessa selezione della riga dei caricamenti non riusciti. */
 export type DashboardTrackAttention = 'upload-failed';

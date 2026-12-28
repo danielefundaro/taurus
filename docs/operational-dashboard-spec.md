@@ -156,12 +156,11 @@ Su desktop ogni attivita e una riga. Su mobile identita, descrizione e azione si
 
 ### Calendario personale: `CALENDAR_AVAILABILITY_REQUIRED`
 
-Destinatari:
+Destinatari: chi e atteso agli eventi, secondo `EventAudienceResolver`.
 
-- Super Admin e Admin per la propria disponibilita;
-- Archivista e Utente;
+- Utente per gli eventi `COMPLETE` e `PUBLIC`;
 - Utente Esterno per gli eventi `PUBLIC`;
-- Tesoriere soltanto se possiede anche una delle autorita partecipanti precedenti.
+- Super Admin, Admin, Archivista e Tesoriere soltanto se possiedono anche `ROLE_USER`, perche gli attesi si contano cosi anche per i gestori. Fino al 2026-11-23 la voce compariva a chi gestisce il tenant e all'archivista anche senza quel ruolo.
 
 Regola:
 
@@ -169,6 +168,7 @@ Regola:
 - evento non ancora iniziato;
 - data di inizio entro `calendar-look-ahead-days`, valore predefinito 14;
 - stato visibile al ruolo: `COMPLETE` o `PUBLIC` per `ROLE_USER`, solo `PUBLIC` per `ROLE_USER_EXTERNAL`;
+- con una [convocazione selettiva](event-convocations-spec.md), l'utente e tra i convocati;
 - nessuna riga `calendar_event_availability` per l'utente autenticato.
 
 Conteggio principale: numero di eventi a cui l'utente deve rispondere.
@@ -184,7 +184,7 @@ Collegamento: `/calendar?attention=my-missing-availability`.
 
 Destinatari: Super Admin e Admin del tenant attivo.
 
-La prima versione non introduce inviti espliciti per evento. Il pubblico atteso viene quindi derivato in modo deterministico:
+Il pubblico atteso e quello di `EventAudienceResolver`, lo stesso della preparazione e del calendario. Un evento con una [convocazione selettiva](event-convocations-spec.md) attende i suoi convocati; ogni altro evento, e tutti quelli di un tenant senza `EVENT_CONVOCATIONS`, segue la regola basata sui ruoli:
 
 - evento `COMPLETE`: utenti attivi con `ROLE_USER`;
 - evento `PUBLIC`: utenti attivi con `ROLE_USER` o `ROLE_USER_EXTERNAL`;
@@ -198,11 +198,25 @@ Severita:
 - `DANGER` se almeno un evento incompleto inizia entro 24 ore;
 - `WARNING` negli altri casi.
 
-Collegamento: `/calendar?attention=missing-availability`.
+I convocati e le loro risposte si contano nelle query di riepilogo che leggono gia le risposte, senza query in piu.
+
+Collegamento: `/calendar?attention=missing-availability`. L'elenco chiede al server gli eventi contati dalla riga, come per la preparazione.
 
 Con la funzionalita `EVENT_PREPARATION` attiva, un evento non entra in questo conteggio soltanto quando una voce di preparazione lo conta gia con la criticita `AVAILABILITY_INCOMPLETE`: un blocco entro l'orizzonte del calendario o un avviso entro sette giorni. Un evento tra sette e quattordici giorni con il solo avviso sulle disponibilita resta quindi in `CALENDAR_RESPONSES_MISSING`; la deduplicazione usa la stessa selezione che produce le righe di preparazione, non la sola presenza della criticita.
 
-Questa euristica deve essere sostituita da un pubblico invitato esplicito se in futuro gli eventi vengono indirizzati a sottoinsiemi di utenti. Fino ad allora non si devono inventare filtri per strumento o sezione musicale. Il pubblico invitato è progettato in [Convocazioni nominali e organico per parte](event-convocations-spec.md).
+### Organico non coperto: `CALENDAR_STAFFING_INCOMPLETE`
+
+Destinatari: Super Admin, Admin e Consiglio direttivo, con la funzionalita `EVENT_CONVOCATIONS`.
+
+Regola: eventi `COMPLETE` o `PUBLIC` non ancora iniziati, entro `calendar-look-ahead-days`, con un [organico richiesto](event-convocations-spec.md#organico-richiesto) in cui almeno uno strumento ha meno disponibili del necessario. Contano soltanto le persone attese, ciascuna per un solo strumento: quello di convocazione, oppure, quando l'evento si rivolge a tutti, il primo del profilo richiesto dall'organico.
+
+Conteggio principale: eventi coinvolti. La descrizione somma le persone ancora da trovare e nomina l'evento piu vicino, mai le persone.
+
+Severita: la stessa delle risposte mancanti, `DANGER` nelle ultime 24 ore e `WARNING` negli altri casi.
+
+Collegamento: `/calendar?attention=staffing-incomplete`.
+
+Un evento gia contato da una voce di preparazione con `AVAILABILITY_INCOMPLETE` esce da questa riga, con la stessa deduplicazione delle risposte mancanti: la preparazione riporta gli strumenti scoperti nel dettaglio di quella criticita.
 
 ### Preparazione eventi: `EVENT_PREPARATION_BLOCKED`, `EVENT_PREPARATION_ATTENTION`, `EVENT_FOLLOW_UP_REQUIRED`
 
@@ -327,6 +341,18 @@ Severita:
 
 Collegamento: `/finance?section=movements&reconciled=false`.
 
+### Quote associative: `MEMBERSHIP_FEES_OVERDUE`
+
+Destinatari: Super Admin, Admin, Consiglio direttivo e Tesoriere, con la funzionalità `MEMBERSHIP_FEES` effettiva (vedi [Quote associative annuali](membership-fees-spec.md)).
+
+Regola: posizioni non cancellate e non esenti di un piano non cancellato, con la scadenza del piano passata e un importo dovuto maggiore della somma dei pagamenti collegati. Una sola query aggregata conta le posizioni e legge la scadenza più vecchia.
+
+Conteggio principale: posizioni scadute. La descrizione riporta la scadenza più vecchia, senza nomi di soci né importi.
+
+Severita: sempre `WARNING`.
+
+Collegamento: `/finance?tab=fees&attention=overdue`.
+
 ### Consegna notifiche: `NOTIFICATION_DELIVERY_FAILED`
 
 Destinatari: Super Admin e Admin del tenant attivo.
@@ -359,8 +385,9 @@ Le attivita sono l'unione delle autorita presenti nel token, non il risultato di
 
 | Attivita | Super Admin | Admin | Tesoriere | Archivista | Utente | Utente esterno |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Disponibilita personale | si | si | solo con altro ruolo | si | si | solo `PUBLIC` |
+| Disponibilita personale | solo con `ROLE_USER` | solo con `ROLE_USER` | solo con `ROLE_USER` | solo con `ROLE_USER` | si | solo `PUBLIC` |
 | Risposte evento mancanti | si | si | no | no | no | no |
+| Organico non coperto | si | si | no | no | no | no |
 | Preparazione eventi bloccata o da verificare | si | si | no | no | no | no |
 | Eventi da chiudere | si | si | no | no | no | no |
 | Presa visione personale | se assegnatario | se assegnatario | se assegnatario | se assegnatario | si | se assegnatario |
@@ -371,6 +398,7 @@ Le attivita sono l'unione delle autorita presenti nel token, non il risultato di
 | Scadenze inventario personali | se assegnatario | se assegnatario | se assegnatario | se assegnatario | si | se assegnatario |
 | Guasti inventario non sicuri o limitanti | si | si | no | no | no | no |
 | Movimenti non riconciliati | si | si | si | no | no | no |
+| Quote associative scadute | si | si | si | no | no | no |
 | Consegne tecniche fallite | si | si | no | no | no | no |
 | Accettazione legale | si | si | si | si | si | si |
 
@@ -407,10 +435,10 @@ L'endpoint:
 - usa date ISO 8601 e istanti con offset.
 
 ```http
-GET /api/dashboard/operations/calendar-events?attention=event-preparation|event-follow-up
+GET /api/dashboard/operations/calendar-events?attention=event-preparation|event-follow-up|missing-availability|staffing-incomplete
 ```
 
-Restituisce gli identificativi degli eventi che le righe di preparazione contano, ordinati per scadenza e poi per identificativo, con `Cache-Control: no-store`. È riservato a Super Admin e Admin; usa la stessa selezione delle righe (`CalendarOperationProvider.attentionEventIds`), quindi l'elenco filtrato e il conteggio della dashboard coincidono. Un valore di `attention` diverso dai due ammessi risponde `400` con `dashboard.attention.invalid`. Senza `EVENT_PREPARATION` l'elenco è vuoto. Non dipende da `application.dashboard.enabled`: il collegamento resta valido anche se il widget non è attivo.
+Restituisce gli identificativi degli eventi che le righe dei gestori contano, ordinati per scadenza e poi per identificativo, con `Cache-Control: no-store`. È riservato a Super Admin e Admin; usa la stessa selezione delle righe (`CalendarOperationProvider.attentionEventIds`), quindi l'elenco filtrato e il conteggio della dashboard coincidono. Un valore di `attention` diverso dai quattro ammessi risponde `400` con `dashboard.attention.invalid`. Senza `EVENT_PREPARATION` i primi due elenchi sono vuoti, senza `EVENT_CONVOCATIONS` lo è l'ultimo. Non dipende da `application.dashboard.enabled`: il collegamento resta valido anche se il widget non è attivo.
 
 ### Risposta indicativa
 
@@ -629,8 +657,9 @@ Le pagine di destinazione devono interpretare i parametri senza eseguire automat
 
 | Percorso | Comportamento |
 | --- | --- |
-| `/calendar?attention=my-missing-availability` | eventi futuri visibili senza risposta personale |
-| `/calendar?attention=missing-availability` | eventi futuri con almeno una risposta attesa mancante |
+| `/calendar?attention=my-missing-availability` | eventi futuri a cui l'utente e atteso e non ha risposto |
+| `/calendar?attention=missing-availability` | eventi con almeno una risposta attesa mancante contati dalla dashboard, paginati sul server |
+| `/calendar?attention=staffing-incomplete` | eventi con l'organico richiesto non coperto contati dalla dashboard, paginati sul server |
 | `/inventory?view=mine&attention=pending-decisions` | assegnazioni personali da confermare |
 | `/inventory?attention=pending-decisions` | assegnazioni amministrative senza presa visione |
 | `/inventory?view=mine` | vista personale con il riquadro **Firme** degli atti da firmare |
@@ -735,7 +764,7 @@ Non si usano lock pessimisti per costruire la dashboard. Le operazioni di domini
 Obiettivi iniziali su ambiente di staging con un tenant realistico:
 
 - `p95` inferiore a 500 ms;
-- massimo 15 query aggregate per richiesta completa con la preparazione evento spenta, più al più 8 query fisse quando è attiva, qualunque sia il numero di eventi. Il limite era 12 prima delle [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni), che aggiungono una query ciascuna;
+- massimo 16 query aggregate per richiesta completa con la preparazione evento spenta, più al più 8 query fisse quando è attiva, qualunque sia il numero di eventi. Il limite era 12 prima delle [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni), che aggiungono una query ciascuna, e 15 prima della voce dell'organico;
 - nessun caricamento N+1;
 - risposta inferiore a 32 kB;
 - nessun accesso a file binari o OpenSearch per costruire le attivita;
@@ -754,9 +783,11 @@ Se un provider supera stabilmente 200 ms, deve essere ottimizzato o reso facolta
 | Query per richiesta | al massimo 12 | 11 |
 | Dimensione della risposta | sotto 32 kB | circa 2,4 kB |
 
-Con le [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni) il limite sale a 15 query e il dataset aggiunge compensi previsti, richieste di cancellazione e 5.000 job di caricamento. Al 2026-11-20, in una esecuzione: 14 query, `p95` di 178 ms, provider più lento (Inventario) a 25 ms, risposta di circa 3,5 kB.
+Con le [Nuove voci della dashboard operativa](operational-dashboard-extensions-spec.md#query-e-prestazioni) il limite sale a 15 query e il dataset aggiunge compensi previsti, richieste di cancellazione e 5.000 job di caricamento. Al 2026-11-20, in una esecuzione: 14 query, `p95` di 178 ms, provider più lento (Inventario) a 25 ms, risposta di circa 3,5 kB. Dal 2026-11-22 il dataset contiene anche il piano delle [quote associative](membership-fees-spec.md) dell'anno precedente, scaduto, con una posizione per socio e un terzo dei pagamenti: la voce `MEMBERSHIP_FEES_OVERDUE` aggiunge una query e la richiesta completa ne conta 15, esattamente il limite. In una esecuzione: `p95` di 357 ms, provider Economia a 46 ms, risposta di circa 3,9 kB.
 
-Con la preparazione evento attiva `EventPreparationIT` misura la stessa richiesta di un amministratore: le query passano da 11 a 19, cioè 8 della preparazione, le stesse con 2 o con 15 eventi candidati.
+Dal 2026-11-23, con le [convocazioni](event-convocations-spec.md), il limite è 16 e il dataset ha un evento su due con convocazione selettiva e l'organico richiesto su tutti. La voce `CALENDAR_STAFFING_INCOMPLETE` aggiunge una query, ma l'amministratore del dataset non è fra gli attesi e la sua voce personale non si interroga più: la richiesta completa resta a 15 query. In una esecuzione: `p95` di 91 ms. Non è confrontabile con la misura del giorno prima, perché il carico della macchina era diverso.
+
+Con la preparazione evento attiva `EventPreparationIT` misura la stessa richiesta di un amministratore: le query passano da 11 a 19, cioè 8 della preparazione, le stesse con 2 o con 15 eventi candidati. Con convocati e organico su ogni evento le query della preparazione restano 8, perché si leggono insieme alle risposte: la richiesta completa passa da 14 a 22.
 
 I piani generici di PostgreSQL (`EXPLAIN (GENERIC_PLAN)`) di ogni query finiscono in `taurus-be/target/dashboard-query-plans.txt`:
 

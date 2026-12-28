@@ -20,6 +20,16 @@ public final class RoleGroups {
     /** Who manages the association: catalogue, finance, inventory, calendar, events and users. */
     private static final String[] TENANT_MANAGERS = { AuthoritiesConstants.SUPER_ADMIN, AuthoritiesConstants.ADMIN, AuthoritiesConstants.BOARD };
 
+    /** Every role of the tenant but the external user: with one of them the calendar shows the internal events too. */
+    private static final String[] MEMBERS = {
+        AuthoritiesConstants.SUPER_ADMIN,
+        AuthoritiesConstants.ADMIN,
+        AuthoritiesConstants.BOARD,
+        AuthoritiesConstants.TREASURER,
+        AuthoritiesConstants.ARCHIVIST,
+        AuthoritiesConstants.USER,
+    };
+
     public static final Set<RoleEnum> TENANT_ADMIN_ROLES = Set.of(RoleEnum.ROLE_SUPER_ADMIN, RoleEnum.ROLE_ADMIN);
 
     public static final Set<RoleEnum> TENANT_MANAGER_ROLES = Set.of(RoleEnum.ROLE_SUPER_ADMIN, RoleEnum.ROLE_ADMIN, RoleEnum.ROLE_BOARD);
@@ -62,6 +72,10 @@ public final class RoleGroups {
 
     public static String[] financeManagers() {
         return tenantManagersAnd(AuthoritiesConstants.TREASURER);
+    }
+
+    public static String[] members() {
+        return MEMBERS.clone();
     }
 
     public static boolean isTenantAdmin(Authentication authentication) {

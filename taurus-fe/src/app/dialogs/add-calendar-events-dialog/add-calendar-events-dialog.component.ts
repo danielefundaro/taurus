@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -8,19 +8,23 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
-import { CalendarEventDialogResult, CalendarEventSeriesPreview, CalendarEventSeriesRequest, CalendarEvents, RecurrenceEndType, RecurrenceFrequency, RecurrenceWeekDay } from '../../module';
+import { CalendarEventDialogResult, CalendarEventSeriesPreview, CalendarEventSeriesRequest, CalendarEvents, EnsembleInstrument, RecurrenceEndType, RecurrenceFrequency, RecurrenceWeekDay } from '../../module';
 import { CalendarEventSeriesService, TenantFeatureService } from '../../service';
 import { first } from 'rxjs';
+import { ConvocationEditorComponent } from '../../components/convocation-editor/convocation-editor.component';
+import { ConvocationDraft, creationRequest, draftProblem, emptyDraft, MemberOption, StaffingDraftRow, staffingProblem } from '../../components/convocation-editor/convocation-draft';
+import { ConvocationReferenceService } from '../../components/convocation-editor/convocation-reference.service';
 import { DialogShellComponent } from '../../components/dialog-shell/dialog-shell.component';
 import { FormFieldComponent } from '../../components/form-field/form-field.component';
+import { StaffingEditorComponent } from '../../components/staffing-editor/staffing-editor.component';
 
 @Component({
     selector: 'app-add-calendar-events-dialog',
-    imports: [ButtonModule, InputTextModule, InputNumberModule, SelectModule, DatePickerModule, FluidModule, FormsModule, CommonModule, DialogShellComponent, FormFieldComponent],
+    imports: [ButtonModule, InputTextModule, InputNumberModule, SelectModule, DatePickerModule, FluidModule, FormsModule, CommonModule, DialogShellComponent, FormFieldComponent, ConvocationEditorComponent, StaffingEditorComponent],
     changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './add-calendar-events-dialog.component.html'
 })
-export class AddCalendarEventsDialogComponent {
+export class AddCalendarEventsDialogComponent implements OnInit {
     protected event: CalendarEvents;
     protected recurring = false;
     protected frequency: RecurrenceFrequency = 'WEEKLY';
@@ -34,6 +38,12 @@ export class AddCalendarEventsDialogComponent {
     /** Una chiave per dialog: il secondo invio dopo un timeout ritrova la serie invece di crearne un'altra. */
     private readonly idempotencyKey = AddCalendarEventsDialogComponent.newKey();
     protected readonly financeEnabled;
+    protected readonly eventConvocationsEnabled;
+    /** Gli stessi riquadri del dettaglio: valgono per l'evento o per tutte le occorrenze della serie. */
+    protected convocation: ConvocationDraft = emptyDraft();
+    protected staffing: StaffingDraftRow[] = [];
+    protected instruments: EnsembleInstrument[] = [];
+    protected members: MemberOption[] = [];
     protected readonly frequencyOptions: { value: RecurrenceFrequency; label: string }[] = [
         { value: 'DAILY', label: 'Giornaliera' },
         { value: 'WEEKLY', label: 'Settimanale' },
@@ -54,9 +64,11 @@ export class AddCalendarEventsDialogComponent {
         private readonly dialogRef: DynamicDialogRef<AddCalendarEventsDialogComponent>,
         private readonly config: DynamicDialogConfig,
         private readonly seriesService: CalendarEventSeriesService,
-        tenantFeatureService: TenantFeatureService
+        tenantFeatureService: TenantFeatureService,
+        private readonly convocationReferenceService: ConvocationReferenceService
     ) {
         this.financeEnabled = tenantFeatureService.financeEnabled;
+        this.eventConvocationsEnabled = tenantFeatureService.eventConvocationsEnabled;
         this.event = new CalendarEvents();
         if (config.data?.startDate) {
             this.event.startDate = new Date(config.data.startDate);
@@ -64,16 +76,32 @@ export class AddCalendarEventsDialogComponent {
         this.syncInitialWeekDay();
     }
 
+    ngOnInit(): void {
+        if (!this.eventConvocationsEnabled()) return;
+        this.convocationReferenceService
+            .load()
+            .pipe(first())
+            .subscribe((reference) => {
+                this.instruments = reference.instruments;
+                this.members = reference.members;
+            });
+    }
+
+    protected get convocationInvalid(): boolean {
+        return !!draftProblem(this.convocation) || !!staffingProblem(this.staffing);
+    }
+
     protected cancel(): void {
         this.dialogRef.close();
     }
 
     protected save(): void {
-        if (!this.event.name?.trim() || !this.event.startDate || this.recurrenceInvalid) return;
+        if (!this.event.name?.trim() || !this.event.startDate || this.recurrenceInvalid || this.convocationInvalid) return;
         if (!this.financeEnabled()) {
             this.event.fee = undefined;
             this.event.costs = [];
         }
+        this.event.convocation = this.eventConvocationsEnabled() ? creationRequest(this.convocation, this.staffing) : undefined;
         const result: CalendarEventDialogResult = this.recurring ? { series: this.buildSeriesRequest() } : { event: this.event };
         this.dialogRef.close(result);
     }

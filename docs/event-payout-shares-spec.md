@@ -384,6 +384,8 @@ La simulazione non genera notifiche: è una lettura.
 
 Una nuova scheda `Compensi` nella sezione Economia, con tre viste: **Simulazione** di un evento, **Quote per socio** e **Parametri**. Dalla pagina dell'evento, un pulsante `Ripartisci compenso` apre direttamente la simulazione di quell'evento. Scheda e pulsante compaiono soltanto quando `eventPayoutsEnabled` è vero nel `TenantFeatureService` del frontend, e senza la funzionalità effettiva il frontend non chiama gli endpoint dei compensi.
 
+La scheda, una volta aperta, resta in memoria. Ogni volta che si torna su `Compensi` da un'altra scheda di Economia, si rileggono dal backend la simulazione dell'evento aperto, l'elenco **Quote per socio** se è già stato aperto e il socio aperto. Restano vista, evento, anteprima di percentuale e passo e righe scelte che hanno ancora un residuo. Un importo scritto in una riga resta finché il residuo della riga non cambia; altrimenti la riga propone il nuovo residuo. Così l'eliminazione di un movimento di liquidazione nella scheda **Movimenti** riporta subito le quote fra quelle dovute, senza ricaricare la pagina. I parametri non si rileggono, perché i movimenti non li cambiano.
+
 La [guida di pagina](guided-tour-spec.md) di Economia presenta la scheda con la tappa `page.finance.payouts`, ancorata all'intestazione della scheda (`finance.tabPayouts`), per Gestori e Tesoriere: dice che cosa vi si fa e ricorda di fissare per prima cosa i parametri. Come la scheda, la tappa richiede `EVENT_PAYOUTS` effettiva.
 
 ### Simulazione in tempo reale
@@ -409,6 +411,8 @@ Selezionato un socio, l'elenco delle sue quote reali e dei suoi pagamenti fissi 
 ### Parametri
 
 Elenco delle versioni in ordine di decorrenza, con percentuale, passo, autore e data di creazione. L'autore è il nome e cognome del socio che ha creato la versione, come nelle notifiche, e mai l'identificativo di Keycloak registrato nei campi di audit; se quell'identità non corrisponde a un socio del tenant la cella resta vuota. La creazione di una versione con decorrenza anteriore a oggi avvisa esplicitamente quali eventi già liquidati ricadrebbero nel nuovo calcolo, prima di salvare.
+
+Salvare o eliminare una versione può cambiare le quote di ogni evento del suo periodo, non solo dell'evento aperto. Per questo la scheda ricalcola la simulazione dell'evento aperto, togliendo l'anteprima, e rilegge l'elenco **Quote per socio** e il socio aperto, conservando le righe scelte.
 
 ## Sicurezza e isolamento
 
@@ -475,6 +479,8 @@ Metriche utili: eventi con quote non ancora liquidate, totale dovuto per tenant,
 - l'anteprima del passo non salva nulla;
 - scheda `Compensi` e pulsante `Ripartisci compenso` assenti, senza chiamate agli endpoint dei compensi, quando la funzionalità non è effettiva;
 - disattivazione mentre la scheda è aperta: la scheda sparisce e l'utente resta nella pagina Economia;
+- ritorno sulla scheda da un'altra scheda di Economia: simulazione, quote per socio e socio aperto si rileggono una volta, con anteprima, righe scelte e importi scritti dei residui invariati conservati;
+- dopo il salvataggio o l'eliminazione di una versione dei parametri si rileggono anche le quote per socio e il socio aperto, non solo la simulazione;
 - checkbox **Compensi ai presenti** nel gruppo Estensioni del dettaglio tenant, che richiede Economia e Calendario.
 
 ## Criteri di accettazione
@@ -495,7 +501,7 @@ Metriche utili: eventi con quote non ancora liquidate, totale dovuto per tenant,
 - si liquidano soltanto la quota reale e il pagamento fisso, e registrare una liquidazione non li modifica;
 - la liquidazione genera un solo movimento di uscita, con il dettaglio per evento consultabile;
 - una liquidazione parziale lascia dovuto il residuo;
-- l'eliminazione del movimento riporta le quote fra quelle dovute;
+- l'eliminazione del movimento riporta le quote fra quelle dovute, e la scheda `Compensi` lo mostra appena si torna su di essa, senza ricaricare la pagina;
 - nessun dato attraversa il confine dello schema tenant;
 - la simulazione non salva nulla finché non si liquida;
 - la funzionalità è spenta per impostazione predefinita, si attiva per singolo tenant ed è effettiva soltanto con Economia e Calendario attivi;

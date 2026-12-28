@@ -1,7 +1,8 @@
 import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { Params } from '@angular/router';
 import { ImportsModule } from '../../../../imports';
-import { EventPreparationConfiguration, EventPreparationEvaluation, EventPreparationIssue, EventPreparationIssueDetail, EventPreparationView, PreparationArea } from '../../../../module';
+import { EventPreparationConfiguration, EventPreparationEvaluation, EventPreparationIssue, EventPreparationIssueDetail, EventPreparationView, PreparationArea, StaffingCoverage } from '../../../../module';
+import { staffingSummary } from '../../../../components/convocation-editor/convocation-draft';
 import { focusFragment } from '../../../_shared/focus-fragment';
 import { actionLabel, AREA_LABELS, CLOSURE_LABELS, isAnchor, issueSeverity, PHASE_LABELS, SEVERITY_LABELS, sortIssues, STATUS_LABELS, statusSeverity } from './preparation-labels';
 
@@ -45,6 +46,8 @@ export class PreparationSummaryComponent implements OnChanges {
     @Input() availability?: EventPreparationView['availability'];
     @Input() programCount = 0;
     @Input() materialsCount = 0;
+    /** Organico richiesto: prima dell'evento contano i disponibili, dopo i presenti. */
+    @Input() staffing?: StaffingCoverage[];
     /** Only administrators change the requirements, so only they are told about the areas left out. */
     @Input() administrator = false;
 
@@ -80,6 +83,10 @@ export class PreparationSummaryComponent implements OnChanges {
 
     protected get closureLabel(): string {
         return CLOSURE_LABELS[this.evaluation.closureStatus];
+    }
+
+    protected get staffingText(): string {
+        return staffingSummary(this.staffing ?? []);
     }
 
     protected get progressText(): string {

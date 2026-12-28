@@ -13,6 +13,7 @@ import com.fundaro.zodiac.taurus.domain.CalendarEventAvailability;
 import com.fundaro.zodiac.taurus.domain.CalendarEvents;
 import com.fundaro.zodiac.taurus.domain.Tracks;
 import com.fundaro.zodiac.taurus.domain.Users;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
@@ -27,11 +28,16 @@ import com.fundaro.zodiac.taurus.domain.inventory.InventoryAssignmentStatus;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryCondition;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryItem;
 import com.fundaro.zodiac.taurus.repository.*;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
 import com.fundaro.zodiac.taurus.repository.eventpreparation.*;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
 import com.fundaro.zodiac.taurus.repository.inventory.*;
 import com.fundaro.zodiac.taurus.security.AuthoritiesConstants;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
+import com.fundaro.zodiac.taurus.domain.convocation.EventPeople;
+import com.fundaro.zodiac.taurus.domain.convocation.EventPeople.Invitation;
+import com.fundaro.zodiac.taurus.domain.convocation.StaffingRequirement;
+import com.fundaro.zodiac.taurus.service.dto.convocation.ConvocationDtos.Staffing;
 import com.fundaro.zodiac.taurus.service.eventpreparation.EventPreparationService.DashboardEntry;
 import com.fundaro.zodiac.taurus.service.impl.NotificationOutboxPublisher;
 import com.fundaro.zodiac.taurus.service.notification.NotificationCommand;
@@ -668,6 +674,64 @@ class EventPreparationServiceTest {
     }
 
     @Test
+    void theInviteesReplaceTheAssociationAmongTheExpectedPeople() {
+        CalendarEventPreparation plan = plan();
+        plan.setAvailabilityRequired(true);
+        givenPlan(plan);
+        participants(participant("invited", RoleEnum.ROLE_USER, 3L, "Tromba"), participant("other", RoleEnum.ROLE_USER, 3L, "Tromba"));
+        convocation(ConvocationMode.SELECTED, Map.of("other", CalendarEventAvailability.Availability.AVAILABLE), Map.of("invited", new Invitation(1L, 3L)), List.of());
+
+        View result = service.get(42L);
+
+        assertThat(result.availability().expected()).isEqualTo(1);
+        assertThat(result.availability().available()).isZero();
+        assertThat(result.availability().missing()).isEqualTo(1);
+        assertThat(issue(result, "AVAILABILITY_INCOMPLETE").details()).extracting(IssueDetail::reason).containsExactly("BELOW_MINIMUM", "RESPONSES_MISSING");
+        verify(preparations, never()).findResponses(any());
+
+        when(features.isEnabled(TenantFeature.EVENT_CONVOCATIONS)).thenReturn(false);
+        assertThat(service.get(42L).availability().expected()).isEqualTo(2);
+    }
+
+    @Test
+    void theStaffingNamesEveryInstrumentStillToCoverAndReplacesTheEstimate() {
+        CalendarEventPreparation plan = plan();
+        plan.setAvailabilityRequired(true);
+        plan.setProgramRequired(true);
+        plan.setScoresRequired(true);
+        givenPlan(plan);
+        program(entry(track(7L, "Marcia", StateEnum.COMPLETE), 0));
+        scores(score(7L, 1L, "Tromba", false, 3L, "Tromba", 11L, "tromba.pdf"));
+        participants(participant("trumpet", RoleEnum.ROLE_USER, 3L, "Tromba"), participant("clarinet", RoleEnum.ROLE_USER, 4L, "Clarinetto"),
+            participant("second", RoleEnum.ROLE_USER, 4L, "Clarinetto"));
+        convocation(ConvocationMode.ALL, Map.of("trumpet", CalendarEventAvailability.Availability.AVAILABLE, "clarinet", CalendarEventAvailability.Availability.AVAILABLE, "second", CalendarEventAvailability.Availability.UNAVAILABLE), Map.of(),
+            List.of(new StaffingRequirement(4L, "Clarinetto", 4), new StaffingRequirement(3L, "Tromba", 1)));
+
+        View result = service.get(42L);
+
+        assertThat(issue(result, "AVAILABILITY_INCOMPLETE").details()).extracting(IssueDetail::relatedId, IssueDetail::label, IssueDetail::reason, IssueDetail::message)
+            .containsExactly(tuple(4L, "Clarinetto", "BELOW_REQUIRED", "1 disponibile su 4"));
+        assertThat(result.evaluation().issues()).extracting(Issue::code).doesNotContain("INSTRUMENT_NOT_COVERED");
+        assertThat(result.staffing()).extracting(Staffing::instrumentName, Staffing::required, Staffing::available, Staffing::unavailable, Staffing::missing, Staffing::present)
+            .containsExactly(tuple("Clarinetto", 4, 1, 1, 0, null), tuple("Tromba", 1, 1, 0, 0, null));
+        assertThat(issue(service.getCatalogue(42L), "AVAILABILITY_INCOMPLETE").details()).extracting(IssueDetail::label, IssueDetail::reason)
+            .containsExactly(tuple("Organico", "BELOW_REQUIRED"));
+        assertThat(service.getCatalogue(42L).staffing()).isEmpty();
+    }
+
+    @Test
+    void afterTheEventTheStaffingMeetsThePresencesByInstrumentOfTheInvitation() {
+        endEvent();
+        givenPlan(plan());
+        participants(participant("invited", RoleEnum.ROLE_USER, 3L, "Tromba"));
+        // Plays the trumpet, but was invited for the clarinet; who came without an invitation does not count.
+        convocation(ConvocationMode.SELECTED, Map.of("invited", CalendarEventAvailability.Availability.AVAILABLE), Map.of("invited", new Invitation(71L, 4L)), List.of(new StaffingRequirement(4L, "Clarinetto", 2)));
+        when(preparations.findPresences(any())).thenReturn(List.of(new Object[]{42L, 71L, null, null}, new Object[]{42L, 72L, null, null}));
+
+        assertThat(service.get(42L).staffing()).extracting(Staffing::required, Staffing::available, Staffing::present).containsExactly(tuple(2, 1, 1));
+    }
+
+    @Test
     void issueDetailsAreCappedButCounted() {
         CalendarEventPreparation plan = plan();
         plan.setProgramRequired(true);
@@ -759,6 +823,13 @@ class EventPreparationServiceTest {
         return plan;
     }
 
+    private void convocation(ConvocationMode mode, Map<String, CalendarEventAvailability.Availability> answers, Map<String, Invitation> invitees, List<StaffingRequirement> staffing) {
+        event.setConvocationMode(mode);
+        ConvocationRepository convocations = mock(ConvocationRepository.class);
+        when(convocations.people(any())).thenReturn(Map.of(42L, new EventPeople(answers, invitees, staffing)));
+        service.setConvocations(convocations);
+    }
+
     private void participants(Object[]... rows) {
         when(preparations.findParticipants(any())).thenReturn(Arrays.asList(rows));
     }
@@ -782,7 +853,7 @@ class EventPreparationServiceTest {
     }
 
     private static Object[] participant(String keycloakId, RoleEnum role, Long instrumentId, String instrumentName) {
-        return new Object[]{keycloakId, role, instrumentId, instrumentName};
+        return new Object[]{keycloakId, role, instrumentId, instrumentName, (long) keycloakId.hashCode()};
     }
 
     private static Object[] response(String keycloakId, CalendarEventAvailability.Availability answer) {

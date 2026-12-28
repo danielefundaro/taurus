@@ -4,6 +4,7 @@ import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationAudienceType;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationOutboxAudience;
 import com.fundaro.zodiac.taurus.repository.UsersRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
 import com.fundaro.zodiac.taurus.utils.keycloak.service.KeycloakService;
 
 import java.util.Collection;
@@ -11,6 +12,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +22,16 @@ public class NotificationRecipientResolver {
 
     private final UsersRepository usersRepository;
     private final KeycloakService keycloakService;
+    private ConvocationRepository convocations;
 
     public NotificationRecipientResolver(UsersRepository usersRepository, KeycloakService keycloakService) {
         this.usersRepository = usersRepository;
         this.keycloakService = keycloakService;
+    }
+
+    @Autowired
+    void setConvocations(ConvocationRepository value) {
+        convocations = value;
     }
 
     public Set<String> resolve(Collection<NotificationOutboxAudience> audiences) {
@@ -37,6 +45,8 @@ public class NotificationRecipientResolver {
                 add(recipients, audience.getValue());
             } else if (audience.getType() == NotificationAudienceType.ALL_ACTIVE_USERS) {
                 allActiveUsers = true;
+            } else if (audience.getType() == NotificationAudienceType.EVENT_INVITEES && convocations != null) {
+                convocations.activeInvitees(Long.valueOf(audience.getValue())).forEach(value -> add(recipients, value));
             }
         }
         if (allActiveUsers) usersRepository.findAllActiveKeycloakIds().forEach(value -> add(recipients, value));

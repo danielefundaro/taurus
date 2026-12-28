@@ -6,4 +6,6 @@ export class CalendarEventsCriteria extends CommonOpenSearchCriteria {
     endDate?: DateFilter;
     location?: StringFilter;
     state?: StateFilter;
+    /** I soli eventi per cui chi legge è atteso: convocato, o parte dell'associazione a cui l'evento si rivolge. */
+    convokedOnly?: boolean;
 }

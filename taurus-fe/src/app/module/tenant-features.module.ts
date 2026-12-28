@@ -12,7 +12,10 @@ export enum TenantFeature {
     INVENTORY_SIGNATURE = 'INVENTORY_SIGNATURE',
     CALENDAR = 'CALENDAR',
     EVENT_PAYOUTS = 'EVENT_PAYOUTS',
-    SCORE_WRITING = 'SCORE_WRITING'
+    SCORE_WRITING = 'SCORE_WRITING',
+    MEMBERSHIP_FEES = 'MEMBERSHIP_FEES',
+    EVENT_CONVOCATIONS = 'EVENT_CONVOCATIONS',
+    ATTENDANCE_STATISTICS = 'ATTENDANCE_STATISTICS'
 }
 
 export interface TenantFeatures {
@@ -33,6 +36,9 @@ export interface TenantFeatures {
     calendarEnabled: boolean;
     eventPayoutsEnabled: boolean;
     scoreWritingEnabled: boolean;
+    membershipFeesEnabled: boolean;
+    eventConvocationsEnabled: boolean;
+    attendanceStatisticsEnabled: boolean;
 }
 
 export interface TenantFeatureCapability {

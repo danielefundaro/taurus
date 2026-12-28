@@ -1,5 +1,6 @@
 package com.fundaro.zodiac.taurus.aop.notices;
 
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialDirection;
@@ -12,6 +13,7 @@ import com.fundaro.zodiac.taurus.domain.notification.NotificationAudienceType;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationSeverity;
 import com.fundaro.zodiac.taurus.domain.notification.NotificationSource;
 import com.fundaro.zodiac.taurus.service.*;
+import com.fundaro.zodiac.taurus.service.convocation.ConvocationService;
 import com.fundaro.zodiac.taurus.service.dto.AlbumsDTO;
 import com.fundaro.zodiac.taurus.service.dto.CalendarEventsDTO;
 import com.fundaro.zodiac.taurus.service.dto.TenantsDTO;
@@ -160,6 +162,92 @@ class NoticesAspectTest {
                 NotificationAudience.role(RoleEnum.ROLE_SUPER_ADMIN)
             )
         );
+    }
+
+    private static final Set<NotificationAudience> MANAGERS_AND_INVITEES = Set.of(
+        NotificationAudience.role(RoleEnum.ROLE_ADMIN),
+        NotificationAudience.role(RoleEnum.ROLE_BOARD),
+        NotificationAudience.role(RoleEnum.ROLE_SUPER_ADMIN),
+        NotificationAudience.role(RoleEnum.ROLE_ARCHIVIST),
+        NotificationAudience.eventInvitees(42L)
+    );
+
+    @Test
+    void aSelectiveEventIsAnnouncedToItsInviteesAlsoWhenItIsNotPublic() throws Throwable {
+        for (StateEnum state : List.of(StateEnum.COMPLETE, StateEnum.PUBLIC)) {
+            org.mockito.Mockito.reset(publisher);
+            invoke("onSave", joinPoint("save", event(state, "Teatro", ConvocationMode.SELECTED), authentication));
+            assertThat(capturePublisherCommand().audiences()).as(state.name()).containsExactlyInAnyOrderElementsOf(MANAGERS_AND_INVITEES);
+        }
+    }
+
+    @Test
+    void aGeneralEventIsAnnouncedAsBefore() throws Throwable {
+        invoke("onSave", joinPoint("save", event(StateEnum.COMPLETE, "Teatro", ConvocationMode.ALL), authentication));
+        assertThat(capturePublisherCommand().audiences()).doesNotContain(NotificationAudience.eventInvitees(42L)).hasSize(4);
+
+        org.mockito.Mockito.reset(publisher);
+        invoke("onSave", joinPoint("save", event(StateEnum.PUBLIC, "Teatro", null), authentication));
+        assertThat(capturePublisherCommand().audiences()).contains(NotificationAudience.allActiveUsers());
+    }
+
+    @Test
+    void aSelectiveDraftStaysBetweenTheManagers() throws Throwable {
+        invoke("onSave", joinPoint("save", event(StateEnum.DRAFT, "Teatro", ConvocationMode.SELECTED), authentication));
+        assertThat(capturePublisherCommand().audiences()).hasSize(4).doesNotContain(NotificationAudience.eventInvitees(42L));
+    }
+
+    @Test
+    void aRelevantChangeOfASelectiveEventReachesWhoIsComingToo() throws Throwable {
+        ConvocationService convocations = mock(ConvocationService.class);
+        when(convocations.available(42L, StateEnum.COMPLETE)).thenReturn(List.of("coming"));
+        aspect.setConvocations(convocations);
+
+        NotificationCommand moved = update(event(StateEnum.COMPLETE, "Teatro", ConvocationMode.SELECTED), event(StateEnum.COMPLETE, "Piazza", ConvocationMode.SELECTED));
+        assertThat(moved.title()).isEqualTo("Evento: aggiornato");
+        assertThat(moved.audiences()).containsAll(MANAGERS_AND_INVITEES).contains(NotificationAudience.user("coming"));
+
+        NotificationCommand renamed = update(event(StateEnum.COMPLETE, "Teatro", ConvocationMode.SELECTED), event(StateEnum.COMPLETE, "Teatro", ConvocationMode.SELECTED));
+        assertThat(renamed.audiences()).hasSize(4);
+    }
+
+    @Test
+    void theStateOfASelectiveEventDecidesWhoHearsOfItsUpdate() throws Throwable {
+        ConvocationService convocations = mock(ConvocationService.class);
+        when(convocations.available(42L, StateEnum.PUBLIC)).thenReturn(List.of("coming"));
+        aspect.setConvocations(convocations);
+
+        NotificationCommand published = update(event(StateEnum.DRAFT, "Teatro", ConvocationMode.SELECTED), event(StateEnum.COMPLETE, "Teatro", ConvocationMode.SELECTED));
+        assertThat(published.title()).isEqualTo("Evento: pubblicato");
+        assertThat(published.audiences()).containsExactlyInAnyOrderElementsOf(MANAGERS_AND_INVITEES);
+
+        NotificationCommand withdrawn = update(event(StateEnum.PUBLIC, "Teatro", ConvocationMode.SELECTED), event(StateEnum.DRAFT, "Teatro", ConvocationMode.SELECTED));
+        assertThat(withdrawn.title()).isEqualTo("Evento: rimosso");
+        assertThat(withdrawn.audiences()).containsAll(MANAGERS_AND_INVITEES).contains(NotificationAudience.user("coming"));
+
+        org.mockito.Mockito.reset(publisher);
+        invoke("onDelete", joinPoint("delete", event(StateEnum.PUBLIC, "Teatro", ConvocationMode.SELECTED), 42L, authentication));
+        assertThat(capturePublisherCommand().audiences()).containsAll(MANAGERS_AND_INVITEES).contains(NotificationAudience.user("coming"))
+            .doesNotContain(NotificationAudience.allActiveUsers());
+    }
+
+    private NotificationCommand update(CalendarEventsDTO before, CalendarEventsDTO after) throws Throwable {
+        org.mockito.Mockito.reset(publisher);
+        when(calendarEventsService.findOne(42L, authentication)).thenReturn(Optional.of(before));
+        invoke("onUpdate", targetJoinPoint("update", after, mock(CalendarEventsServiceImpl.class), 42L, after, authentication));
+        return capturePublisherCommand();
+    }
+
+    private static CalendarEventsDTO event(StateEnum state, String location, ConvocationMode mode) {
+        CalendarEventsDTO event = new CalendarEventsDTO();
+        event.setId(42L);
+        event.setName("Prova di sezione");
+        event.setState(state);
+        event.setStartDate(new Date(1_800_000_000_000L));
+        event.setEndDate(new Date(1_800_007_200_000L));
+        event.setLocation(location);
+        event.setConvocationMode(mode);
+        return event;
     }
 
     @Test

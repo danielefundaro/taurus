@@ -26,9 +26,19 @@ const preferences = (overrides: Partial<NotificationPreferences> = {}): Notifica
 });
 
 describe('ProfileComponent notification preferences', () => {
-    beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: Keycloak, useValue: {} }, { provide: GuidedTourService, useValue: { tour: signal(null), load: () => of(null) } }] }));
+    beforeEach(() =>
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: Keycloak, useValue: {} },
+                { provide: GuidedTourService, useValue: { tour: signal(null), load: () => of(null) } }
+            ]
+        })
+    );
 
-    function create(initial: NotificationPreferences = preferences(), browser: { supported: boolean; permission: PushPermission } = { supported: true, permission: 'default' }): {
+    function create(
+        initial: NotificationPreferences = preferences(),
+        browser: { supported: boolean; permission: PushPermission } = { supported: true, permission: 'default' }
+    ): {
         component: ProfileComponent;
         preferencesService: jasmine.SpyObj<NotificationPreferencesService>;
         pushNotificationService: Pushes;
@@ -52,16 +62,7 @@ describe('ProfileComponent notification preferences', () => {
         } as unknown as TenantFeatureService;
 
         const component = TestBed.runInInjectionContext(
-            () =>
-                new ProfileComponent(
-                    { isUser: true, isUserExternal: false } as unknown as KeycloakService,
-                    {} as UsersService,
-                    {} as ConfirmService,
-                    toastService,
-                    pushNotificationService,
-                    preferencesService,
-                    features
-                )
+            () => new ProfileComponent({ isUser: true, isUserExternal: false } as unknown as KeycloakService, {} as UsersService, {} as ConfirmService, toastService, pushNotificationService, preferencesService, features)
         );
         component['loadNotificationPreferences']();
         return { component, preferencesService, pushNotificationService, toastService };
@@ -86,6 +87,27 @@ describe('ProfileComponent notification preferences', () => {
 
         categories.forEach((category) => (category.pushMode = 'OFF'));
         expect(component['usesDigest']).toBeFalse();
+    });
+
+    it('shows the own membership fees to the members only with the feature', () => {
+        const features = (enabled: boolean) => ({ membershipFeesEnabled: () => enabled }) as unknown as TenantFeatureService;
+        const build = (external: boolean, enabled: boolean) =>
+            TestBed.runInInjectionContext(
+                () =>
+                    new ProfileComponent(
+                        { isUser: !external, isUserExternal: external } as unknown as KeycloakService,
+                        {} as UsersService,
+                        {} as ConfirmService,
+                        {} as ToastService,
+                        {} as PushNotificationService,
+                        {} as NotificationPreferencesService,
+                        features(enabled)
+                    )
+            );
+
+        expect(build(false, true)['ownMembershipFeesVisible']).toBeTrue();
+        expect(build(false, false)['ownMembershipFeesVisible']).toBeFalse();
+        expect(build(true, true)['ownMembershipFeesVisible']).toBeFalse();
     });
 
     // Lo stato sporco è quello che alimenta la guardia di uscita: un cambio della matrice deve contare.

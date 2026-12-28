@@ -8,6 +8,10 @@ import { ChildrenEntities, TenantFeature, Tenants } from '../../../module';
 import { DateConverterPipe } from '../../../pipe';
 import { ConfirmService, KeycloakService, TenantFeatureService, TenantsService, ToastService } from '../../../service';
 
+/** Il promemoria al titolare del trattamento, chiesto dalla specifica prima di accendere le statistiche. */
+const ATTENDANCE_STATISTICS_NOTICE =
+    'Le statistiche trattano dati personali dei soci: disponibilità e presenze di ciascuno, elaborate in un periodo. Prima di attivarle il tenant valuta la finalità e, se necessario, aggiorna l’informativa ai soci. Ogni socio potrà vedere le proprie nel profilo.';
+
 @Component({
     selector: 'app-tenant-detail',
     imports: [ImportsModule],
@@ -43,6 +47,20 @@ export class DetailComponent extends DetailPageBase implements OnInit {
             description: 'Workspace operativo, indicatori, materiali e follow-up.',
             dependencies: ['calendarEnabled']
         },
+        {
+            key: 'eventConvocationsEnabled',
+            feature: TenantFeature.EVENT_CONVOCATIONS,
+            label: 'Convocazioni agli eventi',
+            description: 'Convocazione di strumenti o persone per un evento, organico richiesto e copertura delle parti.',
+            dependencies: ['calendarEnabled']
+        },
+        {
+            key: 'attendanceStatisticsEnabled',
+            feature: TenantFeature.ATTENDANCE_STATISTICS,
+            label: 'Statistiche delle presenze',
+            description: 'Risposte, presenze e affidabilità per socio, strumento e tipo di evento in un periodo, con esportazione.',
+            dependencies: ['calendarEnabled']
+        },
         { key: 'inventoryQrEnabled', feature: TenantFeature.INVENTORY_QR, label: 'QR code inventario', description: 'Etichette, scansione, azioni rapide e segnalazioni.', dependencies: ['inventoryEnabled'] },
         {
             key: 'inventoryLoanSheetEnabled',
@@ -64,6 +82,13 @@ export class DetailComponent extends DetailPageBase implements OnInit {
             label: 'Compensi ai presenti',
             description: 'Ripartizione del compenso degli eventi fra i presenti, pagamenti fissi e liquidazioni.',
             dependencies: ['financeEnabled', 'calendarEnabled']
+        },
+        {
+            key: 'membershipFeesEnabled',
+            feature: TenantFeature.MEMBERSHIP_FEES,
+            label: 'Quote associative',
+            description: 'Piani annuali con tariffe e scadenza, posizioni dei soci, pagamenti collegati ai movimenti e promemoria.',
+            dependencies: ['financeEnabled']
         },
         {
             key: 'scoreWritingEnabled',
@@ -161,13 +186,19 @@ export class DetailComponent extends DetailPageBase implements OnInit {
         const disabled = this.tenantFeatures
             .filter((item) => this.effective(item.key, this.originalFeatureValues) && !this.effective(item.key, this.tenant))
             .map((item) => (this.tenant[item.key] === true ? `${item.label} (per dipendenza)` : item.label));
-        if (disabled.length) {
+        const consequence = disabled.length ? `${disabled.join(' e ')} non sarà più accessibile agli utenti di questo tenant. Menu, pagine, operazioni e notifiche collegate verranno nascosti o bloccati; tutti i dati saranno conservati.` : undefined;
+        // Le statistiche danno ai dati già raccolti una finalità nuova: chi le accende lo conferma, anche se il Calendario è ancora spento.
+        if (this.tenant.attendanceStatisticsEnabled === true && this.originalFeatureValues.attendanceStatisticsEnabled !== true) {
             this.confirmService.confirmReversible({
-                title: 'Disattiva funzionalità',
-                consequence: `${disabled.join(' e ')} non sarà più accessibile agli utenti di questo tenant. Menu, pagine, operazioni e notifiche collegate verranno nascosti o bloccati; tutti i dati saranno conservati.`,
-                actionLabel: 'Disattiva e salva',
+                title: 'Attiva Statistiche delle presenze',
+                consequence: [ATTENDANCE_STATISTICS_NOTICE, consequence].filter(Boolean).join(' '),
+                actionLabel: 'Attiva e salva',
                 accept: () => this.persist()
             });
+            return;
+        }
+        if (consequence) {
+            this.confirmService.confirmReversible({ title: 'Disattiva funzionalità', consequence, actionLabel: 'Disattiva e salva', accept: () => this.persist() });
             return;
         }
         this.persist();
@@ -320,4 +351,7 @@ type TenantFeatureField =
     | 'inventorySignatureEnabled'
     | 'calendarEnabled'
     | 'eventPayoutsEnabled'
-    | 'scoreWritingEnabled';
+    | 'scoreWritingEnabled'
+    | 'membershipFeesEnabled'
+    | 'eventConvocationsEnabled'
+    | 'attendanceStatisticsEnabled';

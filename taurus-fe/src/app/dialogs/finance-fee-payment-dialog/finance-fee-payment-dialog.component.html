@@ -1,0 +1,114 @@
+<app-dialog-shell #shell [heading]="heading" [subtitle]="subtitle" [confirmLabel]="mode === 'register' ? 'Registra pagamento' : 'Collega movimento'" [invalidCount]="invalidCount" [saving]="saving" (cancel)="cancel()" (confirm)="save()">
+    @if (mode === 'link') {
+        <section class="fee-candidates" aria-label="Movimenti collegabili">
+            <div class="fee-candidates__filters">
+                <app-form-field label="Dal" forId="fee-candidates-from">
+                    <p-datepicker inputId="fee-candidates-from" [(ngModel)]="candidateFilters.from" dateFormat="dd/mm/yy" appendTo="body" [fluid]="true" />
+                </app-form-field>
+                <app-form-field label="Al" forId="fee-candidates-to">
+                    <p-datepicker inputId="fee-candidates-to" [(ngModel)]="candidateFilters.to" dateFormat="dd/mm/yy" appendTo="body" [fluid]="true" />
+                </app-form-field>
+                <app-form-field label="Importo" forId="fee-candidates-amount">
+                    <p-inputnumber inputId="fee-candidates-amount" [(ngModel)]="candidateFilters.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [placeholder]="amountPlaceholder" [showClear]="true" [fluid]="true" />
+                </app-form-field>
+                <app-form-field label="Controparte o descrizione" forId="fee-candidates-text">
+                    <input id="fee-candidates-text" pInputText [(ngModel)]="candidateFilters.text" (keyup.enter)="searchCandidates()" [fluid]="true" />
+                </app-form-field>
+                <p-button class="fee-candidates__search" label="Cerca" icon="pi pi-search" severity="secondary" [outlined]="true" [loading]="candidatesLoading" (onClick)="searchCandidates()" />
+            </div>
+            <p-table [value]="candidates" [loading]="candidatesLoading" dataKey="movementId" [scrollable]="true" scrollHeight="14rem" size="small">
+                <ng-template #header>
+                    <tr>
+                        <th style="width: 3rem" aria-label="Scelta"></th>
+                        <th>Data</th>
+                        <th>Conto</th>
+                        <th>Controparte e descrizione</th>
+                        <th class="text-right">Importo</th>
+                    </tr>
+                </ng-template>
+                <ng-template #body let-candidate>
+                    <tr [class.fee-candidate--chosen]="movement?.movementId === candidate.movementId" (click)="chooseMovement(candidate)">
+                        <td>
+                            <p-button
+                                [icon]="movement?.movementId === candidate.movementId ? 'pi pi-check-circle' : 'pi pi-circle'"
+                                [text]="true"
+                                [rounded]="true"
+                                size="small"
+                                [ariaLabel]="'Scegli il movimento del ' + (candidate.bookingDate | date: 'dd/MM/yyyy')"
+                                (onClick)="chooseMovement(candidate)"
+                            />
+                        </td>
+                        <td>{{ candidate.bookingDate | date: 'dd/MM/yyyy' }}</td>
+                        <td>{{ candidate.accountName }}</td>
+                        <td>
+                            <strong>{{ candidate.counterparty || '—' }}</strong>
+                            <small class="block text-muted-color">{{ candidate.description }}</small>
+                        </td>
+                        <td class="text-right">{{ candidate.amount | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</td>
+                    </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                    <tr>
+                        <td colspan="5">Nessuna entrata ordinaria da collegare con questi filtri.</td>
+                    </tr>
+                </ng-template>
+            </p-table>
+            @if (shell.validationAttempted && !movement) {
+                <small class="fee-error">Scegli il movimento da collegare.</small>
+            }
+        </section>
+    }
+
+    <fieldset class="fee-allocations">
+        <legend>Posizioni pagate</legend>
+        @for (row of rows; track $index; let index = $index) {
+            <div class="fee-allocation">
+                <p-select
+                    [ngModel]="row.positionId"
+                    (ngModelChange)="onPositionChange(row, $event)"
+                    [options]="optionsFor(index)"
+                    optionValue="id"
+                    optionLabel="userName"
+                    [filter]="true"
+                    filterBy="userName"
+                    placeholder="Scegli la posizione"
+                    appendTo="body"
+                    [ariaLabel]="'Posizione ' + (index + 1)"
+                >
+                    <ng-template #item let-position>{{ positionLabel(position) }}</ng-template>
+                </p-select>
+                <p-inputnumber [(ngModel)]="row.amount" mode="currency" currency="EUR" locale="it-IT" [min]="0" [placeholder]="amountPlaceholder" [ariaLabel]="'Importo della posizione ' + (index + 1)" [inputStyle]="{ width: '8rem' }" />
+                <p-button icon="pi pi-trash" severity="secondary" [text]="true" [rounded]="true" [disabled]="rows.length === 1" [ariaLabel]="'Togli la posizione ' + (index + 1)" (onClick)="removeRow(index)" />
+                @if (shell.validationAttempted && rowError(index)) {
+                    <small class="fee-error fee-allocation__error">{{ rowError(index) }}</small>
+                }
+            </div>
+        }
+        <div class="fee-allocations__footer">
+            <p-button label="Aggiungi posizione" icon="pi pi-plus" size="small" severity="secondary" [outlined]="true" (onClick)="addRow()" />
+            <span
+                >Totale <strong>{{ total | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</strong></span
+            >
+        </div>
+        @if (shell.validationAttempted && sumError) {
+            <small class="fee-error">{{ sumError }}</small>
+        }
+    </fieldset>
+
+    @if (mode === 'register') {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <app-form-field label="Conto" forId="fee-payment-account" required [error]="shell.validationAttempted && !accountId ? 'Scegli il conto in cui entra il pagamento.' : undefined">
+                <p-select inputId="fee-payment-account" [(ngModel)]="accountId" [options]="accounts" optionLabel="name" optionValue="id" placeholder="Seleziona" appendTo="body" />
+            </app-form-field>
+            <app-form-field label="Data contabile" forId="fee-payment-date" required [error]="shell.validationAttempted && !bookingDate ? 'Indica la data contabile.' : undefined">
+                <p-datepicker inputId="fee-payment-date" [(ngModel)]="bookingDate" dateFormat="dd/mm/yy" appendTo="body" />
+            </app-form-field>
+            <app-form-field class="md:col-span-2" label="Descrizione" forId="fee-payment-description" hint="Se la lasci vuota si usa la proposta.">
+                <input id="fee-payment-description" pInputText [(ngModel)]="description" [placeholder]="descriptionPlaceholder" maxlength="4000" />
+            </app-form-field>
+            <app-form-field class="md:col-span-2" label="Riferimento del documento" forId="fee-payment-document">
+                <input id="fee-payment-document" pInputText [(ngModel)]="documentReference" maxlength="255" />
+            </app-form-field>
+        </div>
+    }
+</app-dialog-shell>

@@ -49,6 +49,10 @@ Nel codice attuale:
 | Conservazione del file | 7 giorni, poi cancellazione del file; il job resta come traccia per 365 giorni |
 | Download | Solo l'autore della richiesta, quante volte vuole entro la scadenza; ogni download è registrato |
 | Avvisi | Notifica di file pronto all'autore; notifica a tutti gli amministratori al primo download |
+| Accesso | Voce **Esportazione dati** nel menu di amministrazione, per Super Admin e Admin, anche senza la funzionalità `ONBOARDING_IMPORT` |
+| Oltre i limiti dell'importazione | Archivio ZIP di workbook numerati; se il primo workbook supera i limiti, l'inventario passa nei workbook successivi |
+
+Sono confermati l'esclusione del Direttivo, la conservazione del file per 7 giorni e il download senza limite di numero entro la scadenza. Citare l'esportazione nell'informativa resta una scelta del tenant, titolare del trattamento, come indica la sezione [Sicurezza e privacy](#sicurezza-e-privacy).
 
 Il CSV è escluso perché i valori che iniziano con `=`, `+`, `-` o `@` andrebbero neutralizzati con un apice. Il dato reimportato cambierebbe, perché l'importazione non toglie l'apice. Nell'XLSX gli stessi valori sono celle di testo, che il foglio di calcolo non esegue, e tornano identici all'importazione.
 
@@ -99,11 +103,14 @@ Il file deve rispettare i limiti dell'importazione: 5.000 righe, 2.000 utenti, 4
 Se i dati li superano, l'esportazione produce un archivio ZIP di workbook numerati da importare in ordine:
 
 1. `01-anagrafiche.xlsx`: strumenti, utenti, inventario, categorie, conti, saldi iniziali;
-2. `02-…`, `03-…`: movimenti, trasferimenti e assegnazioni, divisi per esercizio e poi per blocchi entro i limiti.
+2. `02-inventario.xlsx` e seguenti, solo se il primo workbook supera i limiti: l'inventario, a blocchi entro i limiti, che in quel caso non compare nel primo workbook;
+3. i workbook seguenti: movimenti, trasferimenti e assegnazioni, divisi per esercizio e poi per blocchi entro i limiti.
+
+L'inventario si può separare perché le sue righe non hanno riferimenti ad altre sezioni, e le assegnazioni indicano l'oggetto con il numero d'inventario.
 
 Nei workbook successivi al primo, i conti si indicano col nome e gli utenti con l'e-mail, perché l'importazione risolve i riferimenti solo dentro lo stesso file. I nomi dei conti attivi sono univoci, quindi il riferimento resta esatto.
 
-Se le anagrafiche da sole superano i limiti (per esempio più di 2.000 utenti), il job termina con `EXPORT_LIMIT_EXCEEDED` e il dialogo indica la sezione.
+Se strumenti, utenti, categorie, conti e saldi iniziali superano da soli i limiti (per esempio più di 2.000 utenti), il job termina con `EXPORT_LIMIT_EXCEEDED` e il dialogo indica la sezione.
 
 ### Foglio `Istruzioni`
 
@@ -119,7 +126,7 @@ Il foglio nascosto `_taurus` contiene la versione del template, come nel modello
 
 ## Flusso
 
-1. L'amministratore apre **Esporta dati** dalla pagina del tenant, accanto all'importazione.
+1. L'amministratore apre **Esportazione dati** dal menu di amministrazione e sceglie **Esporta dati**.
 2. Il dialogo mostra le sezioni disponibili con il numero di righe, l'esercizio iniziale dello storico se disponibile e l'opzione **Escludi le date di nascita**.
 3. Una casella obbligatoria conferma la presa d'atto: «Il file conterrà dati personali dei soci. Conservalo in un luogo protetto e cancellalo quando non serve più.»
 4. Il comando crea il job e risponde `202`. La pagina mostra lo stato aggiornato con lettura condizionale, come l'importazione.
@@ -243,7 +250,7 @@ La notifica del download non è esclusa per l'autore, come le notifiche economic
 - Log e metriche contengono identificativo del job, stato, conteggi e durata, mai valori esportati.
 - Il download verifica tenant, ruolo, autore e stato a ogni richiesta.
 - Le celle sono scritte come testo o numero, mai come formula.
-- Base giuridica, informativa e destinatari del file restano responsabilità del tenant, titolare del trattamento. Chi segue la privacy del tenant dovrebbe valutare se citare l'esportazione nell'informativa.
+- Base giuridica, informativa e destinatari del file restano responsabilità del tenant, titolare del trattamento: è il tenant a decidere se citare l'esportazione nella propria informativa.
 
 ## Configurazione
 
@@ -265,7 +272,8 @@ application:
 
 ## Interfaccia
 
-- Comando **Esporta dati** nella pagina del tenant, visibile ad Admin e Super Admin.
+- Pagina **Esportazione dati** (`/admin/tenant-export`) nel menu di amministrazione, per Super Admin e Admin, visibile anche senza la funzionalità `ONBOARDING_IMPORT`. Con l'opzione d'installazione spenta la pagina mostra il messaggio di `tenantExport.disabled`.
+- Comando **Esporta dati** nella pagina.
 - Dialogo con sezioni, conteggi, esercizio iniziale dello storico, esclusione delle date di nascita, presa d'atto.
 - Elenco degli ultimi job con stato in italiano («In coda», «In preparazione», «Pronto», «Non riuscito», «Scaduto»), dimensione, scadenza, comando **Scarica** per l'autore e **Elimina file**.
 - Le etichette non mostrano stati tecnici né codici di errore.
@@ -280,8 +288,8 @@ application:
   - riferimenti stabili;
   - utenti senza e-mail e ruolo Super Admin esclusi;
   - saldi alla data e saldi all'inizio dell'esercizio;
-  - divisione in più workbook.
-- `TenantExportRoundTripIT`: esportazione e importazione su un tenant vuoto, con confronto record per record; con le sezioni dei movimenti, saldi uguali alla data di esportazione.
+  - divisione in più workbook, con l'inventario nei workbook successivi quando il primo supera i limiti.
+- `TenantExportRoundTripIT`: esportazione e importazione su un tenant vuoto, con confronto record per record; con più workbook, importazione di ciascuno nell'ordine indicato; con le sezioni dei movimenti, saldi uguali alla data di esportazione.
 - `TenantExportIT`:
   - autorizzazioni per ruolo;
   - isolamento tra tenant;
@@ -292,7 +300,7 @@ application:
   - `409` dopo la scadenza;
   - ripresa dopo riavvio;
   - assenza di dati personali nei log.
-- Prestazioni: un tenant con 2.000 utenti e 5.000 oggetti si esporta entro 60 secondi in staging, con memoria del worker sotto i 128 MB.
+- Prestazioni: un tenant con 2.000 utenti e 5.000 oggetti si esporta in due workbook entro 60 secondi in staging, con memoria del worker sotto i 128 MB.
 
 ### Frontend
 
@@ -317,6 +325,104 @@ Spec del dialogo, del servizio e dell'elenco: presa d'atto obbligatoria, chiave 
 - Le sezioni dei movimenti e delle assegnazioni si aggiungono quando l'importazione le supporta, senza cambiare la versione del template.
 - Rollback: la versione precedente ignora le tabelle. I file in `tenant-exports` vanno cancellati prima, oppure lasciati alla pulizia dei file orfani.
 
+## Piano di sviluppo
+
+Lo sviluppo procede in sei fasi, ciascuna su un ramo verificato e unibile da solo. Durante lo sviluppo `application.tenant-export.enabled` vale `false` e le API rispondono `403 tenantExport.disabled`. L'interfaccia arriva con la fase 5, che porta l'opzione al valore `true` previsto dalle [decisioni](#decisioni).
+
+La specifica è approvata e non ha requisiti aperti: lo sviluppo può partire dalla fase 1.
+
+| Fase | Contenuto | Moduli | Dipende da | Dimensione |
+| ---: | --- | --- | --- | --- |
+| 1 | Basi condivise con l'importazione e lo storage | BE | — | piccola |
+| 2 | Modello dati, job e API | BE | 1 | media |
+| 3 | Generazione delle sei sezioni e più workbook | BE | 2 | media |
+| 4 | Download, registro e notifiche | BE | 3 | piccola |
+| 5 | Interfaccia e attivazione | FE, BE, documentazione | 4 | media |
+| 6 | Storico economico e assegnazioni | BE, FE | 5 e la [voce 12](tenant-onboarding-movements-assignments-spec.md) | media |
+
+Le fasi da 1 a 5 non dipendono dalla voce 12: producono l'esportazione delle sei sezioni attuali. La fase 6 parte quando l'importazione di movimenti e assegnazioni rende disponibili le nuove sezioni.
+
+### Fase 1: basi condivise con l'importazione e lo storage
+
+- `OnboardingTemplateService.xlsx` scrive intestazioni, foglio `_taurus` e convalide dentro un solo metodo, su `XSSFWorkbook`. Queste parti passano in un componente che lavora anche su `SXSSFWorkbook`. Il modello scaricabile resta identico, e un test lo verifica. Apache POI 6 è già una dipendenza (`poi-ooxml`).
+- `TenantStorageService.writeAtomically` e `MediaService.store` accettano solo `byte[]`. Una variante riceve un file temporaneo, calcola SHA-256 durante la copia e lo sposta nello storage del tenant senza caricarlo in memoria. Lo stesso vale per la lettura del download.
+- `TenantTransactionExecutor` ha un solo modello di transazione (`REQUIRES_NEW`, isolamento predefinito). Una variante di sola lettura con `REPEATABLE READ` serve alla generazione: oggi nel codice non c'è nessuna transazione di quel tipo.
+- Test: componente del workbook su entrambe le implementazioni, salvataggio da file con impronta e dimensione corrette.
+
+### Fase 2: modello dati, job e API
+
+- Migrazione tenant con `tenant_export_job` e `tenant_export_download`. `MediaRepository.isUnreferenced` riceve la nuova tabella, accanto a `onboarding_import_job`, così un file di un job `READY` non risulta mai senza riferimenti.
+- `TenantExportProperties` in `ApplicationProperties` e blocco `application.tenant-export` in `application.yml`.
+- `TenantExportService` e `TenantExportResource` sotto `/api/tenant-export`, con un matcher per Super Admin e Admin in `SecurityConfiguration`:
+  - `GET /context`: le sezioni vengono da `OnboardingImportService.availableSections()`, quindi seguono le funzionalità del tenant e le future sezioni della voce 12;
+  - `POST /jobs`: un secondo job attivo si ferma sull'indice unico parziale e risponde `409 tenantExport.job.running`;
+  - `GET /jobs` e `GET /jobs/{id}`: lo stato usa `ETag` e `304` come `OnboardingResource`;
+  - `DELETE /jobs/{id}`.
+- `TenantExportWorker` parte dopo il commit (`@Async`, `@TransactionalEventListener`), come `OnboardingWorker`. In questa fase produce un workbook vuoto con il solo foglio `Istruzioni`.
+- `TenantExportRecoveryScheduler` scandisce i tenant attivi come `OnboardingRecoveryScheduler`, con `for update skip locked` e `resume_claimed_at`. Riprende i job `RUNNING` e anche quelli `QUEUED` fermi, per esempio se l'evento dopo il commit si è perso.
+- `TenantExportCleanupScheduler` cancella i file scaduti e i job oltre la conservazione.
+- Area `tenantExport` nello [standard degli errori](application-errors-standard.md), con i messaggi del frontend nello stesso commit: `check-error-catalog.mjs` rifiuta un codice del backend senza messaggio.
+- Test: in `TenantExportIT` autorizzazioni, isolamento tra tenant, un solo job attivo, idempotenza e ripresa dopo un riavvio.
+
+### Fase 3: generazione delle sei sezioni e più workbook
+
+- Un generatore per sezione legge a pagine di `page-size` righe nella transazione `REPEATABLE READ` e scrive su `SXSSFWorkbook` in un file temporaneo. I file temporanei del tenant sono già ripuliti dopo 24 ore se un errore li lascia indietro.
+- Regole della sezione [Contenuto](#contenuto):
+  - riferimenti `STR-{id}`, `UTENTE-{id}` e `CONTO-{id}`;
+  - utenti senza e-mail e ruolo Super Admin esclusi;
+  - opzione **Escludi le date di nascita**;
+  - categorie e conti archiviati esclusi;
+  - saldo di ogni conto attivo alla data dell'esportazione.
+- Il saldo per conto si legge con una somma in SQL. La fase 1 della voce 12 prevede lo stesso calcolo per i riporti: se è già disponibile, si riusa.
+- Foglio `Istruzioni` con autore, conteggi, campi e record non esportati, avviso sui dati personali.
+- Se il primo workbook supera i limiti dell'importazione, l'inventario passa in `02-inventario.xlsx` e seguenti e il file diventa un archivio ZIP, con `part_count` e l'ordine di importazione nel foglio `Istruzioni`. Se strumenti, utenti, categorie, conti e saldi iniziali superano da soli i limiti, il job termina con `EXPORT_LIMIT_EXCEEDED`. I limiti si leggono da `application.onboarding`, senza copiarne i valori.
+- Il file passa in `media_asset` con categoria `tenant-exports`; il job diventa `READY` con `expires_at`.
+- Notifiche «pronta» e «non riuscita» all'autore, con sorgente `TENANT`. Metriche `taurus.tenant_export.jobs`, `duration` e `rows`.
+- Test:
+  - `TenantExportServiceTest` per ogni regola;
+  - `TenantExportRoundTripIT`, che importa il file su un tenant vuoto con Keycloak simulato come `OnboardingImportIT` e confronta i record; con più workbook li importa nell'ordine indicato;
+  - la misura di tempo e memoria, con 2.000 utenti e 5.000 oggetti in due workbook.
+
+### Fase 4: download, registro e notifiche
+
+- `GET /jobs/{id}/file` controlla a ogni richiesta tenant, ruolo, autore e stato, e restituisce il file dallo storage con le intestazioni della sezione [API](#api). Non passa da `MediaService.streamFile`, che applica le regole di accesso degli spartiti.
+- Ogni download scrive una riga in `tenant_export_download`. Il primo avvisa gli Admin e i Super Admin attivi; quelli successivi sono solo registrati.
+- Metrica `taurus.tenant_export.downloads`.
+- Test: in `TenantExportIT` download solo all'autore, registro dei download, `409` dopo la scadenza e assenza dei valori esportati nei log.
+
+### Fase 5: interfaccia e attivazione
+
+- Pagina **Esportazione dati** (`/admin/tenant-export`) nel menu di amministrazione, per Super Admin e Admin, con `canActivateAuthRole` e senza `tenantFeatureGuard`: l'esportazione non ha un flag del tenant e non dipende da `ONBOARDING_IMPORT`. Con l'opzione d'installazione spenta mostra il messaggio di `tenantExport.disabled`.
+- Nella pagina il comando **Esporta dati**, il dialogo e l'elenco degli ultimi job:
+  - stati in italiano;
+  - presa d'atto obbligatoria;
+  - chiave di idempotenza conservata tra i tentativi;
+  - lettura condizionale dello stato.
+- Per i componenti PrimeNG si consulta `docs/llms-full.md`. Passo della guida per la nuova pagina e nuova revisione del catalogo della guida.
+- `application.tenant-export.enabled` torna `true`.
+- Voci nel [runbook dei test](runbook-test.md) per il collaudo manuale: generazione, download, scadenza e importazione del file in un altro ambiente.
+- Catalogo: stato `implemented` per le sei sezioni, prove e soglie di copertura aggiornate.
+- Verifiche: `./mvnw verify -Dtaurus.test.requireDocker=true`, `npm run test:coverage`, `npm run build` e i validatori del catalogo.
+
+### Fase 6: storico economico e assegnazioni
+
+Parte quando la voce 12 aggiunge `MOVEMENTS`, `TRANSFERS` e `ASSIGNMENTS` alle sezioni disponibili.
+
+- Scelta dell'esercizio iniziale nel dialogo e in `GET /context`, con i conti archiviati che la bloccano (`422 tenantExport.history.blocked`).
+- Regole delle sezioni [Saldi iniziali e storico economico](#saldi-iniziali-e-storico-economico) e [Assegnazioni](#assegnazioni):
+  - saldo al 1 gennaio dell'esercizio scelto;
+  - riferimenti `MOV-{id}` e `TRF-{transfer_group}`;
+  - aperture del riporto escluse;
+  - quantità ancora in carico per le assegnazioni.
+- Movimenti, trasferimenti e assegnazioni entrano nell'archivio ZIP della fase 3, dopo l'inventario, divisi per esercizio e poi per blocchi entro i limiti. Nei workbook successivi al primo i conti si indicano col nome e gli utenti con l'e-mail.
+- Test: il confronto di andata e ritorno verifica anche i saldi alla data dell'esportazione, e ogni workbook dello ZIP è importabile così com'è.
+
+### Punti di attenzione
+
+- **Chiave di idempotenza.** Con `@RequestHeader("Idempotency-Key") UUID`, come in `OnboardingResource`, un header assente produce l'errore generico di Spring e non `tenantExport.idempotency.required`. L'header va letto come facoltativo e controllato nel servizio. Il conflitto confronta sezioni, esercizio e opzione delle date di nascita salvati sul job: il caricamento dell'importazione invece restituisce il job esistente senza confrontare la richiesta.
+- **Movimenti con data futura.** Con le sole sei sezioni, un movimento datato dopo l'esportazione non entra nel saldo e non viene esportato. Il foglio `Istruzioni` lo dichiara con il conteggio.
+- **Categorie di sistema.** Ogni tenant nasce con le categorie di sistema, come «Quote associative». Nel tenant di destinazione l'importazione le riusa per nome, ma va in conflitto se nell'origine ne è stata cambiata la direzione. Il test di andata e ritorno deve coprire questo caso.
+
 ## Decisioni rinviate
 
 - Esportazione pseudonimizzata per ambienti di prova, con nomi ed e-mail sostituiti in modo non reversibile.
@@ -326,6 +432,4 @@ Spec del dialogo, del servizio e dell'elenco: presa d'atto obbligatoria, chiave 
 
 ## Requisiti aperti
 
-- Confermare che il Direttivo non debba poter esportare.
-- Confermare la durata di 7 giorni del file e se limitare il numero di download.
-- Valutare con chi segue la privacy dei tenant se l'esportazione vada citata nell'informativa.
+Nessuno: le decisioni sono raccolte nella sezione [Decisioni](#decisioni).

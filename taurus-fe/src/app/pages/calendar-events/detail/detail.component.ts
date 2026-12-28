@@ -2,14 +2,28 @@ import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Table } from 'primeng/table';
 import { delay, finalize, first } from 'rxjs';
-import { RoleEnums, StateLabel, StateLabelsMap } from '../../../constants';
+import { RoleEnums, StateEnums, StateLabel, StateLabelsMap } from '../../../constants';
 import { DangerZoneOperation } from '../../../components/danger-zone/danger-zone.component';
 import { ImportsModule } from '../../../imports';
 import { DetailPageBase } from '../../_shared/detail-page.base';
 import { focusFragment } from '../../_shared/focus-fragment';
-import { CalendarEventSeries, CalendarEventSeriesPreview, CalendarEventSeriesRequest, CalendarEvents, EventCost, EventPreparationView, FinancialEventSummary, EventPresentUser, RecurrenceWeekDay, Users } from '../../../module';
+import { CalendarEventSeries, CalendarEventSeriesPreview, CalendarEventSeriesRequest, CalendarEvents, EventConvocation, EventCost, EventPreparationView, FinancialEventSummary, EventPresentUser, RecurrenceWeekDay, Users } from '../../../module';
 import { DateConverterPipe } from '../../../pipe';
-import { CalendarEventSeriesService, CalendarEventsService, ConfirmService, EventPreparationService, FinanceService, KeycloakService, TenantFeatureService, ToastService, UsersService, withErrorSummary } from '../../../service';
+import {
+    CalendarEventSeriesService,
+    CalendarEventsService,
+    ConfirmService,
+    EventConvocationsService,
+    EventPreparationService,
+    FinanceService,
+    KeycloakService,
+    TenantFeatureService,
+    ToastService,
+    UsersService,
+    withErrorSummary
+} from '../../../service';
+import { convocationTag, ConvocationTag } from '../convocation-tag';
+import { ConvocationUnit, EventConvocationComponent } from './convocation/event-convocation.component';
 import { PreparationConfigurationComponent } from './preparation/preparation-configuration.component';
 import { PreparationConfirmationComponent } from './preparation/preparation-confirmation.component';
 import { PreparationMaterialsComponent } from './preparation/preparation-materials.component';
@@ -23,11 +37,13 @@ interface UserPresenceRow {
     present: boolean;
     arrivalTime?: Date;
     note?: string;
+    /** Fra i convocati di un evento con convocazione selettiva. */
+    invited: boolean;
 }
 
 @Component({
     selector: 'app-calendar-event-detail',
-    imports: [ImportsModule, PreparationSummaryComponent, PreparationConfigurationComponent, PreparationConfirmationComponent, PreparationProgramComponent, PreparationMaterialsComponent],
+    imports: [ImportsModule, EventConvocationComponent, PreparationSummaryComponent, PreparationConfigurationComponent, PreparationConfirmationComponent, PreparationProgramComponent, PreparationMaterialsComponent],
     templateUrl: './detail.component.html',
     styleUrl: './detail.component.scss',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -87,6 +103,14 @@ export class DetailComponent extends DetailPageBase implements OnInit {
     protected readonly inventoryEnabled;
     protected readonly eventPreparationEnabled;
     protected readonly webPushRemindersEnabled;
+    protected readonly eventConvocationsEnabled;
+    /** Convocazione e organico, letti soltanto dai gestori. */
+    protected convocation?: EventConvocation;
+    protected convocationLoadFailed = false;
+    /** Stato e inizio salvati: il modulo può averne di diversi ancora da salvare. */
+    protected savedState?: StateEnums;
+    protected started = false;
+    private convocationFragmentFocused = false;
     protected preparation?: EventPreparationView;
     protected preparationLoadFailed = false;
     /** Text of the polite live region: what the last save or confirmation of the preparation did. */
@@ -133,6 +157,7 @@ export class DetailComponent extends DetailPageBase implements OnInit {
         private readonly router: Router,
         private readonly confirmService: ConfirmService,
         private readonly eventPreparationService: EventPreparationService,
+        private readonly eventConvocationsService: EventConvocationsService,
         private readonly dateConverterPipe: DateConverterPipe,
         tenantFeatureService: TenantFeatureService
     ) {
@@ -142,6 +167,7 @@ export class DetailComponent extends DetailPageBase implements OnInit {
         this.inventoryEnabled = tenantFeatureService.inventoryEnabled;
         this.eventPreparationEnabled = tenantFeatureService.eventPreparationEnabled;
         this.webPushRemindersEnabled = tenantFeatureService.webPushRemindersEnabled;
+        this.eventConvocationsEnabled = tenantFeatureService.eventConvocationsEnabled;
     }
 
     ngOnInit(): void {
@@ -195,6 +221,80 @@ export class DetailComponent extends DetailPageBase implements OnInit {
 
     protected get preparationFollowUp(): boolean {
         return this.preparation?.evaluation?.phase === 'FOLLOW_UP';
+    }
+
+    /** «Convocato · Clarinetto» o «Non convocato», per chi legge. */
+    protected get ownConvocation(): ConvocationTag | undefined {
+        return convocationTag(this.event, this.personalPreparation);
+    }
+
+    /** Le altre eccezioni della serie: questo evento, se ne è una, riceve comunque la modifica che parte da qui. */
+    protected get otherSeriesExceptions(): number {
+        return Math.max(0, (this.series?.exceptionCount ?? 0) - (this.event.seriesException ? 1 : 0));
+    }
+
+    protected setConvocationUnitDirty(change: { unit: ConvocationUnit; dirty: boolean }): void {
+        this.setUnitDirty(change.unit, change.dirty);
+    }
+
+    protected onConvocationChanged(convocation: EventConvocation): void {
+        this.convocation = convocation;
+        this.markInvitees();
+        this.refreshEventAudience();
+    }
+
+    protected reloadConvocation(): void {
+        this.loadConvocation();
+        this.refreshEventAudience();
+    }
+
+    protected loadConvocation(): void {
+        if (!this.isAdmin || !this.eventConvocationsEnabled()) return;
+        this.convocationLoadFailed = false;
+        this.eventConvocationsService
+            .get(this.event.id)
+            .pipe(first())
+            .subscribe({
+                next: (convocation) => {
+                    this.convocation = convocation;
+                    this.markInvitees();
+                    // La dashboard e le notifiche possono aprire uno dei due riquadri, una volta disegnati.
+                    if (this.convocationFragmentFocused) return;
+                    this.convocationFragmentFocused = true;
+                    const fragment = this.activatedRoute.snapshot?.fragment;
+                    if (fragment === 'convocation' || fragment === 'staffing') focusFragment(fragment);
+                },
+                error: () => (this.convocationLoadFailed = true)
+            });
+    }
+
+    /**
+     * La convocazione cambia anche l'evento e la sua serie: l'occorrenza diventa un'eccezione e chi legge può essere
+     * fra i convocati. Si aggiornano soltanto questi dati, così il modulo conserva ciò che non è ancora salvato.
+     */
+    private refreshEventAudience(): void {
+        this.calendarEventsService
+            .getById(this.event.id)
+            .pipe(first())
+            .subscribe((saved) => {
+                this.event.seriesException = saved.seriesException;
+                this.event.convocationMode = saved.convocationMode;
+                this.event.expectedToRespond = saved.expectedToRespond;
+                this.event.convoked = saved.convoked;
+                this.event.convocationInstrumentId = saved.convocationInstrumentId;
+                this.event.convocationInstrumentName = saved.convocationInstrumentName;
+            });
+        if (this.event.seriesId) {
+            this.calendarEventSeriesService
+                .get(this.event.seriesId)
+                .pipe(first())
+                .subscribe((saved) => {
+                    if (!this.series) return;
+                    this.series.entityVersion = saved.entityVersion;
+                    this.series.exceptionCount = saved.exceptionCount;
+                });
+        }
+        if (this.eventPreparationEnabled()) this.loadPreparation();
     }
 
     /** Each area of the preparation is its own unit: the exit guard lists it while it has changes. */
@@ -493,6 +593,7 @@ export class DetailComponent extends DetailPageBase implements OnInit {
                     this.toastService.success('Disponibilità aggiornata', msg);
                     this.updateEventDates(updated);
                     this.loadPersonalReminder();
+                    this.loadConvocation();
                     if (this.eventPreparationEnabled()) this.loadPreparation();
                 }
             });
@@ -572,6 +673,7 @@ export class DetailComponent extends DetailPageBase implements OnInit {
                     this.toastService.success('Disponibilità annullata', 'La risposta per questo evento è stata rimossa.');
                     this.updateEventDates(updated);
                     this.loadPersonalReminder();
+                    this.loadConvocation();
                     if (this.eventPreparationEnabled()) this.loadPreparation();
                 }
             });
@@ -609,6 +711,7 @@ export class DetailComponent extends DetailPageBase implements OnInit {
                     this.isDirtyPresence = false;
                     this.toastService.success('Presenze salvate', 'L’elenco dei partecipanti è stato aggiornato.');
                     this.updateEventDates(updated);
+                    this.loadConvocation();
                 }
             });
     }
@@ -651,9 +754,15 @@ export class DetailComponent extends DetailPageBase implements OnInit {
         this.event = updated;
         this.event.startDate = this.dateConverterPipe.transform(this.event.startDate);
         this.event.endDate = this.dateConverterPipe.transform(this.event.endDate);
+        this.rememberSavedEvent();
         if (this.isAdmin) {
             this.buildPresenceRows();
         }
+    }
+
+    private rememberSavedEvent(): void {
+        this.savedState = this.event.state;
+        this.started = !!this.event.startDate && new Date(this.event.startDate).getTime() <= Date.now();
     }
 
     private loadElement(id: number | string): void {
@@ -674,7 +783,9 @@ export class DetailComponent extends DetailPageBase implements OnInit {
                     this.isDirty = false;
                     this.event.startDate = this.dateConverterPipe.transform(this.event.startDate);
                     this.event.endDate = this.dateConverterPipe.transform(this.event.endDate);
+                    this.rememberSavedEvent();
                     this.loadPersonalReminder();
+                    this.loadConvocation();
                     if (this.eventPreparationEnabled()) this.loadPreparation();
                     if (this.event.seriesId && this.isAdmin) {
                         this.loadSeries(this.event.seriesId);
@@ -822,8 +933,22 @@ export class DetailComponent extends DetailPageBase implements OnInit {
                 lastName: u.lastName ?? '',
                 present: !!existing,
                 arrivalTime: existing?.arrivalTime ? this.dateConverterPipe.transform(existing.arrivalTime as any) : undefined,
-                note: existing?.note
+                note: existing?.note,
+                invited: false
             } as UserPresenceRow;
         });
+        this.markInvitees();
+    }
+
+    protected get selectiveConvocation(): boolean {
+        return this.convocation?.mode === 'SELECTED';
+    }
+
+    /** I convocati vengono per primi; l'ordine non cambia mentre qualcuno sta registrando le presenze. */
+    private markInvitees(): void {
+        const invited = new Set(this.selectiveConvocation ? this.convocation!.invitees.map((invitee) => invitee.userId) : []);
+        this.presenceRows.forEach((row) => (row.invited = invited.has(row.id)));
+        if (this.isDirtyPresence) return;
+        this.presenceRows = [...this.presenceRows.filter((row) => row.invited), ...this.presenceRows.filter((row) => !row.invited)];
     }
 }

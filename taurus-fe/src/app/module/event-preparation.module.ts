@@ -1,3 +1,5 @@
+import { StaffingCoverage } from './event-convocation.module';
+
 export type PreparationProfile = 'PERFORMANCE' | 'REHEARSAL' | 'OTHER';
 export type PreparationStatus = 'NOT_CONFIGURED' | 'BLOCKED' | 'ATTENTION' | 'READY' | 'UNKNOWN';
 export type ClosureStatus = 'TO_CLOSE' | 'CLOSED_WITH_WARNINGS' | 'CLOSED' | 'NOT_REQUIRED' | 'UNKNOWN';
@@ -141,4 +143,6 @@ export interface EventPreparationView {
     materials: EventPreparationMaterial[];
     materialsVersion?: number;
     confirmations?: EventPreparationConfirmations;
+    /** Organico richiesto con risposte e, a evento iniziato, presenze; soltanto per i gestori. */
+    staffing?: StaffingCoverage[];
 }

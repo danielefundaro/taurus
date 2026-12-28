@@ -1,16 +1,17 @@
 package com.fundaro.zodiac.taurus.service.dashboard;
 
 import com.fundaro.zodiac.taurus.config.ApplicationProperties;
-import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.enumeration.StateEnum;
 import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.repository.CalendarEventsRepository;
-import com.fundaro.zodiac.taurus.repository.UsersRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository.StaffingGap;
 import com.fundaro.zodiac.taurus.repository.projection.CalendarAttentionProjection;
 import com.fundaro.zodiac.taurus.repository.projection.CalendarResponseProjection;
-import com.fundaro.zodiac.taurus.repository.projection.UserRoleProjection;
-import com.fundaro.zodiac.taurus.security.AuthoritiesConstants;
 import com.fundaro.zodiac.taurus.security.RoleGroups;
+import com.fundaro.zodiac.taurus.domain.convocation.EventAudience;
+import com.fundaro.zodiac.taurus.service.convocation.EventAudienceResolver;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardDomain;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardOperationType;
 import com.fundaro.zodiac.taurus.service.dto.dashboard.DashboardSeverity;
@@ -27,8 +28,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -47,18 +46,19 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withLocale(Locale.ITALIAN);
     private final CalendarEventsRepository eventsRepository;
-    private final UsersRepository usersRepository;
+    private final EventAudienceResolver audienceResolver;
     private final ApplicationProperties.DashboardProperties properties;
     private EventPreparationService eventPreparationService;
     private TenantFeatureService tenantFeatureService;
+    private ConvocationRepository convocations;
 
     public CalendarOperationProvider(
         CalendarEventsRepository eventsRepository,
-        UsersRepository usersRepository,
+        EventAudienceResolver audienceResolver,
         ApplicationProperties applicationProperties
     ) {
         this.eventsRepository = eventsRepository;
-        this.usersRepository = usersRepository;
+        this.audienceResolver = audienceResolver;
         this.properties = applicationProperties.getDashboard();
     }
 
@@ -72,6 +72,11 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
         tenantFeatureService = value;
     }
 
+    @Autowired
+    void setConvocations(ConvocationRepository value) {
+        convocations = value;
+    }
+
     @Override
     public DashboardDomain domain() {
         return DashboardDomain.CALENDAR;
@@ -83,29 +88,50 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
         List<OperationalItemDTO> result = new ArrayList<>();
         ZonedDateTime limit = context.generatedAt().plusDays(properties.getCalendarLookAheadDays());
         PreparationGroups preparation = preparationGroups(context, limit);
-        // Only an event already counted by a preparation row leaves the missing responses: one between seven and
-        // fourteen days with the sole availability warning is in no preparation row and stays there.
-        Set<Long> preparationAvailabilityEvents = java.util.stream.Stream.concat(preparation.blocked().stream(), preparation.attention().stream())
-            .filter(entry -> entry.issueCodes().contains("AVAILABILITY_INCOMPLETE"))
-            .map(DashboardEntry::eventId)
-            .collect(java.util.stream.Collectors.toUnmodifiableSet());
-        personalOperation(context, limit).ifPresent(result::add);
-        administrativeOperation(context, limit, preparationAvailabilityEvents).ifPresent(result::add);
+        Set<Long> counted = countedByPreparation(preparation);
+        Set<StateEnum> expectedStates = EventAudienceResolver.expectedStates(context.authorities());
+        boolean manager = context.hasAnyAuthority(RoleGroups.tenantManagers());
+        if (expectedStates.isEmpty() && !manager) return result;
+        boolean selective = audienceResolver.convocationsEnabled();
+        if (!expectedStates.isEmpty()) personalOperation(context, limit, expectedStates, selective).ifPresent(result::add);
+        if (manager) {
+            responsesOperation(context, missingResponses(context, limit, counted, selective)).ifPresent(result::add);
+            staffingOperation(context, staffingGaps(context, limit, counted, selective)).ifPresent(result::add);
+        }
         result.addAll(preparationOperations(preparation));
         return result;
     }
 
     /**
-     * The events behind the preparation rows, nearest first: the calendar list opened by {@code attention} shows exactly
-     * the events counted by the dashboard.
+     * The events whose availability a preparation row already reports: they leave the missing responses and the staffing.
+     * One between seven and fourteen days with the sole availability warning is in no preparation row and stays there.
+     */
+    private static Set<Long> countedByPreparation(PreparationGroups preparation) {
+        return java.util.stream.Stream.concat(preparation.blocked().stream(), preparation.attention().stream())
+            .filter(entry -> entry.issueCodes().contains("AVAILABILITY_INCOMPLETE"))
+            .map(DashboardEntry::eventId)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * The events behind the rows of the managers, nearest first: the calendar list opened by {@code attention} shows
+     * exactly the events counted by the dashboard.
      */
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
     public List<Long> attentionEventIds(DashboardRequestContext context, CalendarAttention attention) {
-        PreparationGroups preparation = preparationGroups(context, context.generatedAt().plusDays(properties.getCalendarLookAheadDays()));
-        java.util.stream.Stream<DashboardEntry> entries = switch (attention) {
-            case EVENT_PREPARATION -> java.util.stream.Stream.concat(preparation.blocked().stream(), preparation.attention().stream());
-            case EVENT_FOLLOW_UP -> preparation.followUp().stream();
+        ZonedDateTime limit = context.generatedAt().plusDays(properties.getCalendarLookAheadDays());
+        PreparationGroups preparation = preparationGroups(context, limit);
+        return switch (attention) {
+            case EVENT_PREPARATION -> eventIds(java.util.stream.Stream.concat(preparation.blocked().stream(), preparation.attention().stream()));
+            case EVENT_FOLLOW_UP -> eventIds(preparation.followUp().stream());
+            case MISSING_AVAILABILITY -> missingResponses(context, limit, countedByPreparation(preparation), audienceResolver.convocationsEnabled())
+                .stream().map(MissingResponses::eventId).toList();
+            case STAFFING_INCOMPLETE -> staffingGaps(context, limit, countedByPreparation(preparation), audienceResolver.convocationsEnabled())
+                .stream().map(StaffingGap::eventId).toList();
         };
+    }
+
+    private static List<Long> eventIds(java.util.stream.Stream<DashboardEntry> entries) {
         return entries
             .sorted(java.util.Comparator.comparing(DashboardEntry::dueAt).thenComparing(DashboardEntry::eventId))
             .map(DashboardEntry::eventId)
@@ -114,11 +140,14 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
     }
 
     /**
-     * Calendar filters whose events only the dashboard knows, because they derive from the evaluation of the preparation.
+     * Calendar filters whose events only the dashboard knows, because they derive from the evaluation of the preparation
+     * or from the people each event expects.
      */
     public enum CalendarAttention {
         EVENT_PREPARATION("event-preparation"),
-        EVENT_FOLLOW_UP("event-follow-up");
+        EVENT_FOLLOW_UP("event-follow-up"),
+        MISSING_AVAILABILITY("missing-availability"),
+        STAFFING_INCOMPLETE("staffing-incomplete");
 
         private final String parameter;
 
@@ -180,23 +209,12 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
         return item(type, severity, entries.size(), null, title, description, nearest.dueAt(), actionLabel, targetPath);
     }
 
-    private java.util.Optional<OperationalItemDTO> personalOperation(DashboardRequestContext context, ZonedDateTime limit) {
-        boolean internalParticipant = context.hasAnyAuthority(
-            AuthoritiesConstants.SUPER_ADMIN,
-            AuthoritiesConstants.ADMIN,
-            AuthoritiesConstants.BOARD,
-            AuthoritiesConstants.ARCHIVIST,
-            AuthoritiesConstants.USER
-        );
-        boolean externalParticipant = context.hasAnyAuthority(AuthoritiesConstants.USER_EXTERNAL);
-        if (!internalParticipant && !externalParticipant) return java.util.Optional.empty();
-
-        Set<StateEnum> visibleStates = internalParticipant
-            ? EnumSet.of(StateEnum.COMPLETE, StateEnum.PUBLIC)
-            : EnumSet.of(StateEnum.PUBLIC);
+    /** Only who is expected to answer: a manager or an archivist who is not a member of the association has no row. */
+    private java.util.Optional<OperationalItemDTO> personalOperation(DashboardRequestContext context, ZonedDateTime limit, Set<StateEnum> expectedStates, boolean selective) {
         CalendarAttentionProjection summary = eventsRepository.summarizeMissingAvailability(
             context.subject(),
-            visibleStates,
+            expectedStates,
+            selective,
             Date.from(context.generatedAt().toInstant()),
             Date.from(limit.toInstant())
         );
@@ -204,9 +222,7 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
             return java.util.Optional.empty();
         }
         ZonedDateTime dueAt = summary.getEarliestStartDate().toInstant().atZone(context.zoneId());
-        DashboardSeverity severity = isWithinTwentyFourHours(context.generatedAt(), dueAt)
-            ? DashboardSeverity.DANGER
-            : DashboardSeverity.WARNING;
+        DashboardSeverity severity = severity(context, dueAt);
         String description = "Il primo evento inizia " + DATE_TIME.format(dueAt) + ".";
         return java.util.Optional.of(item(
             DashboardOperationType.CALENDAR_AVAILABILITY_REQUIRED,
@@ -221,58 +237,74 @@ public class CalendarOperationProvider implements DashboardOperationProvider {
         ));
     }
 
-    private java.util.Optional<OperationalItemDTO> administrativeOperation(DashboardRequestContext context, ZonedDateTime limit, Set<Long> preparationAvailabilityEvents) {
-        if (!context.hasAnyAuthority(RoleGroups.tenantManagers())) {
-            return java.util.Optional.empty();
-        }
-        List<UserRoleProjection> audience = usersRepository.findActiveUserRoles(List.of(RoleEnum.ROLE_USER, RoleEnum.ROLE_USER_EXTERNAL));
-        Set<String> internal = new HashSet<>();
-        Set<String> external = new HashSet<>();
-        for (UserRoleProjection entry : audience) {
-            if (entry.getRole() == RoleEnum.ROLE_USER) internal.add(entry.getKeycloakId());
-            if (entry.getRole() == RoleEnum.ROLE_USER_EXTERNAL) external.add(entry.getKeycloakId());
-        }
-        Set<String> publicAudience = new HashSet<>(internal);
-        publicAudience.addAll(external);
+    /** An event of the window with the expected people who have not answered. */
+    private record MissingResponses(Long eventId, String eventName, Date startDate, long missing) {
+    }
 
-        List<CalendarResponseProjection> summaries = new ArrayList<>();
+    private List<MissingResponses> missingResponses(DashboardRequestContext context, ZonedDateTime limit, Set<Long> counted, boolean selective) {
+        EventAudience audience = audienceResolver.association();
         Date from = Date.from(context.generatedAt().toInstant());
         Date to = Date.from(limit.toInstant());
-        if (!internal.isEmpty())
-            summaries.addAll(eventsRepository.summarizeResponses(StateEnum.COMPLETE, internal, from, to));
-        if (!publicAudience.isEmpty())
-            summaries.addAll(eventsRepository.summarizeResponses(StateEnum.PUBLIC, publicAudience, from, to));
-
-        long eventCount = 0;
-        long missingResponses = 0;
-        CalendarResponseProjection nearest = null;
-        for (CalendarResponseProjection summary : summaries) {
-            if (preparationAvailabilityEvents.contains(summary.getEventId())) continue;
-            long expected = summary.getState() == StateEnum.COMPLETE ? internal.size() : publicAudience.size();
-            long missing = Math.max(0, expected - summary.getResponseCount());
-            if (missing == 0) continue;
-            eventCount++;
-            missingResponses += missing;
-            if (nearest == null || summary.getStartDate().before(nearest.getStartDate())) nearest = summary;
+        List<MissingResponses> result = new ArrayList<>();
+        for (StateEnum state : List.of(StateEnum.COMPLETE, StateEnum.PUBLIC)) {
+            Set<String> expected = audience.expected(state);
+            if (expected.isEmpty()) continue;
+            for (CalendarResponseProjection summary : eventsRepository.summarizeResponses(state, expected, from, to)) {
+                if (counted.contains(summary.getEventId())) continue;
+                long missing = selective && summary.getConvocationMode() == ConvocationMode.SELECTED
+                    ? summary.getInviteeCount() - summary.getInviteeResponseCount()
+                    : expected.size() - summary.getResponseCount();
+                if (missing > 0) result.add(new MissingResponses(summary.getEventId(), summary.getEventName(), summary.getStartDate(), missing));
+            }
         }
-        if (eventCount == 0 || nearest == null) return java.util.Optional.empty();
-        ZonedDateTime dueAt = nearest.getStartDate().toInstant().atZone(context.zoneId());
-        DashboardSeverity severity = isWithinTwentyFourHours(context.generatedAt(), dueAt)
-            ? DashboardSeverity.DANGER
-            : DashboardSeverity.WARNING;
-        String description = missingResponses + (missingResponses == 1 ? " risposta mancante" : " risposte mancanti")
-            + "; il primo evento è “" + nearest.getEventName() + "”.";
+        result.sort(java.util.Comparator.comparing(MissingResponses::startDate).thenComparing(MissingResponses::eventId));
+        return result;
+    }
+
+    private static java.util.Optional<OperationalItemDTO> responsesOperation(DashboardRequestContext context, List<MissingResponses> events) {
+        if (events.isEmpty()) return java.util.Optional.empty();
+        long missing = events.stream().mapToLong(MissingResponses::missing).sum();
+        MissingResponses nearest = events.get(0);
+        ZonedDateTime dueAt = nearest.startDate().toInstant().atZone(context.zoneId());
         return java.util.Optional.of(item(
             DashboardOperationType.CALENDAR_RESPONSES_MISSING,
-            severity,
-            eventCount,
-            missingResponses,
+            severity(context, dueAt),
+            events.size(),
+            missing,
             "Risposte agli eventi mancanti",
-            description,
+            missing + (missing == 1 ? " risposta mancante" : " risposte mancanti") + "; il primo evento è “" + nearest.eventName() + "”.",
             dueAt,
             "Verifica risposte",
             "/calendar?attention=missing-availability"
         ));
+    }
+
+    private List<StaffingGap> staffingGaps(DashboardRequestContext context, ZonedDateTime limit, Set<Long> counted, boolean selective) {
+        if (!selective || convocations == null) return List.of();
+        return convocations.staffingGaps(Date.from(context.generatedAt().toInstant()), Date.from(limit.toInstant()))
+            .stream().filter(gap -> !counted.contains(gap.eventId())).toList();
+    }
+
+    private static java.util.Optional<OperationalItemDTO> staffingOperation(DashboardRequestContext context, List<StaffingGap> events) {
+        if (events.isEmpty()) return java.util.Optional.empty();
+        long missing = events.stream().mapToLong(StaffingGap::missing).sum();
+        StaffingGap nearest = events.get(0);
+        ZonedDateTime dueAt = nearest.startDate().toInstant().atZone(context.zoneId());
+        return java.util.Optional.of(item(
+            DashboardOperationType.CALENDAR_STAFFING_INCOMPLETE,
+            severity(context, dueAt),
+            events.size(),
+            missing,
+            "Organico da completare",
+            (missing == 1 ? "Manca 1 disponibile" : "Mancano " + missing + " disponibili") + "; il primo evento è “" + nearest.eventName() + "”.",
+            dueAt,
+            "Verifica organico",
+            "/calendar?attention=staffing-incomplete"
+        ));
+    }
+
+    private static DashboardSeverity severity(DashboardRequestContext context, ZonedDateTime dueAt) {
+        return isWithinTwentyFourHours(context.generatedAt(), dueAt) ? DashboardSeverity.DANGER : DashboardSeverity.WARNING;
     }
 
     private static boolean isWithinTwentyFourHours(ZonedDateTime now, ZonedDateTime dueAt) {

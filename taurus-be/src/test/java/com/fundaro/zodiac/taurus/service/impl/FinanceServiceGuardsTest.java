@@ -4,6 +4,7 @@ import com.fundaro.zodiac.taurus.domain.CalendarEvents;
 import com.fundaro.zodiac.taurus.domain.EventCost;
 import com.fundaro.zodiac.taurus.domain.finance.AccountingYear;
 import com.fundaro.zodiac.taurus.domain.finance.EventPayoutSettlement;
+import com.fundaro.zodiac.taurus.domain.finance.MembershipFeePayment;
 import com.fundaro.zodiac.taurus.domain.finance.AccountingYearStatus;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialAccount;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialAccountType;
@@ -17,6 +18,7 @@ import com.fundaro.zodiac.taurus.repository.CalendarEventsRepository;
 import com.fundaro.zodiac.taurus.repository.MediaRepository;
 import com.fundaro.zodiac.taurus.repository.finance.AccountingYearRepository;
 import com.fundaro.zodiac.taurus.repository.finance.EventPayoutSettlementRepository;
+import com.fundaro.zodiac.taurus.repository.finance.MembershipFeePaymentRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialAccountRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialCategoryRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementAttachmentRepository;
@@ -89,6 +91,8 @@ class FinanceServiceGuardsTest {
     MediaService mediaService;
     @Mock
     EventPayoutSettlementRepository payoutSettlementRepository;
+    @Mock
+    MembershipFeePaymentRepository feePaymentRepository;
 
     private FinanceService service;
 
@@ -215,6 +219,45 @@ class FinanceServiceGuardsTest {
             .isInstanceOf(RequestAlertException.class)
             .extracting(error -> ((RequestAlertException) error).getErrorKey())
             .isEqualTo("finance.movement.payoutSettlement");
+        verify(movementRepository, never()).save(any(FinancialMovement.class));
+    }
+
+    @Test
+    void deletingAFeeMovementMakesItsPositionsDueAgain() {
+        FinancialMovement movement = movement(30L);
+        MembershipFeePayment link = new MembershipFeePayment();
+        link.setMovementId(30L);
+        link.setPositionId(18L);
+        link.setAmount(new BigDecimal("30.00"));
+        when(movementRepository.findByIdAndDeletedFalse(30L)).thenReturn(Optional.of(movement));
+        when(feePaymentRepository.findAllByMovementIdInAndDeletedFalse(List.of(30L))).thenReturn(List.of(link));
+        lenient().when(yearRepository.findAllByDeletedFalseOrderByYearAsc()).thenReturn(List.of());
+        service.setFeePaymentRepository(feePaymentRepository);
+
+        service.deleteMovement(30L, authentication());
+
+        assertThat(movement.isDeleted()).isTrue();
+        assertThat(link.isDeleted()).isTrue();
+        assertThat(link.getEditBy()).isEqualTo("user-1");
+        verify(feePaymentRepository).saveAll(List.of(link));
+    }
+
+    @Test
+    void keepsTheAmountAndTheDirectionOfAFeeMovement() {
+        FinancialMovement movement = movement(30L);
+        when(movementRepository.findByIdAndDeletedFalse(30L)).thenReturn(Optional.of(movement));
+        when(feePaymentRepository.findAllByMovementIdAndDeletedFalse(30L)).thenReturn(List.of(new MembershipFeePayment()));
+        service.setPayoutSettlementRepository(payoutSettlementRepository);
+        service.setFeePaymentRepository(feePaymentRepository);
+        MovementRequest expense = new MovementRequest(
+            10L, null, null, FinancialDirection.EXPENSE, LocalDate.of(2026, 9, 1), null, movement.getAmount(), "Quota",
+            null, null, null, null, null
+        );
+
+        assertThatThrownBy(() -> service.updateMovement(30L, expense, authentication()))
+            .isInstanceOf(RequestAlertException.class)
+            .extracting(error -> ((RequestAlertException) error).getErrorKey())
+            .isEqualTo("finance.movement.feePayment");
         verify(movementRepository, never()).save(any(FinancialMovement.class));
     }
 

@@ -715,7 +715,7 @@ Le guide di pagina non salvano nulla. Le ragioni:
 - registrare le tappe viste farebbe crescere `seen_steps` oltre il limite di 100 per gli amministratori, che hanno molte pagine;
 - senza scritture il backend resta com'è e la guida non aggiunge dati personali.
 
-Ogni tappa ha comunque `introducedIn`, che vale 2 per le tappe di questa fase, così la [fase 3](#fase-3--novità) potrà segnalare le tappe nuove di una pagina dopo un rilascio. `GUIDED_TOUR_CATALOG_REVISION` passa a 2 con il rilascio della fase 2, a 3 con le tappe del dettaglio dei documenti legali, a 4 con la tappa Compensi della guida di Economia, a 5 con la tappa Organico della guida degli strumenti, a 6 con la tappa Partitura della guida della traccia e a 7 con la guida della pagina Riconoscimento: sale a ogni tappa aggiunta o che cambia significato.
+Ogni tappa ha comunque `introducedIn`, che vale 2 per le tappe di questa fase, così la [fase 3](#fase-3--novità) potrà segnalare le tappe nuove di una pagina dopo un rilascio. `GUIDED_TOUR_CATALOG_REVISION` passa a 2 con il rilascio della fase 2, a 3 con le tappe del dettaglio dei documenti legali, a 4 con la tappa Compensi della guida di Economia, a 5 con la tappa Organico della guida degli strumenti, a 6 con la tappa Partitura della guida della traccia, a 7 con la guida della pagina Riconoscimento, a 8 con la tappa Quote della guida di Economia e a 9 con la tappa Convocazione e organico della guida del dettaglio evento: sale a ogni tappa aggiunta o che cambia significato.
 
 ### Catalogo, ancore e caricamento
 
@@ -750,14 +750,17 @@ Le varianti di testo seguono le regole della fase 1: chi non può fare un'azione
 | ---: | --- | --- | --- | --- | --- |
 | 1 | `page.profile.personal` | tutti | — | `profile.personal` | «Aggiorna nome, cognome, data di nascita ed e-mail e salva con «Salva profilo» in alto. Il nome utente non si cambia.» |
 | 2 | `page.profile.events` | tutti | `CALENDAR` | `profile.events` | «Qui trovi gli eventi in cui sei stato segnato presente.» |
-| 3 | `page.profile.calendarFeed` | UT, UE | `EXTERNAL_CALENDAR_FEED` | `profile.calendarFeed` | «Crea il collegamento e aggiungilo al calendario del telefono: concerti e prove compaiono da soli. Il link si vede una volta sola.» |
-| 4 | `page.profile.notifications` | tutti | `NOTIFICATION_PREFERENCES` | `profile.notifications` | «Scegli quali notifiche ricevere e come, poi premi «Salva preferenze».» Punti: «Promemoria prima degli eventi» con `WEB_PUSH_REMINDERS` e `CALENDAR`; «Riepilogo giornaliero e ore di silenzio»; «Attiva le notifiche su questo dispositivo» |
-| 5 | `page.profile.signature` | tutti tranne TE | `INVENTORY_SIGNATURE` | `profile.signature` | «Scegli come confermare con un codice le firme dei fogli di affidamento e delle prese visione.» |
-| 6 | `page.profile.guide` | tutti | — | `profile.guide` | «Accendi o spegni l'avvio automatico della guida, riaprila o ricominciala da capo.» |
-| 7 | `page.profile.security` | tutti | — | `profile.security` | «Cambia la password e attiva la verifica in due passaggi con un'app di autenticazione.» |
-| 8 | `page.profile.account` | tutti | — | `profile.dangerZone` | «Qui disattivi il tuo account o chiedi la cancellazione definitiva dei tuoi dati. Entrambe le azioni chiedono conferma.» |
+| 3 | `page.profile.attendance` | tutti | `ATTENDANCE_STATISTICS` | `profile.attendance` | «Le tue risposte e le tue presenze nel periodo che scegli, evento per evento.» |
+| 4 | `page.profile.calendarFeed` | UT, UE | `EXTERNAL_CALENDAR_FEED` | `profile.calendarFeed` | «Crea il collegamento e aggiungilo al calendario del telefono: concerti e prove compaiono da soli. Il link si vede una volta sola.» |
+| 5 | `page.profile.notifications` | tutti | `NOTIFICATION_PREFERENCES` | `profile.notifications` | «Scegli quali notifiche ricevere e come, poi premi «Salva preferenze».» Punti: «Promemoria prima degli eventi» con `WEB_PUSH_REMINDERS` e `CALENDAR`; «Riepilogo giornaliero e ore di silenzio»; «Attiva le notifiche su questo dispositivo» |
+| 6 | `page.profile.signature` | tutti tranne TE | `INVENTORY_SIGNATURE` | `profile.signature` | «Scegli come confermare con un codice le firme dei fogli di affidamento e delle prese visione.» |
+| 7 | `page.profile.guide` | tutti | — | `profile.guide` | «Accendi o spegni l'avvio automatico della guida, riaprila o ricominciala da capo.» |
+| 8 | `page.profile.security` | tutti | — | `profile.security` | «Cambia la password e attiva la verifica in due passaggi con un'app di autenticazione.» |
+| 9 | `page.profile.account` | tutti | — | `profile.dangerZone` | «Qui disattivi il tuo account o chiedi la cancellazione definitiva dei tuoi dati. Entrambe le azioni chiedono conferma.» |
 
 Le sezioni Notifiche e Guida esistono solo con la relativa funzionalità o con l'interruttore applicativo acceso: la condizione di presenza le esclude da sola.
+
+La tappa 3 è stata aggiunta il 2026-11-28 con la revisione 10 del catalogo (`introducedIn: 10`), insieme al riquadro **La mia partecipazione** delle [statistiche delle presenze](attendance-statistics-spec.md).
 
 #### Dashboard — `/`, tutti i ruoli
 
@@ -775,23 +778,37 @@ Le sezioni Notifiche e Guida esistono solo con la relativa funzionalità o con l
 | Ordine | ID | Ruoli | Condizioni | Ancora | Testo e punti |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | `page.calendar.create` | Gestori | — | `calendar.create`* | «Crea una prova o un concerto; nel dettaglio scegli date, luogo e, se serve, la ricorrenza.» Punto: «In elenco selezioni più eventi per eliminarli insieme» |
-| 2 | `page.calendar.views` | tutti | — | `calendar.views` | «Passa dal mese all'elenco; nel mese usa le frecce e «Oggi» per spostarti.» |
+| 2 | `page.calendar.views` | tutti | — | `calendar.views` | «Passa dal mese all'elenco; nel mese usa le frecce e «Oggi» per spostarti.» Punto: «Filtra gli eventi con «Solo le mie convocazioni»» con `EVENT_CONVOCATIONS` |
 | 3 | `page.calendar.open` | tutti | — | `calendar.events` | «Apri un evento per vederne i dettagli e dire se ci sarai.» Variante gestori: «…per modificarlo, vedere le risposte e segnare le presenze.» Variante UE: «Trovi gli eventi pubblici: aprine uno…» |
+
+#### Statistiche delle presenze — `/calendar/statistics`, SA, AD, DI; `ATTENDANCE_STATISTICS`
+
+| Ordine | ID | Ruoli | Condizioni | Ancora | Testo e punti |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | `page.attendanceStatistics.period` | tutti | — | `attendanceStatistics.period` | «Scegli un periodo di al massimo 12 mesi e, se serve, uno strumento o un tipo di evento.» |
+| 2 | `page.attendanceStatistics.coverage` | tutti | — | `attendanceStatistics.coverage` | «Gli eventi senza presenze registrate restano fuori dai tassi di presenza: apri l'elenco e completa i registri che mancano.» |
+| 3 | `page.attendanceStatistics.groups` | tutti | — | `attendanceStatistics.groups` | «Ordina le colonne e scegli il nome di un socio per vedere i suoi eventi. Accanto a ogni percentuale trovi i conteggi.» |
+| 4 | `page.attendanceStatistics.export` | tutti | — | `attendanceStatistics.export` | «Scarica la scheda aperta in CSV o XLSX. Il file contiene dati personali: gli amministratori ricevono una notifica.» |
+
+La guida è stata aggiunta il 2026-11-28 con la revisione 10 del catalogo (`introducedIn: 10`), insieme alla pagina delle [statistiche delle presenze](attendance-statistics-spec.md). Il percorso letterale prevale su `/calendar/:id`, che gli corrisponderebbe.
 
 #### Dettaglio evento — `/calendar/:id`, tutti i ruoli; `CALENDAR`
 
 | Ordine | ID | Ruoli | Condizioni | Ancora | Testo e punti |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | `page.event.data` | tutti tranne TE | — | `event.data` | Gestori: «Date, luogo e compenso dell'evento: modifica e salva con «Salva evento» in alto.» Variante AR, UT, UE: «Data, orario e luogo dell'evento.» Punti per i gestori: «In una serie scegli se cambiare anche gli eventi successivi»; «Imposta il promemoria per chi partecipa» con `WEB_PUSH_REMINDERS` |
-| 2 | `page.event.myAvailability` | tutti tranne TE | — | `event.myAvailability` | «Rispondi «Sono disponibile» o «Non sono disponibile»: la risposta si registra subito e puoi annullarla.» Punti: «In una serie puoi rispondere anche per le date future»; «Scegli quando ricevere il promemoria» con `WEB_PUSH_REMINDERS` |
-| 3 | `page.event.answers` | tutti tranne TE | — | `event.availability` | «Chi ha risposto: disponibili e non disponibili, aggiornati a ogni risposta.» Variante UE: «La tua risposta, aggiornata a ogni modifica: le risposte degli altri partecipanti restano riservate.» |
-| 4 | `page.event.preparation` | Gestori, AR, TE | `EVENT_PREPARATION` | `event.preparation` | Gestori: «Scegli cosa serve all'evento, come programma, materiali e preventivo, e segui nel riepilogo cosa manca.» Variante AR e TE: «Il riepilogo mostra cosa manca all'evento: programma, materiali, preventivo e chiusure.» |
-| 5 | `page.event.program` | tutti tranne TE | `EVENT_PREPARATION` | `event.program` | Gestori e AR: «Collega un album o aggiungi i brani: diventano la scaletta che i musicisti vedono qui.» Variante UT e UE: «La scaletta dell'evento, con i brani nell'ordine in cui si suonano.» |
-| 6 | `page.event.materials` | Gestori | `EVENT_PREPARATION` | `event.materials` | «Elenca gli oggetti dell'inventario che servono all'evento e salva: il riepilogo segnala quelli da risolvere.» |
-| 7 | `page.event.economics` | Gestori, TE | `FINANCE` | `event.costs`, `event.finance` | Gestori: «Prevedi i costi dell'evento; il consuntivo li confronta con i movimenti registrati in Economia.» Variante TE: «Il consuntivo confronta i costi previsti con i movimenti: da qui li vedi o ne registri uno nuovo.» Punto: «Conferma il preventivo quando la preparazione lo chiede» con `EVENT_PREPARATION` |
-| 8 | `page.event.presence` | Gestori | — | `event.presence` | «Dopo l'evento segna chi c'era e premi «Salva presenze»: l'evento compare tra quelli a cui ciascuno ha partecipato.» Punto: «Chiudi le presenze quando la preparazione lo chiede» con `EVENT_PREPARATION` |
+| 2 | `page.event.convocation` | Gestori | `EVENT_CONVOCATIONS` | `event.convocation` | «Convoca strumenti o persone invece di tutta l'associazione; con «Organico richiesto» vedi quali parti mancano.» |
+| 3 | `page.event.myAvailability` | tutti tranne TE | — | `event.myAvailability` | «Rispondi «Sono disponibile» o «Non sono disponibile»: la risposta si registra subito e puoi annullarla.» Punti: «In una serie puoi rispondere anche per le date future»; «Scegli quando ricevere il promemoria» con `WEB_PUSH_REMINDERS` |
+| 4 | `page.event.answers` | tutti tranne TE | — | `event.availability` | «Chi ha risposto: disponibili e non disponibili, aggiornati a ogni risposta.» Variante UE: «La tua risposta, aggiornata a ogni modifica: le risposte degli altri partecipanti restano riservate.» |
+| 5 | `page.event.preparation` | Gestori, AR, TE | `EVENT_PREPARATION` | `event.preparation` | Gestori: «Scegli cosa serve all'evento, come programma, materiali e preventivo, e segui nel riepilogo cosa manca.» Variante AR e TE: «Il riepilogo mostra cosa manca all'evento: programma, materiali, preventivo e chiusure.» |
+| 6 | `page.event.program` | tutti tranne TE | `EVENT_PREPARATION` | `event.program` | Gestori e AR: «Collega un album o aggiungi i brani: diventano la scaletta che i musicisti vedono qui.» Variante UT e UE: «La scaletta dell'evento, con i brani nell'ordine in cui si suonano.» |
+| 7 | `page.event.materials` | Gestori | `EVENT_PREPARATION` | `event.materials` | «Elenca gli oggetti dell'inventario che servono all'evento e salva: il riepilogo segnala quelli da risolvere.» |
+| 8 | `page.event.economics` | Gestori, TE | `FINANCE` | `event.costs`, `event.finance` | Gestori: «Prevedi i costi dell'evento; il consuntivo li confronta con i movimenti registrati in Economia.» Variante TE: «Il consuntivo confronta i costi previsti con i movimenti: da qui li vedi o ne registri uno nuovo.» Punto: «Conferma il preventivo quando la preparazione lo chiede» con `EVENT_PREPARATION` |
+| 9 | `page.event.presence` | Gestori | — | `event.presence` | «Dopo l'evento segna chi c'era e premi «Salva presenze»: l'evento compare tra quelli a cui ciascuno ha partecipato.» Punto: «Chiudi le presenze quando la preparazione lo chiede» con `EVENT_PREPARATION` |
 
 Il Tesoriere apre solo il dettaglio, dalle notifiche economiche: la sua guida ha al massimo preparazione e consuntivo.
+
+La tappa 2 è stata aggiunta il 2026-11-23 con la revisione 9 del catalogo (`introducedIn: 9`), insieme al riquadro delle [convocazioni](event-convocations-spec.md). `EVENT_CONVOCATIONS` è lo stato effettivo, che include già il Calendario: senza la funzionalità il riquadro non c'è e la tappa non viene composta.
 
 #### Tracce — `/tracks`, SA, AD, DI, AR, UT, UE
 
@@ -914,8 +931,11 @@ La pagina ha due viste: quella dell'organizzazione, solo per i gestori, e quella
 | 7 | `page.finance.events` | `CALENDAR` | `finance.tabEvents` | «Nella scheda Eventi vedi per ogni evento costi previsti, incassi, spese e risultato.» |
 | 8 | `page.finance.years` | — | `finance.tabYears` | «Nella scheda Esercizi trovi il riepilogo annuale, il riporto all'anno corrente e le segnalazioni da controllare.» |
 | 9 | `page.finance.payouts` | `EVENT_PAYOUTS` | `finance.tabPayouts` | «Nella scheda Compensi ripartisci il compenso di un evento fra i presenti, con fattori o pagamenti fissi, e liquidi a ogni socio le quote dovute.» Punto: «Prima fissa percentuale di cassa e passo in Parametri» |
+| 10 | `page.finance.fees` | `MEMBERSHIP_FEES` | `finance.tabFees` | «Nella scheda Quote crei il piano dell’esercizio con tariffe e scadenza, generi le posizioni dei soci e registri o colleghi i pagamenti.» Punto: «Un pagamento può coprire più posizioni, come una famiglia» |
 
 La tappa 9 è stata aggiunta il 2026-11-13 con la revisione 4 del catalogo (`introducedIn: 4`), insieme alla scheda della [Ripartizione dei compensi ai presenti](event-payout-shares-spec.md). `EVENT_PAYOUTS` è lo stato effettivo, che include già Economia e Calendario: senza la funzionalità la scheda non c'è e la tappa non viene composta.
+
+La tappa 10 è stata aggiunta il 2026-11-22 con la revisione 8 del catalogo (`introducedIn: 8`), insieme alla scheda delle [quote associative](membership-fees-spec.md). `MEMBERSHIP_FEES` è lo stato effettivo, che include già l’Economia: senza la funzionalità la scheda non c’è e la tappa non viene composta.
 
 #### Utenti — `/users` e `/users/:id`, Gestori
 

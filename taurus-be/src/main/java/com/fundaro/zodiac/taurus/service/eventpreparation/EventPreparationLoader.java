@@ -2,6 +2,7 @@ package com.fundaro.zodiac.taurus.service.eventpreparation;
 
 import com.fundaro.zodiac.taurus.domain.CalendarEventAvailability;
 import com.fundaro.zodiac.taurus.domain.CalendarEvents;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.enumeration.MediaAssetStatus;
 import com.fundaro.zodiac.taurus.domain.enumeration.RoleEnum;
 import com.fundaro.zodiac.taurus.domain.eventpreparation.CalendarEventMaterial;
@@ -10,10 +11,14 @@ import com.fundaro.zodiac.taurus.domain.eventpreparation.CalendarEventProgramEnt
 import com.fundaro.zodiac.taurus.domain.finance.FinancialMovement;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryIssueSeverity;
 import com.fundaro.zodiac.taurus.domain.inventory.InventoryIssueStatus;
+import com.fundaro.zodiac.taurus.repository.convocation.ConvocationRepository;
 import com.fundaro.zodiac.taurus.repository.eventpreparation.EventMaterialRepository;
 import com.fundaro.zodiac.taurus.repository.eventpreparation.EventPreparationRepository;
 import com.fundaro.zodiac.taurus.repository.eventpreparation.EventProgramEntryRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
+import com.fundaro.zodiac.taurus.domain.convocation.EventAudience;
+import com.fundaro.zodiac.taurus.domain.convocation.EventPeople;
+import com.fundaro.zodiac.taurus.service.eventpreparation.PreparationSnapshot.Convocation;
 import com.fundaro.zodiac.taurus.service.eventpreparation.PreparationSnapshot.File;
 import com.fundaro.zodiac.taurus.service.eventpreparation.PreparationSnapshot.MaterialRow;
 import com.fundaro.zodiac.taurus.service.eventpreparation.PreparationSnapshot.Participants;
@@ -22,6 +27,7 @@ import com.fundaro.zodiac.taurus.service.eventpreparation.PreparationSnapshot.Sc
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Reads the snapshots of many events with a fixed number of queries — program, parts of the tracks, materials with
@@ -49,8 +55,11 @@ class EventPreparationLoader {
     record Subject(CalendarEvents event, CalendarEventPreparation preparation) {
     }
 
-    /** The areas the view evaluates, and whether an open unsafe issue blocks a material. */
-    record Scope(Set<String> areas, boolean unsafeIssues) {
+    /**
+     * The areas the view evaluates, whether an open unsafe issue blocks a material and where the convocations are read:
+     * null when the tenant does not use them, and every event then addresses the whole association.
+     */
+    record Scope(Set<String> areas, boolean unsafeIssues, ConvocationRepository convocations) {
     }
 
     List<PreparationSnapshot> load(List<Subject> subjects, Scope scope) {
@@ -68,7 +77,11 @@ class EventPreparationLoader {
         program.values().forEach(rows -> rows.forEach(entry -> trackIds.add(entry.getTrack().getId())));
         Map<Long, List<Score>> scores = readsProgram && !trackIds.isEmpty() ? scores(trackIds) : Map.of();
         Map<Long, List<MaterialRow>> materialRows = areas.contains("MATERIALS") && !planned.isEmpty() ? materials(planned, scope.unsafeIssues()) : Map.of();
-        Map<Long, Map<String, CalendarEventAvailability.Availability>> responses = readsAnswers ? responses(eventIds) : Map.of();
+        // With the convocations the same query reads the answers, the invitees and the staffing.
+        Map<Long, EventPeople> people = readsAnswers && scope.convocations() != null ? scope.convocations().people(eventIds) : Map.of();
+        Map<Long, Map<String, CalendarEventAvailability.Availability>> responses = !readsAnswers ? Map.of()
+            : scope.convocations() == null ? responses(eventIds)
+            : people.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().answers()));
         Participants participants = readsAnswers ? participants() : Participants.NONE;
         Map<Long, List<FinancialMovement>> movementRows = areas.contains("FINANCE") && !planned.isEmpty()
             ? group(movements.findAllByEvent_IdInAndDeletedFalseOrderByBookingDateAscIdAsc(planned), movement -> movement.getEvent().getId())
@@ -85,6 +98,7 @@ class EventPreparationLoader {
                 materialRows.getOrDefault(id, List.of()),
                 responses.getOrDefault(id, Map.of()),
                 participants,
+                convocation(subject.event(), people.get(id), scope),
                 movementRows.getOrDefault(id, List.of()),
                 presences.getOrDefault(id, List.of())
             );
@@ -128,16 +142,24 @@ class EventPreparationLoader {
         return result;
     }
 
+    private static Convocation convocation(CalendarEvents event, EventPeople people, Scope scope) {
+        if (scope.convocations() == null) return Convocation.NONE;
+        boolean selective = event.getConvocationMode() == ConvocationMode.SELECTED;
+        return people == null ? new Convocation(selective, Map.of(), List.of()) : new Convocation(selective, people.invitees(), people.staffing());
+    }
+
     private Participants participants() {
         Set<String> internal = new HashSet<>();
         Set<String> external = new HashSet<>();
         Map<String, Map<Long, String>> instruments = new HashMap<>();
+        Map<String, Long> userIds = new HashMap<>();
         for (Object[] row : preparations.findParticipants(PARTICIPANT_ROLES)) {
             String keycloakId = (String) row[0];
             (row[1] == RoleEnum.ROLE_USER_EXTERNAL ? external : internal).add(keycloakId);
-            if (row[2] != null) instruments.computeIfAbsent(keycloakId, key -> new TreeMap<>()).putIfAbsent((Long) row[2], (String) row[3]);
+            userIds.put(keycloakId, (Long) row[4]);
+            if (row[2] != null) instruments.computeIfAbsent(keycloakId, key -> new LinkedHashMap<>()).putIfAbsent((Long) row[2], (String) row[3]);
         }
-        return new Participants(internal, external, instruments);
+        return new Participants(EventAudience.of(internal, external), instruments, userIds);
     }
 
     private Map<Long, List<Presence>> presences(Collection<Long> eventIds) {

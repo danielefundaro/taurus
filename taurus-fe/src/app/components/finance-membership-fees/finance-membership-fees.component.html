@@ -1,0 +1,203 @@
+<div class="section-heading">
+    <div>
+        <h2>Quote associative</h2>
+        <p>Un piano per esercizio con le tariffe e la scadenza; i pagamenti sono entrate della gestione economica collegate alle posizioni.</p>
+    </div>
+    <div class="fee-heading-actions">
+        @if (plans.length) {
+            <p-select [options]="yearOptions" [ngModel]="plan?.id" (ngModelChange)="selectPlan($event)" optionLabel="label" optionValue="value" ariaLabel="Esercizio del piano" />
+        }
+        <p-button label="Crea piano" icon="pi pi-plus" severity="secondary" [outlined]="true" [disabled]="busy" (onClick)="openPlan()" />
+    </div>
+</div>
+
+@if (plansLoading && !plans.length) {
+    <app-list-loading-skeleton />
+} @else if (!plan) {
+    <app-empty-state icon="pi pi-id-card" heading="Nessun piano delle quote" message="Crea il piano dell’esercizio con le tariffe e la scadenza, poi genera le posizioni dei soci." actionLabel="Crea piano" (action)="openPlan()" />
+} @else {
+    <div class="fee-plan">
+        <div class="fee-plan__heading">
+            <div>
+                <h3>{{ plan.name }}</h3>
+                <small class="text-muted-color">Scadenza {{ plan.dueDate | date: 'dd/MM/yyyy' }} · categoria «{{ plan.categoryName }}» · {{ plan.rates.length === 1 ? '1 tariffa' : plan.rates.length + ' tariffe' }}</small>
+            </div>
+            <div class="fee-plan__actions">
+                <p-button label="Genera posizioni" icon="pi pi-users" [loading]="busy" (onClick)="generatePositions()" />
+                <p-button label="Modifica" icon="pi pi-pencil" severity="secondary" [outlined]="true" [disabled]="busy" (onClick)="openPlan(plan)" />
+                <p-button label="CSV" icon="pi pi-download" severity="secondary" [outlined]="true" ariaLabel="Esporta le posizioni in CSV" (onClick)="exportPositions('csv')" />
+                <p-button label="XLSX" icon="pi pi-download" severity="secondary" [outlined]="true" ariaLabel="Esporta le posizioni in XLSX" (onClick)="exportPositions('xlsx')" />
+                <p-button icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true" ariaLabel="Elimina piano" [disabled]="busy" (onClick)="deletePlan()" />
+            </div>
+        </div>
+
+        <dl class="fee-summary" aria-label="Riepilogo del piano">
+            <div>
+                <dt>Dovuto</dt>
+                <dd>{{ plan.totals.due | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</dd>
+            </div>
+            <div>
+                <dt>Versato</dt>
+                <dd>{{ plan.totals.paid | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</dd>
+            </div>
+            <div>
+                <dt>Residuo</dt>
+                <dd [class.negative]="plan.totals.remaining < 0">{{ plan.totals.remaining | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</dd>
+            </div>
+            <div>
+                <dt>Posizioni</dt>
+                <dd>{{ plan.totals.positions }}</dd>
+            </div>
+            <div>
+                <dt>Versate</dt>
+                <dd>{{ plan.totals.fullyPaid + plan.totals.overpaid }}</dd>
+            </div>
+            <div>
+                <dt>Parziali</dt>
+                <dd>{{ plan.totals.partiallyPaid }}</dd>
+            </div>
+            <div>
+                <dt>Da versare</dt>
+                <dd>{{ plan.totals.unpaid }}</dd>
+            </div>
+            <div>
+                <dt>Esenti</dt>
+                <dd>{{ plan.totals.exempt }}</dd>
+            </div>
+            <div [class.fee-summary__alert]="plan.totals.overdue > 0">
+                <dt>Scadute</dt>
+                <dd>{{ plan.totals.overdue }}</dd>
+            </div>
+        </dl>
+
+        @if (!plan.totals.positions) {
+            <app-inline-alert
+                severity="info"
+                heading="Nessuna posizione"
+                detail="Genera le posizioni: ogni socio tenuto riceve la tariffa predefinita. Gli utenti esterni si aggiungono uno per volta."
+                actionLabel="Genera posizioni"
+                (action)="generatePositions()"
+            />
+        }
+
+        <div class="fee-toolbar">
+            <p-select [options]="statusOptions" [(ngModel)]="filters.status" (ngModelChange)="loadPositions()" optionLabel="label" optionValue="value" placeholder="Tutti gli stati" [showClear]="true" ariaLabel="Stato" />
+            <p-selectbutton [options]="overdueOptions" [(ngModel)]="filters.overdue" (ngModelChange)="loadPositions()" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Scadenza" />
+            <p-select [options]="plan.rates" [(ngModel)]="filters.rateId" (ngModelChange)="loadPositions()" optionLabel="name" optionValue="id" placeholder="Tutte le tariffe" [showClear]="true" ariaLabel="Tariffa" />
+            <p-iconfield>
+                <p-inputicon class="pi pi-search" />
+                <input pInputText [(ngModel)]="filters.text" (keyup.enter)="loadPositions()" placeholder="Cerca socio" aria-label="Cerca socio" />
+            </p-iconfield>
+            @if (hasFilters) {
+                <p-button label="Azzera filtri" icon="pi pi-filter-slash" severity="secondary" [text]="true" size="small" (onClick)="clearFilters()" />
+            }
+        </div>
+
+        <p-table [value]="positions" [(selection)]="selection" dataKey="id" [loading]="positionsLoading" [paginator]="positions.length > 25" [rows]="25" [rowsPerPageOptions]="[25, 50, 100]" class="fee-positions">
+            <ng-template #caption>
+                <div class="fee-selection">
+                    <span>{{ selection.length === 1 ? '1 posizione scelta' : selection.length + ' posizioni scelte' }}</span>
+                    <p-select [options]="plan.rates" [(ngModel)]="applyRateId" optionLabel="name" optionValue="id" placeholder="Tariffa da applicare" size="small" ariaLabel="Tariffa da applicare" />
+                    <p-button label="Applica tariffa" icon="pi pi-tags" size="small" severity="secondary" [outlined]="true" [disabled]="!selection.length || !applyRateId" (onClick)="applyRate()" />
+                    <p-button [label]="selection.length ? 'Invia promemoria alle scelte' : 'Invia promemoria'" icon="pi pi-bell" size="small" severity="secondary" [outlined]="true" (onClick)="sendReminders()" />
+                </div>
+            </ng-template>
+            <ng-template #header>
+                <tr>
+                    <th style="width: 3rem"><p-table-header-checkbox ariaLabel="Scegli tutte le posizioni" /></th>
+                    <th>Socio</th>
+                    <th>Tariffa</th>
+                    <th class="text-right">Dovuto</th>
+                    <th class="text-right">Versato</th>
+                    <th>Stato</th>
+                    <th>Pagamenti</th>
+                    <th style="width: 11rem"><span class="sr-only">Azioni</span></th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-position>
+                <tr>
+                    <td><p-table-checkbox [value]="position" [ariaLabel]="'Scegli ' + position.userName" /></td>
+                    <td>
+                        <strong>{{ position.userName }}</strong>
+                        @if (!position.userActive) {
+                            <p-tag class="ml-2" severity="secondary" value="Non attivo" />
+                        }
+                        @if (position.notes) {
+                            <small class="block text-muted-color">{{ position.notes }}</small>
+                        }
+                    </td>
+                    <td>
+                        {{ position.rateName }}
+                        @if (position.amountOverridden) {
+                            <small class="block text-muted-color">importo corretto</small>
+                        }
+                    </td>
+                    <td class="text-right">{{ position.due | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</td>
+                    <td class="text-right">{{ position.paid | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</td>
+                    <td>
+                        <p-tag [value]="statusLabel(position.status).label" [severity]="statusLabel(position.status).severity" />
+                        @if (position.overdue) {
+                            <p-tag class="ml-1" severity="danger" value="Scaduta" icon="pi pi-clock" />
+                        }
+                    </td>
+                    <td>
+                        @for (payment of position.payments; track payment.id) {
+                            <small class="block">{{ payment.bookingDate | date: 'dd/MM/yyyy' }} · {{ payment.amount | currency: 'EUR' : 'symbol' : '1.2-2' : 'it-IT' }}</small>
+                        } @empty {
+                            <span class="text-muted-color">—</span>
+                        }
+                    </td>
+                    <td class="fee-row-actions">
+                        <p-button icon="pi pi-wallet" [text]="true" [rounded]="true" pTooltip="Registra pagamento" tooltipPosition="top" [ariaLabel]="'Registra pagamento di ' + position.userName" (onClick)="openPayment(position, 'register')" />
+                        <p-button
+                            icon="pi pi-link"
+                            [text]="true"
+                            [rounded]="true"
+                            severity="secondary"
+                            pTooltip="Collega movimento"
+                            tooltipPosition="top"
+                            [ariaLabel]="'Collega un movimento a ' + position.userName"
+                            (onClick)="openPayment(position, 'link')"
+                        />
+                        <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" severity="secondary" pTooltip="Modifica" tooltipPosition="top" [ariaLabel]="'Modifica la posizione di ' + position.userName" (onClick)="editPosition(position)" />
+                        <p-button
+                            icon="pi pi-trash"
+                            [text]="true"
+                            [rounded]="true"
+                            severity="danger"
+                            [disabled]="position.payments.length > 0"
+                            [pTooltip]="position.payments.length ? 'Scollega prima i pagamenti' : 'Elimina'"
+                            tooltipPosition="top"
+                            [ariaLabel]="'Elimina la posizione di ' + position.userName"
+                            (onClick)="deletePosition(position)"
+                        />
+                    </td>
+                </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+                <tr>
+                    <td colspan="8">{{ hasFilters ? 'Nessuna posizione con questi filtri.' : 'Nessuna posizione nel piano.' }}</td>
+                </tr>
+            </ng-template>
+        </p-table>
+
+        <div class="fee-add-member">
+            <p-select
+                [options]="members"
+                [(ngModel)]="memberId"
+                optionValue="id"
+                optionLabel="name"
+                [filter]="true"
+                filterBy="name"
+                placeholder="Aggiungi un socio, anche esterno"
+                (onShow)="loadMembers()"
+                (onFocus)="loadMembers()"
+                ariaLabel="Socio da aggiungere"
+                appendTo="body"
+            >
+                <ng-template #item let-member>{{ memberLabel(member) }}</ng-template>
+            </p-select>
+            <p-button label="Aggiungi posizione" icon="pi pi-user-plus" severity="secondary" [outlined]="true" [disabled]="!memberId" [loading]="addingMember" (onClick)="addMember()" />
+        </div>
+    </div>
+}

@@ -51,6 +51,14 @@
     </app-detail-section>
     }
 
+    @if (attendanceStatisticsEnabled()) {
+    <app-own-attendance-statistics appTourAnchor="profile.attendance" />
+    }
+
+    @if (ownMembershipFeesVisible) {
+    <app-own-membership-fees />
+    }
+
     @if (calendarFeedVisible) {
     <app-detail-section appTourAnchor="profile.calendarFeed" heading="Calendario esterno"
         description="Pubblica gli eventi che puoi consultare come calendario esterno in sola lettura.">

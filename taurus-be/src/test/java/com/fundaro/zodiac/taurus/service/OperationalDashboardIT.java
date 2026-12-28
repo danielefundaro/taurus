@@ -49,6 +49,10 @@ import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryAssignmentReques
 import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryItemDTO;
 import com.fundaro.zodiac.taurus.service.dto.inventory.InventoryItemRequest;
 import com.fundaro.zodiac.taurus.service.finance.EventOpenPositions;
+import com.fundaro.zodiac.taurus.service.dto.finance.MembershipFeeDtos.PlanDTO;
+import com.fundaro.zodiac.taurus.service.dto.finance.MembershipFeeDtos.PlanRequest;
+import com.fundaro.zodiac.taurus.service.dto.finance.MembershipFeeDtos.RateRequest;
+import com.fundaro.zodiac.taurus.service.finance.MembershipFeeService;
 import com.fundaro.zodiac.taurus.service.impl.FinanceService;
 import com.fundaro.zodiac.taurus.service.impl.InventoryService;
 import com.fundaro.zodiac.taurus.test.DockerRequirement;
@@ -155,6 +159,8 @@ class OperationalDashboardIT {
     TenantTimeZoneService timeZoneService;
     @Autowired
     FinanceService financeService;
+    @Autowired
+    MembershipFeeService membershipFeeService;
     @Autowired
     EventOpenPositions eventOpenPositions;
     @Autowired
@@ -435,7 +441,7 @@ class OperationalDashboardIT {
     @Test
     @Timeout(value = 10, unit = TimeUnit.MINUTES)
     void meetsThePerformanceTargetsOnARealisticDataset() throws IOException {
-        enableFeatures(TenantFeature.FINANCE, TenantFeature.INVENTORY);
+        enableFeatures(TenantFeature.FINANCE, TenantFeature.INVENTORY, TenantFeature.MEMBERSHIP_FEES, TenantFeature.EVENT_CONVOCATIONS);
         String tenant = tenant("dashboard-load");
         String admin = seedRealisticTenant(tenant);
         JwtAuthenticationToken adminToken = token(tenant, admin, AuthoritiesConstants.ADMIN);
@@ -472,16 +478,18 @@ class OperationalDashboardIT {
         assertThat(recorded.status()).isEqualTo(DashboardResultStatus.COMPLETE);
         assertThat(recorded.items()).extracting(OperationalItemDTO::type).contains(
             DashboardOperationType.CALENDAR_RESPONSES_MISSING,
+            DashboardOperationType.CALENDAR_STAFFING_INCOMPLETE,
             DashboardOperationType.INVENTORY_ASSIGNMENTS_EXPIRING,
             DashboardOperationType.FINANCE_MOVEMENTS_UNRECONCILED,
             DashboardOperationType.NOTIFICATION_DELIVERY_FAILED,
             DashboardOperationType.FINANCE_EVENTS_OPEN,
+            DashboardOperationType.MEMBERSHIP_FEES_OVERDUE,
             DashboardOperationType.INVENTORY_ERASURES_PENDING,
             DashboardOperationType.CATALOGUE_UPLOADS_FAILED
         );
         assertThat(p95).as("p95 della richiesta completa in millisecondi").isLessThan(500);
         assertThat(providerP95).allSatisfy((domain, value) -> assertThat(value).as("p95 del provider %s in millisecondi", domain).isLessThan(200));
-        assertThat(statements).as("query di una richiesta completa").hasSizeLessThanOrEqualTo(15);
+        assertThat(statements).as("query di una richiesta completa").hasSizeLessThanOrEqualTo(16);
         assertThat(size).as("dimensione della risposta in byte").isLessThan(32 * 1024);
     }
 
@@ -619,6 +627,18 @@ class OperationalDashboardIT {
              WHERE (e.id * 7 + u.id) % 10 < 7
             """);
 
+        // Due strumenti fra i soci, un evento su due con convocazione selettiva, l'organico richiesto su tutti.
+        sql(tenant, "INSERT INTO instrument (name, insert_by, edit_by) VALUES ('Tromba', 'load', 'load'), ('Clarinetto', 'load', 'load')");
+        sql(tenant, "INSERT INTO user_instrument (user_id, instrument_id, display_order) SELECT u.id, i.id, 0 FROM app_user u JOIN instrument i ON i.insert_by = 'load' AND i.id % 2 = u.id % 2");
+        sql(tenant, "UPDATE calendar_event SET convocation_mode = 'SELECTED' WHERE id % 2 = 0");
+        sql(tenant, """
+            INSERT INTO calendar_event_invitee (event_id, user_id, instrument_id, origin, invited_at, invited_by)
+            SELECT e.id, u.id, ui.instrument_id, 'INSTRUMENT', now(), 'load'
+              FROM calendar_event e CROSS JOIN app_user u JOIN user_instrument ui ON ui.user_id = u.id
+             WHERE e.convocation_mode = 'SELECTED' AND (e.id + u.id) % 3 = 0
+            """);
+        sql(tenant, "INSERT INTO calendar_event_staffing (event_id, instrument_id, required_count, insert_by) SELECT e.id, i.id, 60, 'load' FROM calendar_event e JOIN instrument i ON i.insert_by = 'load'");
+
         // Un evento su quattro con un compenso previsto: le posizioni aperte si calcolano su quelli conclusi nell'ultimo anno.
         sql(tenant, "UPDATE calendar_event SET fee = 250 WHERE id % 4 = 0");
 
@@ -641,6 +661,20 @@ class OperationalDashboardIT {
                 );
             }
             if (year - 2 > 0) financeService.rollover(year - 2, adminToken);
+        });
+
+        // Le quote dell'anno scorso, scadute: una posizione per socio, un terzo già versato.
+        transactionExecutor.execute(tenant, () -> {
+            Long category = ((Number) entityManager.createNativeQuery("SELECT id FROM financial_category WHERE name = 'Quote associative' AND deleted = FALSE").getSingleResult()).longValue();
+            PlanDTO plan = membershipFeeService.createPlan(
+                new PlanRequest(year - 1, "Quota associativa " + (year - 1), null, LocalDate.of(year - 1, 3, 31), category, List.of(new RateRequest(null, "Ordinaria", new BigDecimal("30"), true)), null),
+                adminToken
+            );
+            membershipFeeService.generatePositions(plan.id(), adminToken);
+            entityManager.createNativeQuery(
+                "INSERT INTO membership_fee_payment (position_id, movement_id, amount) SELECT p.id, (SELECT MIN(id) FROM financial_movement), 30"
+                    + " FROM membership_fee_position p WHERE p.id % 3 = 0"
+            ).executeUpdate();
         });
 
         transactionExecutor.execute(tenant, () -> {
@@ -722,7 +756,7 @@ class OperationalDashboardIT {
               FROM generate_series(1, 5000) g
               JOIN (SELECT id, row_number() OVER (ORDER BY id) - 1 AS n FROM track) t ON t.n = g % 300
             """.replace(":media", String.valueOf(loadMedia)));
-        for (String table : List.of("app_user", "calendar_event", "calendar_event_availability", "financial_movement", "inventory_assignment", "inventory_assignment_revision", "inventory_assignment_decision", "notification_outbox", "inventory_erasure_request", "track", "upload_job")) {
+        for (String table : List.of("app_user", "calendar_event", "calendar_event_availability", "calendar_event_invitee", "calendar_event_staffing", "financial_movement", "inventory_assignment", "inventory_assignment_revision", "inventory_assignment_decision", "notification_outbox", "inventory_erasure_request", "track", "upload_job")) {
             sql(tenant, "ANALYZE " + table);
         }
         return admin;

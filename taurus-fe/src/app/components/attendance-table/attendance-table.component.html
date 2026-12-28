@@ -1,0 +1,67 @@
+<p-table
+    [value]="rows"
+    [lazy]="true"
+    [lazyLoadOnInit]="false"
+    [loading]="loading"
+    [paginator]="group === 'MEMBER' && totalRows > 25"
+    [first]="query.page * query.size"
+    [rows]="query.size"
+    [totalRecords]="totalRows"
+    [rowsPerPageOptions]="[25, 50, 100]"
+    [showCurrentPageReport]="true"
+    currentPageReportTemplate="Da {first} a {last} di {totalRecords} soci"
+    paginatorDropdownAppendTo="body"
+    [sortField]="sortField"
+    [sortOrder]="sortOrder"
+    [scrollable]="true"
+    [attr.aria-busy]="loading"
+    (onLazyLoad)="onLazyLoad($event)"
+>
+    <ng-template #header>
+        <tr>
+            <th scope="col" pSortableColumn="name">{{ heading }} <p-sort-icon field="name" /></th>
+            <th scope="col" pSortableColumn="expected">Eventi attesi <p-sort-icon field="expected" /></th>
+            <th scope="col" pSortableColumn="responseRate">Tasso di risposta <p-sort-icon field="responseRate" /></th>
+            <th scope="col" pSortableColumn="attendanceRate">Tasso di presenza <p-sort-icon field="attendanceRate" /></th>
+            <th scope="col" pSortableColumn="reliability" pTooltip="Presenze agli eventi con registro a cui la risposta era «disponibile»" tooltipPosition="top">Affidabilità <p-sort-icon field="reliability" /></th>
+            <th scope="col" pSortableColumn="availableAbsent">Disponibile e assente <p-sort-icon field="availableAbsent" /></th>
+            <th scope="col" pSortableColumn="presentWithoutAvailability">Presente senza disponibilità <p-sort-icon field="presentWithoutAvailability" /></th>
+            <th scope="col" pSortableColumn="unexpectedPresences" pTooltip="Presenze a eventi in cui la persona non era attesa" tooltipPosition="top">Presenze non attese <p-sort-icon field="unexpectedPresences" /></th>
+        </tr>
+    </ng-template>
+    <ng-template #body let-row>
+        <tr>
+            <th scope="row" class="attendance-name">
+                @if (group === 'MEMBER') {
+                    <button type="button" class="attendance-member" (click)="member.emit(row)" [attr.aria-label]="'Dettaglio per evento di ' + rowLabel(row)">{{ rowLabel(row) }}</button>
+                } @else {
+                    {{ rowLabel(row) }}
+                }
+            </th>
+            <td>{{ row.indicators.expected }}</td>
+            <td>
+                <strong>{{ formatRate(row.indicators.responseRate) }}</strong>
+                <small class="text-muted-color">{{ row.indicators.answers }} su {{ row.indicators.expected }}</small>
+            </td>
+            <td>
+                <strong>{{ formatRate(row.indicators.attendanceRate) }}</strong>
+                <small class="text-muted-color">{{ row.indicators.presences }} su {{ row.indicators.registeredEvents }}</small>
+                @if (row.indicators.fewEvents) {
+                    <small class="text-muted-color">dato poco significativo</small>
+                }
+            </td>
+            <td>
+                <strong>{{ formatRate(row.indicators.reliability) }}</strong>
+                <small class="text-muted-color">{{ row.indicators.available - row.indicators.availableAbsent }} su {{ row.indicators.available }}</small>
+            </td>
+            <td>{{ row.indicators.availableAbsent }}</td>
+            <td>{{ row.indicators.presentWithoutAvailability }}</td>
+            <td>{{ row.indicators.unexpectedPresences }}</td>
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr>
+            <td colspan="8">{{ loading ? 'Caricamento…' : 'Nessun evento concluso con partecipazioni attese o registrate, nel periodo e con i filtri scelti.' }}</td>
+        </tr>
+    </ng-template>
+</p-table>

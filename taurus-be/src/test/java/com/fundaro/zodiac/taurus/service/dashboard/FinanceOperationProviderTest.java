@@ -5,6 +5,7 @@ import com.fundaro.zodiac.taurus.domain.enumeration.TenantFeature;
 import com.fundaro.zodiac.taurus.domain.finance.AccountingYearStatus;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialMovementNature;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
+import com.fundaro.zodiac.taurus.repository.finance.MembershipFeePositionRepository;
 import com.fundaro.zodiac.taurus.repository.projection.FinanceUnreconciledProjection;
 import com.fundaro.zodiac.taurus.security.AuthoritiesConstants;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
@@ -183,6 +184,35 @@ class FinanceOperationProviderTest {
     /** The Italian currency format puts a non-breaking space before the euro sign. */
     private static String spaced(String value) {
         return value.replace('\u00a0', ' ').replace('\u202f', ' ');
+    }
+
+    @Test
+    void theTreasurerSeesTheOverdueFeesOnlyWithTheFeature() {
+        summaries();
+        MembershipFeePositionRepository fees = mock(MembershipFeePositionRepository.class);
+        TenantFeatureService features = mock(TenantFeatureService.class);
+        provider.setFeePositionRepository(fees);
+        provider.setTenantFeatureService(features);
+        List<Object[]> overdue = List.<Object[]>of(new Object[] { 3L, LocalDate.of(2026, 3, 31) });
+        when(fees.summarizeOverdue(LocalDate.of(2026, 10, 27))).thenReturn(overdue);
+
+        assertThat(provider.getOperations(context(AuthoritiesConstants.TREASURER))).isEmpty();
+        verifyNoInteractions(fees);
+
+        when(features.isEnabled(TenantFeature.MEMBERSHIP_FEES)).thenReturn(true);
+        OperationalItemDTO item = provider.getOperations(context(AuthoritiesConstants.TREASURER)).getFirst();
+
+        assertThat(item.type()).isEqualTo(DashboardOperationType.MEMBERSHIP_FEES_OVERDUE);
+        assertThat(item.domain()).isEqualTo(DashboardDomain.FINANCE);
+        assertThat(item.severity()).isEqualTo(DashboardSeverity.WARNING);
+        assertThat(item.count()).isEqualTo(3);
+        assertThat(item.title()).isEqualTo("Quote associative scadute");
+        assertThat(item.description()).isEqualTo("3 posizioni sono ancora da versare; la scadenza più vecchia è del 31/03/2026.");
+        assertThat(item.targetPath()).isEqualTo("/finance?tab=fees&attention=overdue");
+
+        List<Object[]> none = List.<Object[]>of(new Object[] { 0L, null });
+        when(fees.summarizeOverdue(any())).thenReturn(none);
+        assertThat(provider.getOperations(context(AuthoritiesConstants.TREASURER))).isEmpty();
     }
 
     private EventOpenPositions openPositions(EventOpenPositions.Position... values) {

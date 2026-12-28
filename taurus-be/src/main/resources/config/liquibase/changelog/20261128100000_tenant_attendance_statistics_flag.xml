@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+  <changeSet id="20261128100000-1" author="taurus">
+    <comment>Per-tenant switch for the attendance statistics: off for every tenant, because each association decides
+      whether to use the answers and the presences of its members for this purpose.</comment>
+    <addColumn schemaName="public" tableName="tenant">
+      <column name="attendance_statistics_enabled" type="boolean" defaultValueBoolean="false">
+        <constraints nullable="false"/>
+      </column>
+    </addColumn>
+    <rollback>
+      <dropColumn schemaName="public" tableName="tenant" columnName="attendance_statistics_enabled"/>
+    </rollback>
+  </changeSet>
+</databaseChangeLog>

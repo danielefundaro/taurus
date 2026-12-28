@@ -33,7 +33,15 @@
 <app-list-toolbar appTourAnchor="calendar.views" [search]="searchTerm" [showSearch]="layout === 'list'"
     [sortOptions]="layout === 'list' ? sortOptions : []" [layout]="layout" gridIcon="pi pi-calendar"
     searchPlaceholder="Cerca evento…" (searchChange)="onSearchChange($event)" (sortChange)="onSortValue($event)"
-    (layoutChange)="onLayoutChange($event)" />
+    (layoutChange)="onLayoutChange($event)">
+    @if (eventConvocationsEnabled() && !attention) {
+    <div listFilters class="flex items-center gap-2">
+        <p-checkbox inputId="convokedOnly" [binary]="true" [ngModel]="convokedOnly"
+            (ngModelChange)="onConvokedOnlyChange($event)" />
+        <label for="convokedOnly" class="cursor-pointer">Solo le mie convocazioni</label>
+    </div>
+    }
+</app-list-toolbar>
 @if (layout === 'list') {
 <app-selection-bar *hasRoles="[RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.BOARD]" [count]="selectedEvents.length"
     [allSelected]="isAllSelected(events)" (toggleAll)="toggleSelectAll(events)" (clear)="selectedEvents = []"
@@ -85,6 +93,9 @@
                             <p-tag icon="pi pi-tag" severity="secondary" [value]="getStateLabel(item.state)"
                                 [rounded]="true" />
                             }
+                            @if (convocation(item); as tag) {
+                            <p-tag [icon]="tag.icon" [severity]="tag.severity" [value]="tag.label" [rounded]="true" />
+                            }
                         </div>
                     </div>
                     <div rowMetrics class="list-metric">
@@ -102,10 +113,8 @@
             </div>
         </ng-template>
         <ng-template #empty>
-            <app-empty-state icon="pi pi-calendar-times" [heading]="searchTerm ? 'Nessun risultato' : 'Nessun evento'"
-                [message]="searchTerm ? 'Prova a modificare o azzerare la ricerca.' : 'Crea il primo evento per iniziare.'"
-                [actionLabel]="searchTerm ? 'Azzera ricerca' : 'Nuovo evento'"
-                (action)="searchTerm ? onSearchChange('') : addNew()" />
+            <app-empty-state icon="pi pi-calendar-times" [heading]="emptyHeading" [message]="emptyMessage"
+                [actionLabel]="emptyActionLabel" (action)="onEmptyAction()" />
         </ng-template>
     </p-dataview>
     } @else {
@@ -132,6 +141,9 @@
                     <i class="pi pi-clock mr-1" style="font-size: 0.6rem"></i>{{ event.startDate | date: 'HH:mm' }}
                     }
                     {{ event.name }}
+                    @if (convocation(event); as tag) {
+                    <small class="calendar-event__convocation">{{ tag.label }}</small>
+                    }
                 </a>
                 }
                 @if (hiddenDayEvents(day)) {

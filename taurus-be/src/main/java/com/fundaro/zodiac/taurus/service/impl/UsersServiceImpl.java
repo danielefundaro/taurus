@@ -73,16 +73,6 @@ public class UsersServiceImpl extends CommonOpenSearchServiceImpl<Users, UsersDT
     private com.fundaro.zodiac.taurus.service.user.CalendarEventsService memberCalendarEventsService;
     private com.fundaro.zodiac.taurus.service.user.CalendarEventsService externalCalendarEventsService;
 
-    /** Every tenant role but the external member: with one of them the own events include the COMPLETE ones. */
-    private static final String[] MEMBER_AUTHORITIES = {
-        AuthoritiesConstants.SUPER_ADMIN,
-        AuthoritiesConstants.ADMIN,
-        AuthoritiesConstants.BOARD,
-        AuthoritiesConstants.TREASURER,
-        AuthoritiesConstants.ARCHIVIST,
-        AuthoritiesConstants.USER
-    };
-
     public UsersServiceImpl(UsersRepository repository, UsersMapper mapper, KeycloakService keycloakService, TenantsService tenantsService, CalendarEventsService calendarEventsService, DataErasureService dataErasureService, UserIdentityRepository userIdentityRepository, InstrumentsRepository instrumentsRepository, TenantUserMembershipRepository membershipRepository, TenantsRepository tenantsRepository) {
         super(repository, mapper, UsersService.class, Users.class);
         this.keycloakService = keycloakService;
@@ -523,7 +513,7 @@ public class UsersServiceImpl extends CommonOpenSearchServiceImpl<Users, UsersDT
 
         // Any authenticated user reaches this endpoint: the member services keep the states the caller may see and
         // remove fee and costs, as the calendar endpoints of members and external members do.
-        com.fundaro.zodiac.taurus.service.user.CalendarEventsService service = RoleGroups.hasAny(abstractAuthenticationToken, MEMBER_AUTHORITIES)
+        com.fundaro.zodiac.taurus.service.user.CalendarEventsService service = RoleGroups.hasAny(abstractAuthenticationToken, RoleGroups.members())
             ? memberCalendarEventsService
             : externalCalendarEventsService;
         return service.findEntitiesByCriteria(presenceCriteria(currentUser.getId(), userCalendarEventsCriteria), pageable, abstractAuthenticationToken);

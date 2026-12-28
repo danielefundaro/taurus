@@ -1,9 +1,9 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, Optional } from '@angular/core';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { first } from 'rxjs';
 import { ImportsModule } from '../../imports';
-import { FinancialAccount, FinancialAttachment, FinancialCategory, FinancialDirection, FinancialEventSummary, FinancialMovement } from '../../module';
-import { ConfirmService, FinanceService, ToastService, parseIsoDate, toIsoDate } from '../../service';
+import { FinancialAccount, FinancialAttachment, FinancialCategory, FinancialDirection, FinancialEventSummary, FinancialMovement, MembershipFeePayment } from '../../module';
+import { ConfirmService, FinanceService, MembershipFeesService, ToastService, parseIsoDate, toIsoDate, withErrorSummary, withSilentErrors } from '../../service';
 
 export interface MovementDialogResult {
     movement: FinancialMovement;
@@ -30,6 +30,8 @@ export class FinanceMovementDialogComponent {
     protected attachments: FinancialAttachment[] = [];
     protected selectedAttachment?: File;
     protected attachmentDescription = '';
+    /** Le posizioni delle quote pagate dal movimento: con collegamenti importo e direzione non cambiano. */
+    protected feePayment?: MembershipFeePayment;
 
     protected readonly directions = [
         { label: 'Entrata', value: 'INCOME' },
@@ -52,11 +54,14 @@ export class FinanceMovementDialogComponent {
                 /** Direzione proposta dall'azione che ha aperto il form, per esempio «Registra incasso». */
                 direction?: FinancialDirection;
                 categoryId?: number;
+                /** Con le quote associative attive il dettaglio mostra le posizioni pagate dal movimento. */
+                feesEnabled?: boolean;
             }
         >,
         private readonly financeService: FinanceService,
         private readonly toastService: ToastService,
-        private readonly confirmService: ConfirmService
+        private readonly confirmService: ConfirmService,
+        @Optional() private readonly feesService?: MembershipFeesService
     ) {
         const values = this.config.inputValues;
         this.accounts = values?.accounts ?? [];
@@ -75,6 +80,27 @@ export class FinanceMovementDialogComponent {
         this.bookingDate = parseIsoDate(this.movement.bookingDate) ?? new Date();
         this.valueDate = parseIsoDate(this.movement.valueDate);
         if (this.movement.id) this.loadAttachments(this.movement.id);
+        if (this.movement.id && values?.feesEnabled && this.movement.direction === 'INCOME') this.loadFeePayment(this.movement.id);
+    }
+
+    /** Scollega le posizioni: il movimento resta un'entrata qualunque e le posizioni tornano da versare. */
+    protected unlinkFees(): void {
+        const payment = this.feePayment;
+        if (!payment || !this.feesService) return;
+        const count = payment.allocations.length;
+        this.confirmService.confirmDestructive({
+            title: 'Scollegare il movimento dalle quote?',
+            consequence: `${count === 1 ? 'La posizione torna' : `Le ${count} posizioni tornano`} da versare per l'importo collegato. Il movimento resta nella gestione economica.`,
+            actionLabel: 'Scollega',
+            accept: () =>
+                this.feesService!
+                    .unlinkMovement(payment.movementId, withErrorSummary('Movimento non scollegato'))
+                    .pipe(first())
+                    .subscribe(() => {
+                        this.feePayment = undefined;
+                        this.toastService.success('Movimento scollegato', 'Le quote collegate tornano da versare.');
+                    })
+        });
     }
 
     protected get editing(): boolean {
@@ -172,6 +198,13 @@ export class FinanceMovementDialogComponent {
     private singleCategoryFor(direction: FinancialDirection): number | undefined {
         const usable = this.categories.filter((category) => category.active !== false && (category.direction === 'BOTH' || category.direction === direction));
         return usable.length === 1 ? usable[0].id : undefined;
+    }
+
+    private loadFeePayment(movementId: number): void {
+        this.feesService
+            ?.getMovementPayment(movementId, withSilentErrors())
+            .pipe(first())
+            .subscribe((payments) => (this.feePayment = payments[0]));
     }
 
     private loadAttachments(movementId: number): void {

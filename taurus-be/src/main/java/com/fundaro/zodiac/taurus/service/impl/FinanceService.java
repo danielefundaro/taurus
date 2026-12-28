@@ -16,12 +16,14 @@ import com.fundaro.zodiac.taurus.domain.finance.FinancialMovementNature;
 import com.fundaro.zodiac.taurus.repository.CalendarEventsRepository;
 import com.fundaro.zodiac.taurus.repository.MediaRepository;
 import com.fundaro.zodiac.taurus.domain.finance.EventPayoutSettlement;
+import com.fundaro.zodiac.taurus.domain.finance.MembershipFeePayment;
 import com.fundaro.zodiac.taurus.repository.finance.AccountingYearRepository;
 import com.fundaro.zodiac.taurus.repository.finance.EventPayoutSettlementRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialAccountRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialCategoryRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementAttachmentRepository;
 import com.fundaro.zodiac.taurus.repository.finance.FinancialMovementRepository;
+import com.fundaro.zodiac.taurus.repository.finance.MembershipFeePaymentRepository;
 import com.fundaro.zodiac.taurus.security.SecurityUtils;
 import com.fundaro.zodiac.taurus.service.MediaService;
 import com.fundaro.zodiac.taurus.service.TenantFeatureService;
@@ -111,6 +113,7 @@ public class FinanceService {
     private final FinanceMetrics metrics;
     private TenantFeatureService tenantFeatureService;
     private EventPayoutSettlementRepository payoutSettlementRepository;
+    private MembershipFeePaymentRepository feePaymentRepository;
     private EventOpenPositions eventOpenPositions;
 
     public FinanceService(
@@ -143,6 +146,11 @@ public class FinanceService {
     @Autowired(required = false)
     void setPayoutSettlementRepository(EventPayoutSettlementRepository value) {
         payoutSettlementRepository = value;
+    }
+
+    @Autowired(required = false)
+    void setFeePaymentRepository(MembershipFeePaymentRepository value) {
+        feePaymentRepository = value;
     }
 
     @Autowired(required = false)
@@ -402,11 +410,12 @@ public class FinanceService {
     }
 
     /**
-     * The expense that settles the shares of a member (docs/event-payout-shares-spec.md): an ordinary movement, created
-     * without the notice of a movement registered by hand, because the settlement has a notice of its own. The caller
-     * checks the tenant and writes the settlement lines in the same transaction.
+     * A movement that another record of the finance links to: the expense that settles the shares of a member
+     * (docs/event-payout-shares-spec.md) or the income that pays membership fees (docs/membership-fees-spec.md). It is
+     * an ordinary movement, created without the notice of a movement registered by hand, because the operation that
+     * creates it has a notice of its own. The caller checks the tenant and writes its links in the same transaction.
      */
-    public MovementDTO createPayoutMovement(MovementRequest request, String actor) {
+    public MovementDTO createLinkedMovement(MovementRequest request, String actor) {
         FinancialMovement movement = new FinancialMovement();
         movement.initializeAudit(actor);
         movement.setNature(FinancialMovementNature.ORDINARY);
@@ -450,6 +459,7 @@ public class FinanceService {
         });
         movementRepository.saveAll(targets);
         releasePayoutSettlements(targets.stream().map(FinancialMovement::getId).toList(), actor);
+        releaseFeePayments(targets.stream().map(FinancialMovement::getId).toList(), actor);
         recalculateFollowingYears(year, actor);
         metrics.record(movement.getNature() == FinancialMovementNature.TRANSFER ? Entity.TRANSFER : Entity.MOVEMENT, Operation.DELETED);
     }
@@ -1225,6 +1235,14 @@ public class FinanceService {
         return movement;
     }
 
+    /**
+     * The accounting year of the given year, created open when it does not exist yet: the membership fee plans refer to
+     * it like the movements do.
+     */
+    public AccountingYear ensureAccountingYear(int year, String actor) {
+        return ensureYear(year, actor);
+    }
+
     private AccountingYear ensureYear(int year, String actor) {
         return yearRepository.findByYearAndDeletedFalse(year).orElseGet(() -> {
             AccountingYear entity = new AccountingYear();
@@ -1460,15 +1478,40 @@ public class FinanceService {
      * the shares it paid disagree. Everything else stays editable, and the movement can still be deleted.
      */
     private void requireSettlementAmount(FinancialMovement movement, MovementRequest request) {
-        if (payoutSettlementRepository == null) return;
         boolean sameAmount = request.amount() != null && request.amount().compareTo(movement.getAmount()) == 0;
         if (sameAmount && request.direction() == movement.getDirection()) return;
-        if (payoutSettlementRepository.findAllByMovementIdAndDeletedFalse(movement.getId()).isEmpty()) return;
-        throw error(
-            HttpStatus.CONFLICT,
-            "Il movimento liquida compensi ai presenti: per cambiarne importo o direzione eliminalo e genera una nuova liquidazione",
-            "finance.movement.payoutSettlement"
-        );
+        if (payoutSettlementRepository != null
+            && !payoutSettlementRepository.findAllByMovementIdAndDeletedFalse(movement.getId()).isEmpty()) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "Il movimento liquida compensi ai presenti: per cambiarne importo o direzione eliminalo e genera una nuova liquidazione",
+                "finance.movement.payoutSettlement"
+            );
+        }
+        // The links of the fees add up exactly to the amount: a different amount or direction would leave them wrong.
+        if (feePaymentRepository != null && !feePaymentRepository.findAllByMovementIdAndDeletedFalse(movement.getId()).isEmpty()) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "Il movimento paga quote associative: per cambiarne importo o direzione scollegalo, correggilo e collegalo di nuovo",
+                "finance.movement.feePayment"
+            );
+        }
+    }
+
+    /**
+     * The links of a deleted movement to the membership fees are deleted with it, whatever the state of the feature:
+     * the positions it paid are due again, as a deleted movement contributes to nothing.
+     */
+    private void releaseFeePayments(List<Long> movementIds, String actor) {
+        if (feePaymentRepository == null || movementIds.isEmpty()) return;
+        List<MembershipFeePayment> payments = feePaymentRepository.findAllByMovementIdInAndDeletedFalse(movementIds);
+        if (payments.isEmpty()) return;
+        payments.forEach(payment -> {
+            payment.setDeleted(true);
+            payment.touchAudit(actor);
+        });
+        feePaymentRepository.saveAll(payments);
+        LOG.info("finance: eliminati {} collegamenti alle quote associative con il movimento {}", payments.size(), movementIds);
     }
 
     private FinancialMovement requiredMovement(long id) {

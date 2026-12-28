@@ -1,9 +1,10 @@
-import { Component, effect, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, inject, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DialogService } from 'primeng/dynamicdialog';
 import { TableLazyLoadEvent } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { first, forkJoin, of } from 'rxjs';
+import { FinanceMembershipFeesComponent, MembershipFeesAttention } from '../../components/finance-membership-fees/finance-membership-fees.component';
 import { FinancePayoutsComponent, PayoutView } from '../../components/finance-payouts/finance-payouts.component';
 import { AccountDialogResult, FinanceAccountDialogComponent } from '../../dialogs/finance-account-dialog/finance-account-dialog.component';
 import { FinanceCategoryDialogComponent } from '../../dialogs/finance-category-dialog/finance-category-dialog.component';
@@ -36,7 +37,7 @@ const newRequestKey = (): string => (typeof crypto !== 'undefined' && typeof cry
 @Component({
     selector: 'app-finance',
     standalone: true,
-    imports: [ImportsModule, TabsModule, FinancePayoutsComponent],
+    imports: [ImportsModule, TabsModule, FinancePayoutsComponent, FinanceMembershipFeesComponent],
     templateUrl: './finance.component.html',
     styleUrl: './finance.component.scss',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -56,8 +57,14 @@ export class FinanceComponent implements OnInit {
     protected eventsLoading = false;
     /** The payouts tab is built the first time it is opened and then kept, so that switching tab keeps its state. */
     protected payoutsOpened = false;
+    @ViewChild(FinancePayoutsComponent) private payoutsTab?: FinancePayoutsComponent;
     /** Event, member or view of the payouts named by the link that opened the page (notifications, event detail). */
     protected payoutRoute: { view?: PayoutView; eventId?: number; userId?: number } = {};
+    /** The membership fees tab, built the first time it is opened like the payouts tab. */
+    protected feesOpened = false;
+    @ViewChild(FinanceMembershipFeesComponent) private feesTab?: FinanceMembershipFeesComponent;
+    /** The filter named by the dashboard row of the overdue fees. */
+    protected feesAttention?: MembershipFeesAttention;
     private currentTab = 'movements';
 
     protected movementFilters: {
@@ -122,6 +129,8 @@ export class FinanceComponent implements OnInit {
     protected readonly calendarEnabled = inject(TenantFeatureService).calendarEnabled;
     /** The shares of the participants: without the feature the tab is absent and no payout endpoint is called. */
     protected readonly eventPayoutsEnabled = inject(TenantFeatureService).eventPayoutsEnabled;
+    /** The annual membership fees: without the feature the tab is absent and no fee endpoint is called. */
+    protected readonly membershipFeesEnabled = inject(TenantFeatureService).membershipFeesEnabled;
     private movementLazyEvent: TableLazyLoadEvent = { first: 0, rows: 20, sortField: 'bookingDate', sortOrder: -1 };
     private eventLazyEvent: TableLazyLoadEvent = { first: 0, rows: 12, sortField: 'startDate', sortOrder: -1 };
     private handledRouteAction = false;
@@ -136,6 +145,7 @@ export class FinanceComponent implements OnInit {
         // Switched off while the tab is open: the tab disappears and the user stays on the finance page.
         effect(() => {
             if (!this.eventPayoutsEnabled() && this.currentTab === 'payouts') this.activeTab = 'movements';
+            if (!this.membershipFeesEnabled() && this.currentTab === 'fees') this.activeTab = 'movements';
         });
     }
 
@@ -144,8 +154,17 @@ export class FinanceComponent implements OnInit {
     }
 
     protected set activeTab(tab: string) {
+        const returning = tab !== this.currentTab;
         this.currentTab = tab;
-        if (tab === 'payouts') this.payoutsOpened = true;
+        // Back on a kept tab, its data are read again: a deleted or edited movement changes payments and settlements.
+        if (tab === 'payouts') {
+            if (this.payoutsOpened && returning) this.payoutsTab?.refresh();
+            this.payoutsOpened = true;
+        }
+        if (tab === 'fees') {
+            if (this.feesOpened && returning) this.feesTab?.refresh();
+            this.feesOpened = true;
+        }
     }
 
     ngOnInit(): void {
@@ -268,6 +287,7 @@ export class FinanceComponent implements OnInit {
                 categories: this.categories,
                 events: this.eventOptions,
                 eventsEnabled: this.calendarEnabled(),
+                feesEnabled: this.membershipFeesEnabled(),
                 eventId,
                 direction
             },
@@ -715,6 +735,11 @@ export class FinanceComponent implements OnInit {
         const tab = params.get('tab');
         if (tab && ['movements', 'accounts', 'categories', 'years'].includes(tab)) this.activeTab = tab;
         if (tab === 'events' && this.calendarEnabled()) this.activeTab = tab;
+        if (tab === 'fees' && this.membershipFeesEnabled()) {
+            this.feesAttention = params.get('attention') === 'overdue' ? 'overdue' : undefined;
+            this.activeTab = tab;
+            return;
+        }
         if (tab === 'payouts' && this.eventPayoutsEnabled()) {
             const view = params.get('view');
             const payoutEventId = Number(params.get('event'));
@@ -814,6 +839,11 @@ export class FinanceComponent implements OnInit {
 
     /** A settlement is an expense movement: balances, movements and economics of the events change. */
     protected onPayoutSettled(): void {
+        this.refreshAfterMovement();
+    }
+
+    /** A fee payment registers or links an income movement: balances and movements change. */
+    protected onFeesChanged(): void {
         this.refreshAfterMovement();
     }
 

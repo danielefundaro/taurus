@@ -63,6 +63,9 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
     private Boolean calendarEnabled = false;
     private Boolean eventPayoutsEnabled = false;
     private Boolean scoreWritingEnabled = false;
+    private Boolean membershipFeesEnabled = false;
+    private Boolean eventConvocationsEnabled = false;
+    private Boolean attendanceStatisticsEnabled = false;
     private Long entityVersion;
 
     public String getCode() {
@@ -313,6 +316,30 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
         scoreWritingEnabled = value;
     }
 
+    public Boolean getMembershipFeesEnabled() {
+        return membershipFeesEnabled;
+    }
+
+    public void setMembershipFeesEnabled(Boolean value) {
+        membershipFeesEnabled = value;
+    }
+
+    public Boolean getEventConvocationsEnabled() {
+        return eventConvocationsEnabled;
+    }
+
+    public void setEventConvocationsEnabled(Boolean value) {
+        eventConvocationsEnabled = value;
+    }
+
+    public Boolean getAttendanceStatisticsEnabled() {
+        return attendanceStatisticsEnabled;
+    }
+
+    public void setAttendanceStatisticsEnabled(Boolean value) {
+        attendanceStatisticsEnabled = value;
+    }
+
     public Long getEntityVersion() {
         return entityVersion;
     }
@@ -361,12 +388,15 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
             Objects.equals(calendarEnabled, that.calendarEnabled) &&
             Objects.equals(eventPayoutsEnabled, that.eventPayoutsEnabled) &&
             Objects.equals(scoreWritingEnabled, that.scoreWritingEnabled) &&
+            Objects.equals(membershipFeesEnabled, that.membershipFeesEnabled) &&
+            Objects.equals(eventConvocationsEnabled, that.eventConvocationsEnabled) &&
+            Objects.equals(attendanceStatisticsEnabled, that.attendanceStatisticsEnabled) &&
             Objects.equals(entityVersion, that.entityVersion);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), code, email, domain, maxUsers, expireDate, active, address, postalCode, city, province, country, taxCode, vatNumber, logoUrl, phone, pec, timeZone, financeEnabled, inventoryEnabled, onboardingImportEnabled, externalCalendarFeedEnabled, inventoryQrEnabled, notificationPreferencesEnabled, webPushRemindersEnabled, eventPreparationEnabled, scorePlaybackEnabled, inventoryLoanSheetEnabled, inventorySignatureEnabled, calendarEnabled, eventPayoutsEnabled, scoreWritingEnabled, entityVersion);
+        return Objects.hash(super.hashCode(), code, email, domain, maxUsers, expireDate, active, address, postalCode, city, province, country, taxCode, vatNumber, logoUrl, phone, pec, timeZone, financeEnabled, inventoryEnabled, onboardingImportEnabled, externalCalendarFeedEnabled, inventoryQrEnabled, notificationPreferencesEnabled, webPushRemindersEnabled, eventPreparationEnabled, scorePlaybackEnabled, inventoryLoanSheetEnabled, inventorySignatureEnabled, calendarEnabled, eventPayoutsEnabled, scoreWritingEnabled, membershipFeesEnabled, eventConvocationsEnabled, attendanceStatisticsEnabled, entityVersion);
     }
 
     @Override
@@ -406,6 +436,9 @@ public class TenantsDTO extends CommonFieldsOpenSearchDTO {
             ", calendarEnabled=" + calendarEnabled +
             ", eventPayoutsEnabled=" + eventPayoutsEnabled +
             ", scoreWritingEnabled=" + scoreWritingEnabled +
+            ", membershipFeesEnabled=" + membershipFeesEnabled +
+            ", eventConvocationsEnabled=" + eventConvocationsEnabled +
+            ", attendanceStatisticsEnabled=" + attendanceStatisticsEnabled +
             ", entityVersion=" + entityVersion +
             '}';
     }

@@ -179,6 +179,77 @@ class TenantFeatureServiceTest {
     }
 
     @Test
+    void chainsTheConvocationsToTheCalendar() {
+        Tenants tenant = tenant("A", true, false);
+        when(repository.findByCodeAndDeletedFalse("A")).thenReturn(Optional.of(tenant));
+
+        TenantContext.run("A", () -> {
+            assertThat(service.current().eventConvocationsEnabled()).isFalse();
+            tenant.setCalendarEnabled(true);
+            tenant.setEventConvocationsEnabled(true);
+            assertThat(service.current().eventConvocationsEnabled()).isTrue();
+
+            tenant.setCalendarEnabled(false);
+            assertThat(service.isEnabled(TenantFeature.EVENT_CONVOCATIONS)).isFalse();
+            assertThatThrownBy(() -> service.requireEnabled(TenantFeature.EVENT_CONVOCATIONS))
+                .extracting(error -> ((RequestAlertException) error).getErrorKey())
+                .isEqualTo("tenantFeature.eventConvocations.disabled");
+        });
+
+        assertThat(service.capabilities().get(TenantFeature.EVENT_CONVOCATIONS).available()).isTrue();
+        assertThat(service.capabilities().get(TenantFeature.EVENT_CONVOCATIONS).dependencies()).containsExactly(TenantFeature.CALENDAR);
+    }
+
+    @Test
+    void chainsTheAttendanceStatisticsToTheCalendar() {
+        Tenants tenant = tenant("A", true, false);
+        when(repository.findByCodeAndDeletedFalse("A")).thenReturn(Optional.of(tenant));
+
+        TenantContext.run("A", () -> {
+            assertThat(service.current().attendanceStatisticsEnabled()).isFalse();
+            tenant.setCalendarEnabled(true);
+            assertThat(service.isEnabled(TenantFeature.ATTENDANCE_STATISTICS)).as("spenta finché un Super Admin non la attiva").isFalse();
+            tenant.setAttendanceStatisticsEnabled(true);
+            assertThat(service.current().attendanceStatisticsEnabled()).isTrue();
+
+            tenant.setCalendarEnabled(false);
+            assertThat(service.isEnabled(TenantFeature.ATTENDANCE_STATISTICS)).isFalse();
+            assertThatThrownBy(() -> service.requireEnabled(TenantFeature.ATTENDANCE_STATISTICS))
+                .extracting(error -> ((RequestAlertException) error).getErrorKey())
+                .isEqualTo("tenantFeature.attendanceStatistics.disabled");
+        });
+
+        assertThat(service.capabilities().get(TenantFeature.ATTENDANCE_STATISTICS).available()).isTrue();
+        assertThat(service.capabilities().get(TenantFeature.ATTENDANCE_STATISTICS).dependencies()).containsExactly(TenantFeature.CALENDAR);
+    }
+
+    @Test
+    void chainsTheMembershipFeesToTheFinance() {
+        Tenants tenant = tenant("A", true, false);
+        tenant.setMembershipFeesEnabled(true);
+        when(repository.findByCodeAndDeletedFalse("A")).thenReturn(Optional.of(tenant));
+
+        TenantContext.run("A", () -> {
+            assertThat(service.current().membershipFeesEnabled()).isTrue();
+
+            tenant.setFinanceEnabled(false);
+            assertThat(service.current().membershipFeesEnabled()).isFalse();
+            assertThatThrownBy(() -> service.requireEnabled(TenantFeature.MEMBERSHIP_FEES))
+                .extracting(error -> ((RequestAlertException) error).getErrorKey())
+                .isEqualTo("tenantFeature.membershipFees.disabled");
+
+            tenant.setFinanceEnabled(true);
+            tenant.setMembershipFeesEnabled(false);
+            assertThat(service.isEnabled(TenantFeature.MEMBERSHIP_FEES)).isFalse();
+            assertThat(service.isEnabled(TenantFeature.FINANCE)).isTrue();
+        });
+
+        assertThat(service.capabilities().get(TenantFeature.MEMBERSHIP_FEES).available()).isTrue();
+        assertThat(service.capabilities().get(TenantFeature.MEMBERSHIP_FEES).dependencies())
+            .containsExactly(TenantFeature.FINANCE);
+    }
+
+    @Test
     void offersTheWritingEditorOnlyWithTheScorePlaybackAndItsInstallation() {
         Tenants tenant = tenant("A", false, false);
         tenant.setScorePlaybackEnabled(true);
@@ -265,6 +336,7 @@ class TenantFeatureServiceTest {
         assertThat(tenant.getCalendarEnabled()).isFalse();
         assertThat(tenant.getEventPayoutsEnabled()).isFalse();
         assertThat(tenant.getScoreWritingEnabled()).isFalse();
+        assertThat(tenant.getMembershipFeesEnabled()).isFalse();
     }
 
     private static Tenants tenant(String code, boolean finance, boolean inventory) {

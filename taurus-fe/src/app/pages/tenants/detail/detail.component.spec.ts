@@ -65,7 +65,7 @@ describe('Tenant DetailComponent', () => {
         expect(modules[0]).toBe('Calendario');
         expect(modules).toContain('Inventario');
         expect(modules).toContain('Preferenze notifiche');
-        expect(extensions).toEqual(['Feed calendario esterno', 'Preparazione evento', 'QR code inventario', 'Fogli di affidamento', 'Firma elettronica', 'Compensi ai presenti', 'Scrittura delle parti', 'Promemoria eventi Web Push']);
+        expect(extensions).toEqual(['Feed calendario esterno', 'Preparazione evento', 'Convocazioni agli eventi', 'Statistiche delle presenze', 'QR code inventario', 'Fogli di affidamento', 'Firma elettronica', 'Compensi ai presenti', 'Quote associative', 'Scrittura delle parti', 'Promemoria eventi Web Push']);
         expect(modules.length + extensions.length).toBe(component['tenantFeatures'].length);
     });
 
@@ -101,6 +101,69 @@ describe('Tenant DetailComponent', () => {
         component.tenant = tenant({ ...enabled, financeEnabled: false });
         component.save();
         expect(confirmService.confirmReversible.calls.mostRecent().args[0].consequence).toContain('Compensi ai presenti (per dipendenza)');
+    });
+
+    it('offers the convocations among the extensions of the calendar', () => {
+        const { component } = create();
+        const convocations = component['tenantFeatures'].find((item) => item.feature === TenantFeature.EVENT_CONVOCATIONS)!;
+
+        expect(convocations.dependencies).toEqual(['calendarEnabled']);
+        component.tenant = tenant({ calendarEnabled: false, eventConvocationsEnabled: true });
+        expect(component['featureStatus'](convocations)).toBe('Richiede un’altra funzionalità');
+        component.tenant.calendarEnabled = true;
+        expect(component['featureStatus'](convocations)).toBe('Disponibile');
+    });
+
+    it('asks to confirm the personal data before turning on the attendance statistics, and only then', () => {
+        const { component, confirmService } = create();
+        const persist = spyOn(component as unknown as { persist(): void }, 'persist');
+        const statistics = component['tenantFeatures'].find((item) => item.feature === TenantFeature.ATTENDANCE_STATISTICS)!;
+        expect(statistics.dependencies).toEqual(['calendarEnabled']);
+
+        component['originalFeatureValues'] = { calendarEnabled: true, financeEnabled: true };
+        component.tenant = tenant({ calendarEnabled: true, financeEnabled: true, attendanceStatisticsEnabled: true });
+        component.save();
+
+        const request = confirmService.confirmReversible.calls.mostRecent().args[0];
+        expect(request.title).toBe('Attiva Statistiche delle presenze');
+        expect(request.consequence).toContain('trattano dati personali dei soci');
+        expect(request.consequence).toContain('valuta la finalità e, se necessario, aggiorna l’informativa');
+        expect(persist).not.toHaveBeenCalled();
+        request.accept();
+        expect(persist).toHaveBeenCalledTimes(1);
+
+        // Una sola conferma anche quando lo stesso salvataggio spegne altro.
+        component.tenant.financeEnabled = false;
+        component.save();
+        expect(confirmService.confirmReversible).toHaveBeenCalledTimes(2);
+        const both = confirmService.confirmReversible.calls.mostRecent().args[0].consequence;
+        expect(both).toContain('trattano dati personali dei soci');
+        expect(both).toContain('Economia non sarà più accessibile');
+
+        // Già accese: nessuna domanda in più.
+        component['originalFeatureValues'] = { calendarEnabled: true, attendanceStatisticsEnabled: true };
+        component.tenant = tenant({ calendarEnabled: true, attendanceStatisticsEnabled: true });
+        component.save();
+        expect(confirmService.confirmReversible).toHaveBeenCalledTimes(2);
+        expect(persist).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers the membership fees among the extensions of the finance', () => {
+        const { component, confirmService } = create();
+        const fees = component['tenantFeatures'].find((item) => item.feature === TenantFeature.MEMBERSHIP_FEES)!;
+
+        expect(fees.label).toBe('Quote associative');
+        expect(fees.dependencies).toEqual(['financeEnabled']);
+        component.tenant = tenant({ financeEnabled: false, membershipFeesEnabled: true });
+        expect(component['featureStatus'](fees)).toBe('Richiede un’altra funzionalità');
+        component.tenant.financeEnabled = true;
+        expect(component['featureStatus'](fees)).toBe('Disponibile');
+
+        const enabled = { financeEnabled: true, membershipFeesEnabled: true };
+        component['originalFeatureValues'] = { ...enabled };
+        component.tenant = tenant({ ...enabled, financeEnabled: false });
+        component.save();
+        expect(confirmService.confirmReversible.calls.mostRecent().args[0].consequence).toContain('Quote associative (per dipendenza)');
     });
 
     it('offers the writing editor among the extensions of the score playback', () => {

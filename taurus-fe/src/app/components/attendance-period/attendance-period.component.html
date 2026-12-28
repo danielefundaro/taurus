@@ -1,0 +1,16 @@
+<div class="attendance-period">
+    <p-selectbutton [options]="shortcuts" [ngModel]="selected" (ngModelChange)="choose($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" aria-label="Periodi proposti" />
+    <div class="attendance-period__dates">
+        <span>
+            <label [for]="idPrefix + '-from'">Dal</label>
+            <p-datepicker [inputId]="idPrefix + '-from'" [(ngModel)]="from" (ngModelChange)="changeDates()" dateFormat="dd/mm/yy" [showIcon]="true" iconDisplay="input" appendTo="body" />
+        </span>
+        <span>
+            <label [for]="idPrefix + '-to'">al</label>
+            <p-datepicker [inputId]="idPrefix + '-to'" [(ngModel)]="to" (ngModelChange)="changeDates()" dateFormat="dd/mm/yy" [showIcon]="true" iconDisplay="input" appendTo="body" />
+        </span>
+    </div>
+</div>
+@if (problem) {
+    <small class="attendance-period__problem" role="alert">{{ problem }}</small>
+}

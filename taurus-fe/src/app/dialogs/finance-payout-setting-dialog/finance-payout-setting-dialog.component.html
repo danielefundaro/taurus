@@ -4,7 +4,7 @@
             <p-datepicker inputId="payout-valid-from" [(ngModel)]="validFrom" dateFormat="dd/mm/yy" appendTo="body" (ngModelChange)="onValidFromChange()" />
         </app-form-field>
         <app-form-field label="Quota di cassa" forId="payout-percent" required [error]="shell.validationAttempted ? percentError : undefined" hint="Percentuale della base dell’evento che resta all’associazione.">
-            <p-inputnumber inputId="payout-percent" [(ngModel)]="associationSharePercent" mode="decimal" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0" [max]="100" suffix=" %" locale="it-IT" />
+            <p-inputnumber inputId="payout-percent" [(ngModel)]="associationSharePercent" mode="decimal" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0" [max]="100" suffix=" %" locale="it-IT" placeholder="10 %" />
         </app-form-field>
         <app-form-field label="Passo di arrotondamento" forId="payout-step" [error]="shell.validationAttempted ? stepError : undefined" hint="Le quote si arrotondano per difetto al passo; il resto va alla cassa.">
             <p-inputnumber inputId="payout-step" [(ngModel)]="roundingStep" mode="currency" currency="EUR" locale="it-IT" [min]="0" />

@@ -1,0 +1,10 @@
+<app-dialog-shell [heading]="name" [subtitle]="period" cancelLabel="Chiudi" [dismissOnly]="true" (cancel)="close()">
+    @if (statistics) {
+        <app-attendance-person [statistics]="statistics" (opened)="close()" />
+    } @else {
+        <div class="flex flex-col gap-3" aria-busy="true" aria-label="Caricamento del dettaglio">
+            <p-skeleton height="4rem" />
+            <p-skeleton height="12rem" />
+        </div>
+    }
+</app-dialog-shell>

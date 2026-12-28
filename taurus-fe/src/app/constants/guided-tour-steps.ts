@@ -8,9 +8,10 @@ import { RoleEnums } from './role.enums';
 /**
  * Raised when a step is added or changes meaning: it is saved with the progress of each role. 2: the page guides; 3: the
  * legal document detail; 4: the payouts tab of the finance page; 5: the ensemble tab of the instruments page; 6: the
- * score tab of the track detail; 7: the recognition page.
+ * score tab of the track detail; 7: the recognition page; 8: the membership fees tab of the finance page; 9: the
+ * convocation of the event detail; 10: the attendance statistics, as a page and in the profile.
  */
-export const GUIDED_TOUR_CATALOG_REVISION = 7;
+export const GUIDED_TOUR_CATALOG_REVISION = 10;
 
 /** No path may exceed it, welcome included. */
 export const GUIDED_TOUR_MAX_STEPS = 10;

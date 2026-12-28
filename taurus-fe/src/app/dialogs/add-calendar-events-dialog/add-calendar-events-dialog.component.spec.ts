@@ -3,10 +3,14 @@ import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { of } from 'rxjs';
 import { CalendarEventDialogResult, CalendarEventSeriesPreview } from '../../module';
 import { CalendarEventSeriesService, TenantFeatureService } from '../../service';
+import { ConvocationReferenceService } from '../../components/convocation-editor/convocation-reference.service';
 import { AddCalendarEventsDialogComponent } from './add-calendar-events-dialog.component';
 
 describe('AddCalendarEventsDialogComponent', () => {
-    function create(preview?: CalendarEventSeriesPreview): {
+    function create(
+        preview?: CalendarEventSeriesPreview,
+        convocations = false
+    ): {
         component: AddCalendarEventsDialogComponent;
         close: jasmine.Spy;
     } {
@@ -14,13 +18,16 @@ describe('AddCalendarEventsDialogComponent', () => {
         const seriesService = {
             preview: () => of(preview ?? ({ timeZone: 'Europe/Rome', occurrenceCount: 1, occurrences: [], lastOccurrence: new Date() } as CalendarEventSeriesPreview))
         } as unknown as CalendarEventSeriesService;
-        const featureService = { financeEnabled: signal(true) } as unknown as TenantFeatureService;
+        const featureService = { financeEnabled: signal(true), eventConvocationsEnabled: signal(convocations) } as unknown as TenantFeatureService;
+        const referenceService = { load: () => of({ instruments: [{ id: 3, name: 'Tromba' }], members: [] }) } as unknown as ConvocationReferenceService;
         const component = new AddCalendarEventsDialogComponent(
             { close } as unknown as DynamicDialogRef<AddCalendarEventsDialogComponent>,
             { data: { startDate: new Date(2026, 0, 31, 18, 0) } } as DynamicDialogConfig,
             seriesService,
-            featureService
+            featureService,
+            referenceService
         );
+        component.ngOnInit();
         return { component, close };
     }
 
@@ -82,5 +89,46 @@ describe('AddCalendarEventsDialogComponent', () => {
         const [first, second] = close.calls.allArgs().map((args) => args[0] as CalendarEventDialogResult);
         expect(first.series?.idempotencyKey).toBeTruthy();
         expect(second.series?.idempotencyKey).toBe(first.series?.idempotencyKey);
+    });
+
+    it('creates the event with the criteria and the staffing chosen in the dialog', () => {
+        const { component, close } = create(undefined, true);
+        component['event'].name = 'Prova di sezione';
+        expect(component['instruments'].map((instrument) => instrument.name)).toEqual(['Tromba']);
+
+        component['convocation'] = { mode: 'SELECTED', instrumentIds: [], userIds: [], excludedUserIds: [] };
+        component['save']();
+        expect(close).withContext('a selective convocation without criteria').not.toHaveBeenCalled();
+
+        component['convocation'] = { mode: 'SELECTED', instrumentIds: [3], userIds: [], excludedUserIds: [] };
+        component['staffing'] = [{ instrumentId: 3, instrumentName: 'Tromba', requiredCount: 2 }];
+        component['save']();
+
+        const result = close.calls.mostRecent().args[0] as CalendarEventDialogResult;
+        expect(result.event?.convocation).toEqual({ mode: 'SELECTED', rules: [{ type: 'INSTRUMENT', instrumentId: 3 }], staffing: [{ instrumentId: 3, requiredCount: 2 }] });
+    });
+
+    it('sends the convocation with the model of a new series', () => {
+        const { component, close } = create(undefined, true);
+        component['event'].name = 'Prova';
+        component['recurring'] = true;
+        component['convocation'] = { mode: 'SELECTED', instrumentIds: [3], userIds: [], excludedUserIds: [] };
+        component['save']();
+
+        expect((close.calls.mostRecent().args[0] as CalendarEventDialogResult).series?.template.convocation?.mode).toBe('SELECTED');
+    });
+
+    it('sends no convocation for an event of the whole association or without the feature', () => {
+        const general = create(undefined, true);
+        general.component['event'].name = 'Prova';
+        general.component['save']();
+        expect((general.close.calls.mostRecent().args[0] as CalendarEventDialogResult).event?.convocation).toBeUndefined();
+
+        const disabled = create();
+        disabled.component['event'].name = 'Prova';
+        disabled.component['staffing'] = [{ instrumentId: 3, instrumentName: 'Tromba', requiredCount: 2 }];
+        expect(disabled.component['instruments']).toEqual([]);
+        disabled.component['save']();
+        expect((disabled.close.calls.mostRecent().args[0] as CalendarEventDialogResult).event?.convocation).toBeUndefined();
     });
 });

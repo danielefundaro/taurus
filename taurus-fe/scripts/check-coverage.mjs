@@ -9,9 +9,9 @@ import { spawn } from 'node:child_process';
 
 /** Baseline misurata sul ramo principale, in punti percentuali. */
 const minimum = {
-    statements: 76,
-    branches: 67,
-    lines: 78
+    statements: 77,
+    branches: 68,
+    lines: 79
 };
 
 const argv = process.argv.slice(2);

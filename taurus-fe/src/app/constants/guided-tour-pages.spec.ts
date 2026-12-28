@@ -16,7 +16,7 @@ const ids = (path: string, role: RoleEnums, isEnabled: (feature: TenantFeature) 
 /** Steps per page in the order of ROLES, with all the features on and then all off: a change to the catalog shows here. */
 const STEP_COUNTS: Record<string, [number[], number[]]> = {
     '/profile': [
-        [7, 7, 7, 6, 7, 8, 8],
+        [8, 8, 8, 7, 8, 9, 9],
         [4, 4, 4, 4, 4, 4, 4]
     ],
     '/': [
@@ -27,8 +27,12 @@ const STEP_COUNTS: Record<string, [number[], number[]]> = {
         [3, 3, 3, 0, 2, 2, 2],
         [0, 0, 0, 0, 0, 0, 0]
     ],
+    '/calendar/statistics': [
+        [4, 4, 4, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0]
+    ],
     '/calendar/:id': [
-        [8, 8, 8, 2, 5, 4, 4],
+        [9, 9, 9, 2, 5, 4, 4],
         [0, 0, 0, 0, 0, 0, 0]
     ],
     '/tracks': [
@@ -72,7 +76,7 @@ const STEP_COUNTS: Record<string, [number[], number[]]> = {
         [0, 0, 0, 0, 0, 0, 0]
     ],
     '/finance': [
-        [9, 9, 9, 9, 0, 0, 0],
+        [10, 10, 10, 10, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0]
     ],
     '/instruments': [
@@ -136,6 +140,8 @@ describe('Page guides catalog', () => {
         expect(matchGuidedTourPage('/onboarding/imports/3')!.pages).toEqual(['/onboarding', '/onboarding/imports/:id']);
         expect(matchGuidedTourPage('/legal-documents/new')!.pages).toEqual(['/legal-documents/new', '/legal-documents/:id']);
         expect(matchGuidedTourPage('/legal-documents/7')!.pages).toEqual(['/legal-documents/new', '/legal-documents/:id']);
+        expect(matchGuidedTourPage('/calendar/statistics')!.pages).toEqual(['/calendar/statistics']);
+        expect(matchGuidedTourPage('/calendar/12')!.pages).toEqual(['/calendar/:id']);
         expect(matchGuidedTourPage('/calendar/12/edit')).toBeUndefined();
         expect(matchGuidedTourPage('/notfound')).toBeUndefined();
     });
@@ -154,7 +160,7 @@ describe('Page guides catalog', () => {
     });
 
     it('composes the profile of every role', () => {
-        const common = ['page.profile.personal', 'page.profile.events'];
+        const common = ['page.profile.personal', 'page.profile.events', 'page.profile.attendance'];
         const end = ['page.profile.notifications', 'page.profile.signature', 'page.profile.guide', 'page.profile.security', 'page.profile.account'];
 
         expect(ids('/profile', RoleEnums.USER)).toEqual([...common, 'page.profile.calendarFeed', ...end]);
@@ -200,13 +206,27 @@ describe('Page guides catalog', () => {
         const withoutPayouts = (feature: TenantFeature) => feature !== TenantFeature.EVENT_PAYOUTS;
 
         for (const role of [RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD, RoleEnums.TREASURER]) {
-            expect(ids('/finance?tab=payouts', role).at(-1)).withContext(role).toBe('page.finance.payouts');
+            expect(ids('/finance?tab=payouts', role)).withContext(role).toContain('page.finance.payouts');
             expect(ids('/finance', role, withoutPayouts))
                 .withContext(role)
                 .not.toContain('page.finance.payouts');
             expect(ids('/finance', role, withoutPayouts))
                 .withContext(role)
                 .toContain('page.finance.years');
+        }
+    });
+
+    it('shows the membership fees tab of the finance page only with the fees', () => {
+        const withoutFees = (feature: TenantFeature) => feature !== TenantFeature.MEMBERSHIP_FEES;
+
+        for (const role of [RoleEnums.SUPER_ADMIN, RoleEnums.ADMIN, RoleEnums.BOARD, RoleEnums.TREASURER]) {
+            expect(ids('/finance?tab=fees', role).at(-1)).withContext(role).toBe('page.finance.fees');
+            expect(ids('/finance', role, withoutFees))
+                .withContext(role)
+                .not.toContain('page.finance.fees');
+            expect(ids('/finance', role, withoutFees))
+                .withContext(role)
+                .toContain('page.finance.payouts');
         }
     });
 

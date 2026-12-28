@@ -99,6 +99,9 @@
                 @if (eventPayoutsEnabled()) {
                 <p-tab value="payouts" appTourAnchor="finance.tabPayouts">Compensi</p-tab>
                 }
+                @if (membershipFeesEnabled()) {
+                <p-tab value="fees" appTourAnchor="finance.tabFees">Quote</p-tab>
+                }
             </p-tablist>
             <p-tabpanels>
                 <p-tabpanel value="movements">
@@ -985,6 +988,15 @@
                         [initialView]="payoutRoute.view" [initialEventId]="payoutRoute.eventId"
                         [initialUserId]="payoutRoute.userId" (settled)="onPayoutSettled()"
                         (recordIncome)="openMovement(undefined, $event, 'INCOME')" />
+                    }
+                </p-tabpanel>
+                }
+
+                @if (membershipFeesEnabled()) {
+                <p-tabpanel value="fees">
+                    @if (feesOpened) {
+                    <app-finance-membership-fees [accounts]="accounts" [categories]="categories"
+                        [initialAttention]="feesAttention" (changed)="onFeesChanged()" />
                     }
                 </p-tabpanel>
                 }

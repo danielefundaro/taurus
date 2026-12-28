@@ -4,6 +4,7 @@ import com.fundaro.zodiac.taurus.domain.CalendarEventPresence;
 import com.fundaro.zodiac.taurus.domain.CalendarEvents;
 import com.fundaro.zodiac.taurus.domain.EventCost;
 import com.fundaro.zodiac.taurus.domain.Users;
+import com.fundaro.zodiac.taurus.domain.convocation.ConvocationMode;
 import com.fundaro.zodiac.taurus.domain.finance.EventPayoutAdjustment;
 import com.fundaro.zodiac.taurus.domain.finance.EventPayoutSettlement;
 import com.fundaro.zodiac.taurus.domain.finance.FinancialCategory;
@@ -167,6 +168,16 @@ class PayoutServiceTest {
             .containsExactly(amount("135"), amount("135"), amount("135"), amount("135"), amount("65"));
         assertThat(result.lines().get(4).reason()).isEqualTo("Presente a metà serata");
         assertThat(result.dueTotal()).isEqualByComparingTo("605");
+    }
+
+    @Test
+    void sharesWithWhoeverWasPresentAlsoWhenTheEventInvitesOnlySome() {
+        movement(1L, FinancialDirection.INCOME, "1000");
+        EventPayoutDTO general = service.simulate(70L, null, null, authentication());
+
+        concert.setConvocationMode(ConvocationMode.SELECTED);
+
+        assertThat(service.simulate(70L, null, null, authentication())).usingRecursiveComparison().isEqualTo(general);
     }
 
     @Test
@@ -376,7 +387,7 @@ class PayoutServiceTest {
             new SettlementLineRequest(70L, 1L, new BigDecimal("10")),
             new SettlementLineRequest(70L, 2L, new BigDecimal("10"))
         )), authentication()), "payout.settlement.multipleUsers");
-        verify(financeService, never()).createPayoutMovement(any(), anyString());
+        verify(financeService, never()).createLinkedMovement(any(), anyString());
     }
 
     @Test
@@ -390,7 +401,7 @@ class PayoutServiceTest {
         movements.clear();
         assertError(() -> service.settle(settlementRequest(List.of(new SettlementLineRequest(70L, 1L, new BigDecimal("1")))), authentication()),
             "payout.settlement.amountExceedsDue");
-        verify(financeService, never()).createPayoutMovement(any(), anyString());
+        verify(financeService, never()).createLinkedMovement(any(), anyString());
     }
 
     @Test
@@ -401,7 +412,7 @@ class PayoutServiceTest {
         category.setId(140L);
         when(categoryRepository.findFirstByNameIgnoreCaseAndDeletedFalseAndActiveTrueOrderByIdAsc("Compensi ai presenti"))
             .thenReturn(Optional.of(category));
-        when(financeService.createPayoutMovement(any(), eq("user-1"))).thenReturn(movementDto(90L, "100.00"));
+        when(financeService.createLinkedMovement(any(), eq("user-1"))).thenReturn(movementDto(90L, "100.00"));
         when(settlementRepository.saveAll(any())).thenAnswer(invocation -> {
             List<EventPayoutSettlement> lines = invocation.getArgument(0);
             settlements.addAll(lines);
@@ -414,7 +425,7 @@ class PayoutServiceTest {
         )), authentication());
 
         ArgumentCaptor<MovementRequest> request = ArgumentCaptor.forClass(MovementRequest.class);
-        verify(financeService).createPayoutMovement(request.capture(), eq("user-1"));
+        verify(financeService).createLinkedMovement(request.capture(), eq("user-1"));
         assertThat(request.getValue().direction()).isEqualTo(FinancialDirection.EXPENSE);
         assertThat(request.getValue().amount()).isEqualByComparingTo("100");
         assertThat(request.getValue().eventId()).isEqualTo(70L);
@@ -440,11 +451,11 @@ class PayoutServiceTest {
     @Test
     void settlesAFixedPaymentBeforeTheIncome() {
         fixed(elena, "180", "Solista ingaggiato");
-        when(financeService.createPayoutMovement(any(), eq("user-1"))).thenReturn(movementDto(91L, "180.00"));
+        when(financeService.createLinkedMovement(any(), eq("user-1"))).thenReturn(movementDto(91L, "180.00"));
 
         service.settle(settlementRequest(List.of(new SettlementLineRequest(70L, 5L, new BigDecimal("180")))), authentication());
 
-        verify(financeService).createPayoutMovement(any(), eq("user-1"));
+        verify(financeService).createLinkedMovement(any(), eq("user-1"));
         verify(settlementRepository).saveAll(any());
     }
 
@@ -456,7 +467,7 @@ class PayoutServiceTest {
         FinancialMovement dinnerIncome = movement(4L, FinancialDirection.INCOME, "400");
         dinnerIncome.setEvent(rehearsal);
         assertThat(concertIncome.getEvent()).isSameAs(concert);
-        when(financeService.createPayoutMovement(any(), eq("user-1"))).thenReturn(movementDto(92L, "200.00"));
+        when(financeService.createLinkedMovement(any(), eq("user-1"))).thenReturn(movementDto(92L, "200.00"));
 
         service.settle(settlementRequest(List.of(
             new SettlementLineRequest(70L, 1L, new BigDecimal("100")),
@@ -464,7 +475,7 @@ class PayoutServiceTest {
         )), authentication());
 
         ArgumentCaptor<MovementRequest> request = ArgumentCaptor.forClass(MovementRequest.class);
-        verify(financeService).createPayoutMovement(request.capture(), eq("user-1"));
+        verify(financeService).createLinkedMovement(request.capture(), eq("user-1"));
         assertThat(request.getValue().eventId()).isNull();
         assertThat(request.getValue().description()).isEqualTo("Compensi per 2 eventi");
         assertThat(notice().message()).isEqualTo("Mario Rossi ha liquidato a Anna Bianchi 200,00 € per 2 eventi.");
@@ -485,7 +496,7 @@ class PayoutServiceTest {
         SettlementDTO result = service.settle(request, authentication());
 
         assertThat(result.movementId()).isEqualTo(93L);
-        verify(financeService, never()).createPayoutMovement(any(), anyString());
+        verify(financeService, never()).createLinkedMovement(any(), anyString());
     }
 
     // ---------------------------------------------------------------------------------------------------------------
