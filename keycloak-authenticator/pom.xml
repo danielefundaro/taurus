@@ -30,7 +30,7 @@
         <!-- Il provider gira nella JVM di Keycloak: Java 21 nell'immagine 26.8.2. Si compila con `release`
              per quella versione, perché Keycloak non caricherebbe classi di una versione più recente. -->
         <java.version>21</java.version>
-        <keycloak.version>26.8.2</keycloak.version>
+        <keycloak.version>26.8.3</keycloak.version>
         <!-- Il motore dei modelli del tema: la stessa versione che Keycloak 26.8.2 porta a runtime. -->
         <freemarker.version>2.3.35</freemarker.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
